@@ -91,7 +91,11 @@ for file in nova-desktop-first-run.desktop nova-network.desktop nova-startup-sou
 done
 
 python3 /usr/lib/nova-aio/generate-assets.py
-plymouth-set-default-theme --rebuild-initrd novaos || true
+if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    echo "ERROR: falta plymouth-set-default-theme; no se puede integrar el splash NOVAOS." >&2
+    exit 1
+fi
+plymouth-set-default-theme --rebuild-initrd novaos
 
 if ! grep -q '^es_CO.UTF-8 UTF-8$' /etc/locale.gen; then
     printf '%s\n' 'es_CO.UTF-8 UTF-8' >> /etc/locale.gen
