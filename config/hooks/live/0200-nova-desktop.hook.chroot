@@ -47,29 +47,20 @@ if old not in source:
 path.write_text(source.replace(old, new, 1))
 PY
 
-# WhiteSur's GTK4 theme-switcher installer uses false-test && rm cleanup
-# commands. With its errexit setting, a missing file can abort a clean install.
-python3 - "$TMP/gtk/libs/lib-install.sh" <<'PY'
+# The upstream GNOME GTK4 switcher is not used by NOVA (XFCE + Nemo).
+# Skip only its optional app-copy step; retain GTK, XFWM, Cinnamon and Plank
+# theme generation from the same pinned WhiteSur source.
+python3 - "$TMP/gtk/install.sh" <<'PY'
 from pathlib import Path
 import sys
 
 path = Path(sys.argv[1])
 source = path.read_text()
-pairs = (
-    (
-        '  [[ -f "${BIN_DIR}/gnome-theme-switcher" ]] && rm -rf "${BIN_DIR}/gnome-theme-switcher"',
-        '  if [[ -f "${BIN_DIR}/gnome-theme-switcher" ]]; then rm -rf "${BIN_DIR}/gnome-theme-switcher"; fi',
-    ),
-    (
-        '  [[ -f "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop" ]] && rm -rf "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop"',
-        '  if [[ -f "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop" ]]; then rm -rf "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop"; fi',
-    ),
-)
-for old, new in pairs:
-    if old not in source:
-        raise SystemExit("WhiteSur install_app() changed unexpectedly; refusing an unsafe patch.")
-    source = source.replace(old, new, 1)
-path.write_text(source)
+old = "  install_app\n"
+new = "  # Skipped by NOVA: GNOME-only GTK4 theme switcher is not part of XFCE.\n"
+if source.count(old) != 1:
+    raise SystemExit("WhiteSur install.sh changed unexpectedly; refusing to patch.")
+path.write_text(source.replace(old, new, 1))
 PY
 
 if ! bash -x "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m >"$TMP/whitesur-gtk-install.log" 2>&1; then

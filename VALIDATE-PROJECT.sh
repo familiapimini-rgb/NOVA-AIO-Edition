@@ -166,11 +166,9 @@ if ! grep -q 'window.fullscreen()' "$ROOT/config/includes.chroot/usr/lib/nova-ai
   FAIL=1
 fi
 WHITE_HOOK="$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"
-if ! grep -q 'id -un' "$WHITE_HOOK" || ! grep -q 'false-test && rm' "$WHITE_HOOK" || \
-   ! grep -Fq 'if [[ -f "${BIN_DIR}/gnome-theme-switcher" ]]' "$WHITE_HOOK" || \
-   ! grep -Fq 'if [[ -f "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop" ]]' "$WHITE_HOOK" || \
-   grep -Fq '\${BIN_DIR}' "$WHITE_HOOK" || grep -Fq '\${APP_DIR}' "$WHITE_HOOK"; then
-  echo "ERROR: el parche de WhiteSur para chroot/errexit está incompleto o contiene escapes."
+if ! grep -q 'id -un' "$WHITE_HOOK" || ! grep -q 'GNOME-only GTK4 theme switcher' "$WHITE_HOOK" || \
+   ! grep -q 'source.count(old) != 1' "$WHITE_HOOK"; then
+  echo "ERROR: la compatibilidad del tema WhiteSur para el entorno XFCE/Nemo está incompleta."
   FAIL=1
 fi
 if ! grep -Eq '^Name=Finder$' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
