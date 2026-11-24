@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Perfil NOVA v5: escritorio macOS-inspired con WhiteSur, Launchpad, Finder y NOVA Glass.
+# Perfil NOVA v6: macOS-inspired desktop, centered clock, Finder, Launchpad and glass dock.
 [[ "$(id -u)" -ne 0 ]] || { echo "Ejecuta en la sesión gráfica como usuario normal, nunca como root." >&2; exit 2; }
 
 MODE="first"
@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '5' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '6' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -210,7 +210,7 @@ if [[ -n "$KEEP_PANEL" ]]; then
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position-locked" bool true
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/autohide-behavior" uint 0
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-style" uint 1
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 82
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 48
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/enter-opacity" uint 92
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/leave-opacity" uint 82
     printf '%s\n' "$KEEP_PANEL" > "$STATE_DIR/top-panel-id"
@@ -336,8 +336,8 @@ sleep 1
 (/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "5" > "$STATE_FILE"
-    echo "NOVAOS Desktop v5 aplicado. WhiteSur, Finder, Launchpad, barra superior y NOVA Glass Dock."
+    printf '%s\n' "6" > "$STATE_FILE"
+    echo "NOVAOS Desktop v6 aplicado: barra con hora centrada, Finder, Launchpad y dock de cristal. WhiteSur, Finder, Launchpad, barra superior y NOVA Glass Dock."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
