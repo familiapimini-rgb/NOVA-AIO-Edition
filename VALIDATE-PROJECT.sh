@@ -88,13 +88,17 @@ boot = configparser.RawConfigParser()
 boot.read(plymouth)
 assert boot.get("Plymouth Theme", "ModuleName") == "two-step"
 assert boot.get("two-step", "ImageDir") == "/usr/share/plymouth/themes/novaos"
-assert boot.getint("two-step", "ThrobberFrameCount") == 24
-assert boot.getint("two-step", "ProgressBarWidth") >= 300
-assert boot.getint("two-step", "ProgressBarHeight") >= 3
-assert boot.getboolean("boot-up", "UseProgressBar")
-assert boot.getfloat("two-step", "ProgressBarHorizontalAlignment") == 0.5
+assert boot.getfloat("two-step", "HorizontalAlignment") == 0.5
+assert boot.getfloat("two-step", "VerticalAlignment") == 0.76
 assert boot.getfloat("two-step", "WatermarkHorizontalAlignment") == 0.5
-print("PLYMOUTH CONFIG OK: centered logo, orbit animation and boot progress bar")
+assert boot.getfloat("two-step", "WatermarkVerticalAlignment") == 0.40
+assert boot.getboolean("boot-up", "UseProgressBar")
+assert boot.get("two-step", "ProgressFunction") == "linear"
+source = (root / "config/includes.chroot/usr/lib/nova-aio/generate-assets.py").read_text()
+assert 'f"progress-{frame:04d}.png"' in source
+assert "frame_count = 101" in source
+assert 'glob.glob(os.path.join(THEME_DIR, "throbber-*.png"))' in source
+print("PLYMOUTH CONFIG OK: centered logo, 101 real progress frames and no overlapping spinner")
 
 greeter_path = root / "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf"
 greeter = configparser.RawConfigParser()
@@ -114,7 +118,7 @@ assert seat.get("Seat:*", "allow-guest") == "false"
 print("LIGHTDM CONFIG OK: centered clock and visible account selection")
 PY
 
-for pkg in firmware-amd-graphics calamares nemo plank picom lightdm lightdm-gtk-greeter \
+for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom lightdm lightdm-gtk-greeter \
            accountsservice python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
@@ -146,8 +150,16 @@ if ! grep -q 'NOVAOS Desktop v6 aplicado' "$ROOT/config/includes.chroot/usr/lib/
   echo "ERROR: no está instalado el perfil de escritorio v6."
   FAIL=1
 fi
-if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
-  echo "ERROR: el build permitiría una ISO sin el tema visual requerido."
+if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q -- '-m' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
+  echo "ERROR: el build no está instalando WhiteSur en estilo Monterey."
+  FAIL=1
+fi
+if ! grep -q 'theme-name=WhiteSur-Dark-blue' "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf"; then
+  echo "ERROR: el greeter no está usando la variante WhiteSur azul instalada."
+  FAIL=1
+fi
+if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
+  echo "ERROR: no se regenera la base de diccionario del instalador."
   FAIL=1
 fi
 if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh"; then
