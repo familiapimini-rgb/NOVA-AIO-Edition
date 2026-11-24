@@ -15,6 +15,11 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
   config/includes.chroot/usr/lib/nova-aio/panel-status
   config/includes.chroot/usr/lib/nova-aio/startup-chime
+  config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
+  config/includes.chroot/usr/share/applications/nova-update.desktop
+  config/includes.chroot/etc/systemd/system/novaos-update-check.service
+  config/includes.chroot/etc/systemd/system/novaos-update-check.timer
+  config/includes.chroot/etc/novaos-updater.conf
   config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
   config/includes.chroot/etc/plymouth/plymouthd.conf
   config/includes.chroot/etc/novaos-release
@@ -74,7 +79,7 @@ PY
 
 for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
-           xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin firefox-esr; do
+           xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
     echo "FALTA PAQUETE: $pkg"
     FAIL=1
