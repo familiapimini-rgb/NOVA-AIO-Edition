@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Startup Sound
+Comment=Sonido original de inicio de sesión NOVAOS
+Exec=/usr/lib/nova-aio/startup-chime
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
