@@ -135,7 +135,7 @@ if [[ -n "$KEEP_PANEL" ]]; then
         for plugin_id in "${KEEP_PLUGINS[@]}"; do
             plugin_args+=(-t int -s "$plugin_id")
         done
-        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" "${plugin_args[@]}" -a
+        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" "${plugin_args[@]}" -n -a
     fi
 
     # Convierte el panel restante en una barra superior oscura, ligera y fina.
