@@ -1,0 +1,11 @@
+[Unit]
+Description=NOVAOS automatic update check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nova-aio/novaos-update-manager.py --check --scheduled
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
