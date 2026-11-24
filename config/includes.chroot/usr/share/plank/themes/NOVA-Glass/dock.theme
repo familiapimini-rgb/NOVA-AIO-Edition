@@ -2,21 +2,21 @@
 TopRoundness=20
 BottomRoundness=20
 LineWidth=1
-OuterStrokeColor=190;;220;;255;;48
-FillStartColor=245;;250;;255;;42
-FillEndColor=170;;205;;245;;25
-InnerStrokeColor=255;;255;;255;;85
+OuterStrokeColor=190;;220;;255;;100
+FillStartColor=245;;250;;255;;170
+FillEndColor=170;;205;;245;;120
+InnerStrokeColor=255;;255;;255;;175
 
 [PlankDockTheme]
-HorizPadding=14
-TopPadding=9
-BottomPadding=8
-ItemPadding=7
+HorizPadding=17
+TopPadding=10
+BottomPadding=9
+ItemPadding=8
 IndicatorSize=4
-IconShadowSize=3
+IconShadowSize=4
 UrgentBounceHeight=2
 LaunchBounceHeight=1.4
-FadeOpacity=0.96
+FadeOpacity=0.97
 ClickTime=250
 UrgentBounceTime=600
 LaunchBounceTime=500
@@ -32,6 +32,6 @@ ItemMoveTime=180
 CascadeHide=true
 
 [PlankDrawingDockTheme]
-HorizPadding=14
-ItemPadding=7
+HorizPadding=17
+ItemPadding=8
 CascadeHide=true
