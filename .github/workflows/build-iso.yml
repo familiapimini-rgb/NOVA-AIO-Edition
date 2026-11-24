@@ -1,0 +1,36 @@
+name: Build NOVA AIO ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Build in Debian 13 container
+        shell: bash
+        run: |
+          docker run --privileged --rm \
+            --platform linux/amd64 \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            debian:trixie \
+            bash -lc 'chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
+
+      - name: Upload ISO and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-AIO-ISO
+          path: |
+            output/NOVA-AIO-Edition.iso
+            output/NOVA-AIO-Edition.iso.sha256
+          if-no-files-found: error
+          retention-days: 7
