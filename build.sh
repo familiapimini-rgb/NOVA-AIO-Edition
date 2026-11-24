@@ -42,6 +42,12 @@ fi
 mkdir -p "$WORK_DIR"
 touch "$WORK_DIR/.nova-aio-workdir"
 cp -a "$PROJECT_DIR/config" "$WORK_DIR/config"
+BUILD_COMMIT="${NOVA_BUILD_COMMIT:-}"
+if [[ -z "$BUILD_COMMIT" ]] && command -v git >/dev/null 2>&1; then
+    BUILD_COMMIT="$(git -C "$PROJECT_DIR" rev-parse HEAD 2>/dev/null || true)"
+fi
+[[ "$BUILD_COMMIT" =~ ^[0-9a-f]{40}$ ]] || BUILD_COMMIT="unknown"
+printf '%s\n' "$BUILD_COMMIT" > "$WORK_DIR/config/includes.chroot/etc/novaos-build-commit"
 find "$WORK_DIR/config/hooks" -type f -name '*.hook.chroot' -exec chmod 0755 {} + 2>/dev/null || true
 
 cd "$WORK_DIR"
