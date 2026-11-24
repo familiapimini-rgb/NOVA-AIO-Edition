@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 set -eu
 
 # Descarga temas de código abierto con revisiones fijadas para que la ISO sea reproducible.
@@ -29,33 +29,37 @@ fi
 # chroot has no login record and USER may be unset; provide a deterministic fallback.
 python3 - "$TMP/gtk/libs/lib-core.sh" <<'PY'
 from pathlib import Path
+import re
 import sys
 
 path = Path(sys.argv[1])
 source = path.read_text()
-old = 'MY_USERNAME="${SUDO_USER:-$(logname 2> /dev/null || echo "${USER}")}"\nMY_HOME=$(getent passwd "${MY_USERNAME}" | cut -d: -f6)'
-new = '''MY_USERNAME="${SUDO_USER:-$(logname 2> /dev/null || true)}"
-if [[ -z "${MY_USERNAME}" ]]; then
-  MY_USERNAME="$(id -un)"
-fi
-MY_HOME="$(getent passwd "${MY_USERNAME}" | cut -d: -f6)"
-if [[ -z "${MY_HOME}" ]]; then
-  MY_HOME="${HOME:-/root}"
-fi'''
-if old not in source:
-    raise SystemExit("WhiteSur lib-core.sh changed unexpectedly; refusing an unsafe patch.")
-path.write_text(source.replace(old, new, 1))
-old_clear = "  sleep 0.75; clear"
-new_clear = "  sleep 0.1; clear 2>/dev/null || true"
-if source.count(old_clear) != 1:
-    raise SystemExit("WhiteSur error handler changed unexpectedly; refusing to patch clear.")
-source = source.replace(old_clear, new_clear, 1)
-old_cleanup = '  rm -rf "${WHITESUR_TMP_DIR}"; exit 1'
-new_cleanup = '''  cp -f "${WHITESUR_TMP_DIR}/error_log.txt" "${REPO_DIR}/nova-whitesur-error-log.txt" 2>/dev/null || true
-  rm -rf "${WHITESUR_TMP_DIR}"; exit 1'''
-if source.count(old_cleanup) != 1:
-    raise SystemExit("WhiteSur error cleanup changed unexpectedly; refusing to patch log capture.")
-source = source.replace(old_cleanup, new_cleanup, 1)
+# WhiteSur upstream versions vary in whitespace and fallback wording.
+source, user_count = re.subn(
+    r'^MY_USERNAME=.*$',
+    'MY_USERNAME="${SUDO_USER:-}"\nif [[ -z "${MY_USERNAME}" ]]; then MY_USERNAME="$(id -un)"; fi',
+    source, count=1, flags=re.M
+)
+source, home_count = re.subn(
+    r'^MY_HOME=.*$',
+    'MY_HOME="$(getent passwd "${MY_USERNAME}" | cut -d: -f6)"\nif [[ -z "${MY_HOME}" ]]; then MY_HOME="${HOME:-/root}"; fi',
+    source, count=1, flags=re.M
+)
+if user_count != 1 or home_count != 1:
+    raise SystemExit("No se pudo adaptar MY_USERNAME/MY_HOME en WhiteSur; versión upstream inesperada.")
+path.write_text(source)
+
+source = path.read_text()
+source, clear_count = re.subn(r'  sleep 0\.75; clear', '  sleep 0.1; clear 2>/dev/null || true', source, count=1)
+if clear_count != 1:
+    raise SystemExit("No se encontró el clear del manejador de errores WhiteSur.")
+source, cleanup_count = re.subn(
+    r'  rm -rf "\$\{WHITESUR_TMP_DIR\}"; exit 1',
+    '  cp -f "${WHITESUR_TMP_DIR}/error_log.txt" "${REPO_DIR}/nova-whitesur-error-log.txt" 2>/dev/null || true\n  rm -rf "${WHITESUR_TMP_DIR}"; exit 1',
+    source, count=1
+)
+if cleanup_count != 1:
+    raise SystemExit("No se encontró la limpieza de errores WhiteSur.")
 path.write_text(source)
 PY
 
