@@ -69,7 +69,7 @@ lb config \
     --iso-preparer 'NOVA AIO Builder' \
     --iso-publisher 'NOVA Project - unofficial Debian derivative' \
     --iso-volume NOVA_AIO \
-    --bootappend-live 'boot=live components locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=nova-aio' \
+    --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=nova-aio' \
     2>&1 | tee -a "$LOG_FILE"
 
 log 'Construyendo la ISO. Se necesita Internet y espacio temporal suficiente.'
