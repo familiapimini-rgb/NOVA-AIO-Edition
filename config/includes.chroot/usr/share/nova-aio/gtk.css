@@ -1,10 +1,66 @@
-/* NOVA Glass UI polish; GTK theme surfaces simulate translucency (system-wide blur is unavailable). */
+/* NOVA Glass / WhiteSur: consistent surfaces, macOS-like spacing and readable contrast. */
 @define-color nova_ink #f4f8ff;
+@define-color nova_blue #78adf2;
 window, .background { background-color: #111c30; color: @nova_ink; }
-headerbar, .titlebar { background-image: linear-gradient(to bottom, rgba(48,67,96,.94), rgba(17,29,49,.94)); color: @nova_ink; border-bottom: 1px solid rgba(230,244,255,.16); box-shadow: 0 2px 18px rgba(0,0,0,.2); }
-button { border-radius: 11px; border: 1px solid rgba(220,240,255,.17); background-image: linear-gradient(to bottom, rgba(110,155,213,.20), rgba(44,68,106,.26)); color: @nova_ink; padding: 5px 11px; }
+headerbar, .titlebar {
+  background-image: linear-gradient(to bottom, rgba(49,69,99,.96), rgba(18,30,51,.93));
+  color: @nova_ink;
+  border-bottom: 1px solid rgba(230,244,255,.18);
+  box-shadow: 0 2px 18px rgba(0,0,0,.22);
+}
+button {
+  border-radius: 11px;
+  border: 1px solid rgba(220,240,255,.17);
+  background-image: linear-gradient(to bottom, rgba(110,155,213,.20), rgba(44,68,106,.26));
+  color: @nova_ink;
+  padding: 5px 11px;
+}
 button:hover { background-image: linear-gradient(to bottom, rgba(140,190,255,.34), rgba(64,103,159,.34)); }
 button:active, button:checked { background-color: rgba(65,130,220,.34); }
-entry, spinbutton, combobox, textview, treeview, notebook, .sidebar { border-radius: 9px; }
-popover, menu { background-color: rgba(19,31,52,.97); border: 1px solid rgba(220,240,255,.16); border-radius: 12px; }
-tooltip { background-color: rgba(13,23,40,.96); color: @nova_ink; border: 1px solid rgba(220,240,255,.18); border-radius: 8px; }
+entry, searchentry, spinbutton, combobox, textview, treeview, notebook, .sidebar { border-radius: 9px; }
+entry, searchentry {
+  background-color: rgba(10,20,36,.70);
+  color: @nova_ink;
+  border: 1px solid rgba(220,240,255,.18);
+}
+selection { background-color: rgba(77,142,226,.55); color: white; }
+popover, menu {
+  background-color: rgba(19,31,52,.97);
+  color: @nova_ink;
+  border: 1px solid rgba(220,240,255,.18);
+  border-radius: 12px;
+}
+tooltip {
+  background-color: rgba(13,23,40,.96);
+  color: @nova_ink;
+  border: 1px solid rgba(220,240,255,.18);
+  border-radius: 8px;
+}
+
+/* Translucent top menu bar; Picom supplies actual background blur where GLX works. */
+#XfcePanelWindow, .xfce4-panel {
+  background-color: rgba(13,22,39,.42);
+  color: #f7faff;
+  border-bottom: 1px solid rgba(225,240,255,.22);
+}
+#XfcePanelWindow button, .xfce4-panel button {
+  color: #f7faff;
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 8px;
+  padding: 2px 7px;
+  box-shadow: none;
+}
+#XfcePanelWindow button:hover, .xfce4-panel button:hover {
+  background-color: rgba(230,242,255,.13);
+}
+
+/* Finder surfaces. */
+NemoWindow .sidebar, NemoWindow .view {
+  background-color: rgba(18,29,48,.94);
+  color: @nova_ink;
+}
+NemoWindow toolbar, NemoWindow headerbar {
+  background-image: linear-gradient(to bottom, rgba(48,67,96,.95), rgba(19,31,52,.94));
+}
