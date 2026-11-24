@@ -74,7 +74,7 @@ PY
 
 for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
-           xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module firefox-esr; do
+           xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin firefox-esr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
     echo "FALTA PAQUETE: $pkg"
     FAIL=1
