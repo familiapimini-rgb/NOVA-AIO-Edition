@@ -25,13 +25,13 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
     ca-certificates curl tar locales \
-    xfce4 xfce4-panel xfce4-settings xfce4-session xfwm4 xfce4-terminal thunar \
+    xfce4 xfce4-panel xfce4-settings xfce4-session xfce4-power-manager xfwm4 xfce4-terminal thunar \
     xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
     xfce4-genmon-plugin xfce4-battery-plugin xfce4-appmenu-plugin xfce4-windowck-plugin \
     plank dconf-cli arc-theme papirus-icon-theme fonts-inter fonts-noto-core \
     sassc libglib2.0-dev-bin libxml2-utils gtk2-engines-murrine gtk2-engines-pixbuf \
     pavucontrol pipewire-audio pipewire-bin pipewire-pulse wireplumber \
-    network-manager-gnome nm-connection-editor \
+    network-manager network-manager-gnome nm-connection-editor wpasupplicant \
     python3 python3-tk python3-pil plymouth plymouth-themes \
     appmenu-registrar appmenu-gtk3-module wmctrl xdotool firefox-esr \
     zram-tools xdg-utils pciutils usbutils vulkan-tools
