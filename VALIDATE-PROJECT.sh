@@ -167,8 +167,9 @@ if ! grep -q 'window.fullscreen()' "$ROOT/config/includes.chroot/usr/lib/nova-ai
 fi
 WHITE_HOOK="$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"
 if ! grep -q 'id -un' "$WHITE_HOOK" || ! grep -q 'GNOME-only GTK4 theme switcher' "$WHITE_HOOK" || \
-   ! grep -q 'source.count(old) != 1' "$WHITE_HOOK"; then
-  echo "ERROR: la compatibilidad del tema WhiteSur para el entorno XFCE/Nemo está incompleta."
+   ! grep -q 'source.count(old) != 1' "$WHITE_HOOK" || \
+   ! grep -q 'nova-whitesur-error-log.txt' "$WHITE_HOOK" || ! grep -q 'clear 2>/dev/null || true' "$WHITE_HOOK"; then
+  echo "ERROR: la compatibilidad y el diagnóstico WhiteSur dentro del chroot están incompletos."
   FAIL=1
 fi
 if ! grep -Eq '^Name=Finder$' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
@@ -186,7 +187,7 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   FAIL=1
 fi
 if ! grep -q 'NOVAOS Desktop v7 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: no está instalado el perfil de escritorio v6."
+  echo "ERROR: no está instalado el perfil de escritorio v7."
   FAIL=1
 fi
 if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q -- '-m' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
