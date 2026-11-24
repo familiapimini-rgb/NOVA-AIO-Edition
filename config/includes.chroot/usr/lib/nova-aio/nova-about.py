@@ -55,7 +55,7 @@ def memory_info():
 def size(n):
     if n <= 0:
         return "No detectado"
-    units = ["B", "KB", "GB", "TB"]
+    units = ["B", "KB", "MB", "GB", "TB"]
     value = float(n)
     idx = 0
     while value >= 1024 and idx < len(units)-1:
@@ -169,7 +169,7 @@ class NovaAbout:
 
         footer = tk.Frame(root, bg=BG)
         footer.pack(fill="x", padx=20, pady=(0, 14))
-        tk.Label(footer, text="Inspirado en interfaces de escritorio modernas · No es macOS ni emula Apple Silicon.", bg=BG, fg=MUTED, font=("Inter", 8)).pack(side="left")
+        tk.Label(footer, text="Inspirado en macOS 27 Golden Gate · NOVAOS sigue siendo Debian/Linux.", bg=BG, fg=MUTED, font=("Inter", 8)).pack(side="left")
         ttk.Button(footer, text="Actualizar datos", command=self.refresh).pack(side="right")
         ttk.Button(footer, text="Copiar informe", command=self.copy_report).pack(side="right", padx=8)
 
