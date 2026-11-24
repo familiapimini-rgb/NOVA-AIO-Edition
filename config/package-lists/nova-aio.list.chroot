@@ -1,0 +1,71 @@
+# Base Live / sistema
+linux-image-amd64
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+locales
+keyboard-configuration
+console-setup
+sudo
+user-setup
+
+# Escritorio XFCE ligero y utilidades
+xfce4
+xfce4-terminal
+thunar-volman
+gvfs
+file-roller
+mousepad
+ristretto
+xfce4-power-manager
+xfce4-screenshooter
+xfce4-taskmanager
+xfce4-whiskermenu-plugin
+
+# Sesión gráfica y hardware
+xserver-xorg
+xserver-xorg-video-amdgpu
+lightdm
+lightdm-gtk-greeter
+network-manager
+network-manager-gnome
+wpasupplicant
+udisks2
+
+# AMD Vega / Mesa / firmware de red
+firmware-linux-free
+firmware-amd-graphics
+firmware-realtek
+firmware-iwlwifi
+firmware-atheros
+firmware-brcm80211
+mesa-vulkan-drivers
+mesa-va-drivers
+libgl1-mesa-dri
+mesa-utils
+
+# Audio
+pipewire-audio
+wireplumber
+pavucontrol
+
+# Permisos/instalador
+polkitd
+pkexec
+mate-polkit
+calamares
+calamares-settings-debian
+
+# Particionado y sistemas de archivos
+parted
+dosfstools
+ntfs-3g
+btrfs-progs
+
+# Tema NOVA y dock
+plank
+arc-theme
+papirus-icon-theme
+fonts-inter
+fonts-noto-core

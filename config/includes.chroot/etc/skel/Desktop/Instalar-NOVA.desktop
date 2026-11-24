@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Instalar NOVA AIO
+Comment=Instalar NOVA AIO Edition en el disco interno
+Exec=pkexec calamares
+Icon=calamares
+Terminal=false
+Categories=System;
