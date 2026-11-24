@@ -37,7 +37,6 @@ xfce4-clipman-plugin
 xserver-xorg
 xserver-xorg-video-amdgpu
 lightdm
-lightdm
 lightdm-gtk-greeter
 accountsservice
 network-manager
