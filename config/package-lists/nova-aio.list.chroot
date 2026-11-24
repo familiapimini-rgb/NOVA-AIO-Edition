@@ -37,7 +37,9 @@ xfce4-clipman-plugin
 xserver-xorg
 xserver-xorg-video-amdgpu
 lightdm
-lightdm-gtk-greeter
+lightdm
+slick-greeter
+accountsservice
 network-manager
 network-manager-gnome
 wpasupplicant
@@ -64,6 +66,7 @@ pavucontrol
 
 # Aceleración, temas, dock y mantenimiento
 plank
+picom
 dconf-cli
 git
 curl
@@ -97,6 +100,8 @@ plymouth
 plymouth-themes
 fwupd
 python3
+python3-gi
+gir1.2-gtk-3.0
 python3-tk
 python3-pil
 appmenu-registrar
