@@ -52,6 +52,19 @@ if download_and_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672
     cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
 fi
 
+# Build the CrackLib database now; minimal Live images may have no cron run.
+# Calamares links libpwquality and must have the dictionary available before
+# the user-password page is opened.
+if ! command -v update-cracklib >/dev/null 2>&1; then
+    echo "ERROR: falta cracklib-runtime; no se puede validar la contraseña de Calamares." >&2
+    exit 1
+fi
+update-cracklib
+if [[ ! -s /var/cache/cracklib/cracklib_dict.pwd ]]; then
+    echo "ERROR: no se generó /var/cache/cracklib/cracklib_dict.pwd." >&2
+    exit 1
+fi
+
 # Genera logotipo NOVA para Plymouth y tono original de inicio de sesión.
 python3 /usr/lib/nova-aio/generate-assets.py
 if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
