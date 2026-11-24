@@ -9,7 +9,8 @@ if ! command -v apt-get >/dev/null 2>&1 || ! grep -qi debian /etc/os-release; th
     echo "Este instalador requiere Debian o un derivado con APT." >&2
     exit 11
 fi
-TARGET_USER="$SUDO_USER"
+TARGET_USER="${SUDO_USER:-}"
+if [[ "${1:-}" == "--user" && -n "${2:-}" ]]; then TARGET_USER="$2"; fi
 if [[ -z "$TARGET_USER" || "$TARGET_USER" == root ]]; then
     echo "Ejecuta desde la terminal de tu usuario normal con: sudo ./install-nova-desktop.sh" >&2
     exit 12
@@ -34,7 +35,7 @@ apt-get install -y --no-install-recommends \
     network-manager network-manager-gnome nm-connection-editor wpasupplicant \
     python3 python3-tk python3-pil plymouth plymouth-themes \
     appmenu-registrar appmenu-gtk3-module wmctrl xdotool firefox-esr \
-    zram-tools xdg-utils pciutils usbutils vulkan-tools
+    zram-tools xdg-utils pciutils usbutils vulkan-tools fwupd
 
 install -d -m 0755 \
     /usr/share/backgrounds/nova \
@@ -44,7 +45,7 @@ install -d -m 0755 \
     /usr/share/doc/nova-aio-theme-licenses \
     /usr/share/plymouth/themes/novaos /usr/share/sounds/novaos \
     /usr/share/nova-aio /etc/xdg/autostart /etc/plymouth \
-    /etc/lightdm/lightdm-gtk-greeter.conf.d
+    /etc/systemd/system /etc/lightdm/lightdm-gtk-greeter.conf.d
 
 download_extract() {
     local repository="$1" revision="$2" target="$3"
@@ -70,6 +71,7 @@ install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/generate-assets.p
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-about.py" /usr/lib/nova-aio/nova-about.py
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/panel-status" /usr/lib/nova-aio/panel-status
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/startup-chime" /usr/lib/nova-aio/startup-chime
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" /usr/lib/nova-aio/novaos-update-manager.py
 
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg" /usr/share/backgrounds/nova/nova-wallpaper.svg
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg" /usr/share/icons/hicolor/scalable/apps/nova-finder.svg
@@ -77,12 +79,21 @@ install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/a
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-menu.svg" /usr/share/icons/hicolor/scalable/apps/nova-menu.svg
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" /usr/share/applications/nova-finder.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-about.desktop" /usr/share/applications/nova-about.desktop
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-update.desktop" /usr/share/applications/nova-update.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop" /usr/share/applications/nova-launchpad.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-settings.desktop" /usr/share/applications/nova-settings.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" /usr/share/plank/themes/NOVA-Glass/dock.theme
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth" /usr/share/plymouth/themes/novaos/novaos.plymouth
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css" /usr/share/nova-aio/gtk.css
 install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-release" /etc/novaos-release
+install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-updater.conf" /etc/novaos-updater.conf
+install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.service" /etc/systemd/system/novaos-update-check.service
+install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.timer" /etc/systemd/system/novaos-update-check.timer
+if [[ -f "$ROOT/config/includes.chroot/etc/novaos-build-commit" ]]; then
+    install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-build-commit" /etc/novaos-build-commit
+elif command -v git >/dev/null 2>&1; then
+    git -C "$ROOT" rev-parse HEAD > /etc/novaos-build-commit 2>/dev/null || true
+fi
 install -m 0644 "$ROOT/config/includes.chroot/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf" /etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf
 
@@ -110,6 +121,9 @@ PERCENT=50
 PRIORITY=100
 EOF_ZRAM
 systemctl enable --now zramswap.service 2>/dev/null || true
+systemctl daemon-reload
+systemctl enable --now novaos-update-check.timer
+systemctl enable fwupd.service 2>/dev/null || true
 systemctl enable NetworkManager 2>/dev/null || true
 
 python3 - <<'PY'
@@ -134,6 +148,10 @@ if command -v update-grub >/dev/null 2>&1; then update-grub >/dev/null 2>&1 || t
 gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 gtk-update-icon-cache -f /usr/share/icons/WhiteSur >/dev/null 2>&1 || true
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+
+mkdir -p "$USER_HOME/.config/nova-aio"
+rm -f "$USER_HOME/.config/nova-aio/desktop-profile-version"
+chown -R "$TARGET_USER:$TARGET_USER" "$USER_HOME/.config/nova-aio" 2>/dev/null || true
 
 if [[ -S "/run/user/$USER_ID/bus" && -n "${DISPLAY:-}" ]]; then
     runuser -u "$TARGET_USER" -- env \
