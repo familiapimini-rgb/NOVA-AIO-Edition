@@ -73,6 +73,34 @@ for script in "$ROOT"/config/includes.chroot/usr/lib/nova-aio/*.py; do
 done
 find "$ROOT" -type d -name __pycache__ -prune -exec rm -rf {} +
 
+# Run the real asset generator in an isolated temporary directory and verify
+# the 101 progress frames, centered bar geometry and startup sound output.
+ASSET_TMP="$(mktemp -d)"
+NOVA_PLYMOUTH_DIR="$ASSET_TMP/plymouth" NOVA_SOUND_DIR="$ASSET_TMP/sounds" \
+  python3 "$ROOT/config/includes.chroot/usr/lib/nova-aio/generate-assets.py"
+python3 - "$ASSET_TMP/plymouth" "$ASSET_TMP/sounds" <<'PY'
+import glob
+import sys
+import wave
+from pathlib import Path
+from PIL import Image
+
+theme = Path(sys.argv[1])
+sound = Path(sys.argv[2])
+frames = sorted(glob.glob(str(theme / "progress-*.png")))
+assert len(frames) == 101, f"expected 101 frames, got {len(frames)}"
+for index in (0, 50, 100):
+    with Image.open(frames[index]) as frame:
+        assert frame.size == (420, 8), (frames[index], frame.size)
+assert (theme / "watermark.png").is_file()
+assert not list(theme.glob("throbber-*.png")), "old spinner would overlap progress bar"
+with wave.open(str(sound / "startup-chime.wav"), "rb") as audio:
+    duration = audio.getnframes() / audio.getframerate()
+    assert 0.70 <= duration <= 0.74, duration
+print("PLYMOUTH ASSETS OK: watermark, 101 progress frames, no spinner overlap, startup chime")
+PY
+rm -rf "$ASSET_TMP"
+
 python3 - <<'PY'
 import configparser
 import xml.etree.ElementTree as ET
