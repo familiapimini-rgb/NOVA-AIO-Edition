@@ -160,7 +160,7 @@ else
 fi
 
 # Atajos de teclado.
-set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>e' string thunar
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>e' string nemo
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>Return' string xfce4-terminal
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
 
@@ -199,7 +199,7 @@ add_dock_item /usr/share/applications/nova-settings.desktop nova-settings.dockit
 add_dock_item /usr/share/applications/nova-about.desktop nova-about.dockitem
 add_dock_item /usr/share/applications/nova-update.desktop nova-update.dockitem
 add_dock_item /usr/share/applications/firefox-esr.desktop firefox-esr.dockitem
-add_dock_item /usr/share/applications/org.mozilla.firefox.desktop org.mozilla.firefox.dockitem
+
 
 if command -v dconf >/dev/null 2>&1 && command -v plank >/dev/null 2>&1; then
     item_list="["
