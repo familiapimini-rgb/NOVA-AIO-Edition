@@ -13,10 +13,10 @@ from gi.repository import Gio, Gtk, Gdk, GLib, Pango  # noqa: E402
 
 CSS = b"""
 window.nova-launchpad {
-  background-color: rgba(12, 20, 36, 0.96);
+  background-color: rgba(12, 20, 36, 0.78);
   color: #f4f7ff;
-  border: 1px solid rgba(220, 238, 255, 0.24);
-  border-radius: 24px;
+  border: 0;
+  border-radius: 0;
 }
 .nova-title { color: #f8fbff; font-size: 22px; font-weight: 700; }
 .nova-subtitle { color: rgba(225, 237, 255, 0.65); font-size: 11px; }
@@ -117,11 +117,14 @@ class Launchpad(Gtk.Window):
         self.get_style_context().add_class("nova-launchpad")
         self.set_decorated(False)
         self.set_resizable(True)
-        self.set_default_size(1040, 720)
-        self.set_position(Gtk.WindowPosition.CENTER)
+        self.set_decorated(False)
         self.set_keep_above(True)
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
-        self.set_border_width(22)
+        self.set_border_width(56)
+        screen = self.get_screen()
+        if screen is not None and screen.get_rgba_visual() is not None:
+            self.set_visual(screen.get_rgba_visual())
+            self.set_app_paintable(True)
         self.apps = _desktop_apps()
         self.current_category = "Todo"
 
@@ -270,6 +273,7 @@ def main() -> int:
         return 2
     window = Launchpad()
     window.connect("destroy", Gtk.main_quit)
+    window.fullscreen()
     window.show_all()
     Gtk.main()
     return 0
