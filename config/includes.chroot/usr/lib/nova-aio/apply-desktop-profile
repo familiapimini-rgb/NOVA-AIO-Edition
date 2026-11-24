@@ -159,7 +159,14 @@ set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>Return' string xfce
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
 
 # ---------- DOCK PLANK ----------
-rm -f "$HOME/.config/autostart/plank.desktop"
+# Evita el autostart global que instala el paquete Plank: solo NOVA Dock lo inicia.
+cat > "$HOME/.config/autostart/plank.desktop" <<'EOF_DISABLE_PLANK'
+[Desktop Entry]
+Type=Application
+Name=Plank default autostart disabled by NOVA
+Hidden=true
+X-GNOME-Autostart-enabled=false
+EOF_DISABLE_PLANK
 mkdir -p "$HOME/.local/share/plank/themes/NOVA-Glass"
 if [[ -r /usr/share/plank/themes/NOVA-Glass/dock.theme ]]; then
     cp -f /usr/share/plank/themes/NOVA-Glass/dock.theme "$HOME/.local/share/plank/themes/NOVA-Glass/dock.theme"
