@@ -80,7 +80,6 @@ chmod 0755 /usr/lib/nova-aio/disable-live-autologin
 systemctl enable novaos-update-check.timer 2>/dev/null || true
 chmod 0755 /etc/xdg/autostart/nova-desktop-first-run.desktop 2>/dev/null || true
 mkdir -p /usr/share/nova-aio /etc/lightdm
-install -m 0644 /usr/share/nova-aio/slick-greeter.conf /etc/lightdm/slick-greeter.conf
 systemctl enable nova-disable-live-autologin.service 2>/dev/null || true
 printf '%s\n' 'Desktop profile: macOS-inspired NOVA Glass + WhiteSur + Slick Greeter' >> /usr/share/nova-aio/release
 exit 0
