@@ -1,33 +1,38 @@
-# Especificaciones de NOVA AIO Edition
+# Especificaciones de NOVAOS 1.0
 
 | Área | Configuración |
 |---|---|
 | Base | Debian 13 Trixie |
 | Arquitectura | amd64 |
-| Kernel | Linux `linux-image-amd64` |
-| Escritorio | XFCE + XFWM |
-| Apariencia | WhiteSur oscuro azul, iconos WhiteSur, cursor WhiteSur, fuente Inter |
-| Fondo | Wallpaper vectorial original NOVA, estilo abstracto inspirado en macOS |
-| Dock | Plank NOVA Glass, abajo, centrado, zoom 150%, auto-ocultación inteligente y rebote |
-| Panel | Barra principal superior de XFCE |
-| Gestor de archivos | Thunar con icono NOVA Finder |
-| Gráficos | AMDGPU, Mesa, firmware AMD |
-| Red | NetworkManager y firmware Realtek, Intel, Atheros y Broadcom |
-| Audio | PipeWire, PipeWire Pulse, WirePlumber y Pavucontrol |
-| Memoria | zram-tools con zstd y objetivo inicial de 50% RAM |
-| Idioma | Español Colombia (`es_CO.UTF-8`) |
-| Zona horaria | `America/Bogota` |
-| Instalador | Calamares + configuración Debian |
-| Arranque | ISO híbrida BIOS + UEFI |
+| Escritorio | XFCE 4.20 + XFWM |
+| Referencia visual | macOS 27 Golden Gate; recursos NOVA originales |
+| Barra superior | Menú NOVA, AppMenu GTK compatible, bandeja, Wi-Fi, audio, reloj y RAM |
+| Batería | Applet condicional cuando el equipo expone una batería |
+| Dock | Plank NOVA Glass, horizontal, centrado, auto-ocultación inteligente, zoom y rebote |
+| Finder | Thunar con identidad NOVA Finder |
+| Wallpaper | Cintas abstractas originales NOVA azul/violeta |
+| Acceso | LightDM GTK Greeter con fondo y reloj |
+| Boot | Plymouth NOVA con marca original y barra de progreso |
+| Sonido | Tono original generado localmente al iniciar XFCE |
+| Componentes | CPU, hilos, RAM total/libre, GPU/driver, discos, BIOS, red y batería |
+| Gráficos | AMDGPU, Mesa y firmware AMD |
+| Red | NetworkManager, nm-applet y firmware común |
+| Audio | PipeWire, WirePlumber y Pavucontrol |
+| Memoria | ZRAM zstd, porcentaje inicial 50 |
+| Aplicaciones | Firefox ESR, Thunar, Terminal, App Finder, Pavucontrol, Mousepad |
+| Idioma | es_CO.UTF-8 |
+| Zona horaria | America/Bogota |
+| Instalador | Calamares |
+| ISO | Live híbrida BIOS + UEFI |
 
-## Comportamiento visual
+## Comparación con familias Mac
 
-Plank habilita zoom de iconos, rebote al lanzar, indicador de aplicaciones activas y auto-ocultación inteligente. XFWM habilita composición, sombras y controles de ventana a la izquierda. El perfil se aplica al primer inicio de XFCE de cada usuario.
+El centro de componentes usa DMI y chasis para comparar el formato físico de la PC con MacBook, iMac, Mac mini o Mac Studio. No declara que una CPU AMD sea equivalente a un chip Apple Silicon ni inventa FPS, autonomía o potencia.
 
 ## Límites conocidos
 
-XFCE/Plank no implementan el efecto Genie/Magic Lamp exacto de macOS ni un menú global compartido por todas las aplicaciones. Las aplicaciones GTK4/libadwaita pueden ignorar algunos aspectos de WhiteSur. La apariencia puede variar según el monitor, la GPU y la versión de la aplicación.
+El menú global solo puede extraer menús de aplicaciones compatibles con GTK/AppMenu. Aplicaciones Qt, navegadores y apps con menús propios pueden conservar su barra interna. XFCE/Plank no proporcionan el efecto Genie exacto de macOS. Plymouth necesita KMS/DRM temprano; el sonido se reproduce al entrar al escritorio. Ninguna de estas funciones se marcará como probada hasta verificarlo en hardware físico.
 
-## Hardware y validación
+## Rendimiento
 
-La Radeon Vega 8 usa AMDGPU y Mesa. Se incluye firmware AMD y de adaptadores de red comunes, pero la compatibilidad Wi-Fi depende del identificador PCI/USB concreto. Se requiere probar arranque BIOS/UEFI, audio, Wi-Fi, vídeo y Calamares en el HP real.
+Se mantiene XFCE, se evita una suite de software pesada y se activa ZRAM zstd. Las animaciones usan el compositor y dock disponibles para conservar recursos en equipos modestos. No se promete un consumo fijo de RAM o rendimiento universal.
