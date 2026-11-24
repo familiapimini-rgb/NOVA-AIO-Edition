@@ -68,7 +68,15 @@ fi
 # no líneas del tipo "id = value".
 mapfile -t PANEL_IDS < <(
     xfconf-query -c xfce4-panel -p /panels 2>/dev/null |
-    awk '/^[[:space:]]*[0-9]+[[:space:]]*$/ { print $1 }'
+    awk '
+      /Value is an array/ { in_array=1; next }
+      in_array {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+        sub(/^[0-9]+[[:space:]]*=[[:space:]]*/, "")
+        if ($0 ~ /^[0-9]+$/) print
+      }
+      END { if (!in_array) exit 0 }
+    '
 )
 if [[ "${#PANEL_IDS[@]}" -eq 0 ]]; then
     mapfile -t PANEL_IDS < <(
@@ -102,7 +110,15 @@ if [[ -n "$KEEP_PANEL" ]]; then
     # de la barra superior; las aplicaciones quedan fijadas en Plank.
     mapfile -t PLUGIN_IDS < <(
         xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" 2>/dev/null |
-        awk '/^[[:space:]]*[0-9]+[[:space:]]*$/ { print $1 }'
+        awk '
+          /Value is an array/ { in_array=1; next }
+          in_array {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+            sub(/^[0-9]+[[:space:]]*=[[:space:]]*/, "")
+            if ($0 ~ /^[0-9]+$/) print
+          }
+          END { if (!in_array) exit 0 }
+        '
     )
     KEEP_PLUGINS=()
     for plugin_id in "${PLUGIN_IDS[@]}"; do
