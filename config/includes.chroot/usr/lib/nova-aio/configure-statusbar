@@ -65,6 +65,9 @@ if compgen -G "/sys/class/power_supply/*/type" >/dev/null &&
     BATTERY="$PLUGIN_RESULT"
 fi
 
+find_or_add separator
+SEPARATOR="$PLUGIN_RESULT"
+
 declare -a ordered=("$MENU" "$APPMENU" "$SEPARATOR")
 for id in "${old_ids[@]}"; do
     [[ "$id" == "$MENU" || "$id" == "$APPMENU" || "$id" == "$SEPARATOR" || "$id" == "$TRAY" || "$id" == "$PULSE" || "$id" == "$CLOCK" || "$id" == "$GENMON" || "$id" == "$BATTERY" ]] && continue
