@@ -153,8 +153,20 @@ for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-ru
   fi
 done
 
-if ! grep -Eq '^Exec=nemo([[:space:]]|$)' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
-  echo "ERROR: Finder no está configurado para iniciar Nemo."
+if ! grep -Eq '^Exec=nemo([[:space:]]|$)' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" || ! grep -qx 'Icon=nova-finder' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
+  echo "ERROR: Finder no usa Nemo o no tiene su icono dedicado."
+  FAIL=1
+fi
+if ! grep -q 'xdg-mime default nova-finder.desktop inode/directory' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: Finder no está configurado como gestor de carpetas predeterminado."
+  FAIL=1
+fi
+if ! grep -q 'window.fullscreen()' "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py"; then
+  echo "ERROR: Launchpad no está configurado a pantalla completa."
+  FAIL=1
+fi
+if ! grep -q 'id -un' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
+  echo "ERROR: no existe el respaldo de usuario para el instalador WhiteSur en chroot."
   FAIL=1
 fi
 if ! grep -Eq '^Name=Finder$' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
@@ -171,7 +183,7 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
-if ! grep -q 'NOVAOS Desktop v6 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+if ! grep -q 'NOVAOS Desktop v7 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
   echo "ERROR: no está instalado el perfil de escritorio v6."
   FAIL=1
 fi
