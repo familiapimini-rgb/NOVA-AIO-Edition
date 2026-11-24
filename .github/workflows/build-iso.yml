@@ -36,7 +36,7 @@ jobs:
             -v "${GITHUB_WORKSPACE}:/workspace" \
             -w /workspace \
             debian:trixie \
-            bash -lc 'apt-get update && apt-get install -y --no-install-recommends python3 && chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
+            bash -lc 'apt-get update && apt-get install -y --no-install-recommends python3 python3-pil cracklib-runtime wamerican && chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
 
       - name: Upload ISO and checksum
         uses: actions/upload-artifact@v4
