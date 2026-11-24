@@ -89,6 +89,8 @@ pkexec
 mate-polkit
 calamares
 calamares-settings-debian
+cracklib-runtime
+wamerican
 
 firefox-esr
 xfce4-genmon-plugin
