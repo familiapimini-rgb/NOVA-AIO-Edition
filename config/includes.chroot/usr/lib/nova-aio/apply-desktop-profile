@@ -84,9 +84,12 @@ set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
 # Dock inferior: Finder NOVA, Terminal, audio, configuración y editor si existen.
 declare -a items=()
 add_dock_item() {
-    local source="$1" target="$2"
-    if [[ -f "$source" ]]; then
-        cp -f "$source" "$HOME/.config/plank/dock1/launchers/$target"
+    local desktop_file="$1" target="$2"
+    if [[ -f "$desktop_file" ]]; then
+        cat > "$HOME/.config/plank/dock1/launchers/$target" <<EOF_DOCKITEM
+[PlankDockItemPreferences]
+Launcher=file://$desktop_file
+EOF_DOCKITEM
         items+=("'$target'")
     fi
 }
