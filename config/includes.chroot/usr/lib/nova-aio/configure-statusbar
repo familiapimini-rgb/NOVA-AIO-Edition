@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+[[ "$(id -u)" -ne 0 ]] || { echo "Ejecuta desde la sesión gráfica normal, no como root." >&2; exit 2; }
+command -v xfconf-query >/dev/null 2>&1 || { echo "Falta xfconf-query." >&2; exit 3; }
+
+PANEL="${1:-}"
+if [[ -z "$PANEL" ]]; then
+    PANEL="$(cat "$HOME/.config/nova-aio/top-panel-id" 2>/dev/null || true)"
+fi
+[[ -n "$PANEL" ]] || { echo "No pude encontrar el panel superior NOVA." >&2; exit 4; }
+
+read_ids() {
+    xfconf-query -c xfce4-panel -p "$1" 2>/dev/null |
+    awk '/Value is an array/ { active=1; next }
+         active {
+           gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+           sub(/^[0-9]+[[:space:]]*=[[:space:]]*/, "")
+           if ($0 ~ /^[0-9]+$/) print
+         }'
+}
+set_value() {
+    local path="$1" type="$2" value="$3"
+    if xfconf-query -c xfce4-panel -p "$path" >/dev/null 2>&1; then
+        xfconf-query -c xfce4-panel -p "$path" -s "$value" >/dev/null
+    else
+        xfconf-query -c xfce4-panel -p "$path" --create -t "$type" -s "$value" >/dev/null
+    fi
+}
+
+mapfile -t old_ids < <(read_ids "/panels/panel-$PANEL/plugin-ids")
+max_id=0
+while IFS= read -r path; do
+    if [[ "$path" =~ /plugins/plugin-([0-9]+)$ ]]; then
+        (( BASH_REMATCH[1] > max_id )) && max_id="${BASH_REMATCH[1]}"
+    fi
+done < <(xfconf-query -c xfce4-panel -l 2>/dev/null || true)
+
+find_or_add() {
+    local wanted="$1" id type
+    for id in "${old_ids[@]}"; do
+        type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
+        if [[ "$type" == "$wanted" ]]; then
+            printf '%s\n' "$id"
+            return 0
+        fi
+    done
+    max_id=$((max_id + 1))
+    xfconf-query -c xfce4-panel -p "/plugins/plugin-$max_id" --create -t string -s "$wanted"
+    old_ids+=("$max_id")
+    printf '%s\n' "$max_id"
+}
+
+MENU="$(find_or_add whiskermenu)"
+APPMENU="$(find_or_add appmenu)"
+TRAY="$(find_or_add systray)"
+PULSE="$(find_or_add pulseaudio)"
+CLOCK="$(find_or_add clock)"
+GENMON="$(find_or_add genmon)"
+BATTERY=""
+if compgen -G "/sys/class/power_supply/*/type" >/dev/null &&
+   grep -lqx 'Battery' /sys/class/power_supply/*/type 2>/dev/null | grep -q .; then
+    BATTERY="$(find_or_add battery)"
+fi
+
+declare -a ordered=("$MENU" "$APPMENU")
+for id in "${old_ids[@]}"; do
+    [[ "$id" == "$MENU" || "$id" == "$APPMENU" || "$id" == "$TRAY" || "$id" == "$PULSE" || "$id" == "$CLOCK" || "$id" == "$GENMON" || "$id" == "$BATTERY" ]] && continue
+    type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
+    case "$type" in
+        launcher|tasklist|windowmenu|pager|systray|battery|pulseaudio|clock|genmon|appmenu|whiskermenu) ;;
+        *) ordered+=("$id") ;;
+    esac
+done
+ordered+=("$TRAY")
+[[ -n "$BATTERY" ]] && ordered+=("$BATTERY")
+ordered+=("$PULSE" "$CLOCK" "$GENMON")
+
+xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" -r >/dev/null 2>&1 || true
+args=()
+for id in "${ordered[@]}"; do args+=(-t int -s "$id"); done
+xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" "${args[@]}" --create
+
+set_value "/plugins/plugin-$MENU/button-icon" string nova-menu
+set_value "/plugins/plugin-$MENU/button-title" string ""
+set_value "/plugins/plugin-$CLOCK/mode" int 2
+set_value "/plugins/plugin-$CLOCK/digital-format" string "%a %d %b  %H:%M"
+set_value "/plugins/plugin-$CLOCK/tooltip-format" string "%A %d %B %Y"
+set_value "/plugins/plugin-$GENMON/command" string /usr/lib/nova-aio/panel-status
+set_value "/plugins/plugin-$GENMON/period" int 15
+set_value "/plugins/plugin-$GENMON/use-label" bool false
+
+# Global menu is supported by compatible GTK applications only.
+xfconf-query -c xsettings -p /Gtk/ShellShowsMenubar --create -t bool -s true >/dev/null 2>&1 || true
+xfconf-query -c xsettings -p /Gtk/ShellShowsAppmenu --create -t bool -s true >/dev/null 2>&1 || true
+xfconf-query -c xsettings -p /Gtk/Modules --create -t string -s appmenu-gtk-module >/dev/null 2>&1 || true
+
+mkdir -p "$HOME/.config/autostart"
+cat > "$HOME/.config/autostart/nova-network.desktop" <<'EOF_NETWORK'
+[Desktop Entry]
+Type=Application
+Name=NOVA Network Indicator
+Comment=Wi-Fi and network status
+Exec=nm-applet --indicator
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF_NETWORK
+if ! pgrep -x nm-applet >/dev/null 2>&1; then
+    (nm-applet --indicator >/dev/null 2>&1 &)
+fi
+if ! pgrep -x xfce4-power-manager >/dev/null 2>&1; then
+    (xfce4-power-manager >/dev/null 2>&1 &)
+fi
+
+echo "Barra NOVA configurada: NOVA, menú global compatible, bandeja, Wi-Fi, audio, reloj, RAM."
