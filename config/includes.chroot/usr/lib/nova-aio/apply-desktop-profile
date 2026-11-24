@@ -198,6 +198,7 @@ add_dock_item /usr/share/applications/mousepad.desktop mousepad.dockitem
 add_dock_item /usr/share/applications/nova-launchpad.desktop nova-launchpad.dockitem
 add_dock_item /usr/share/applications/nova-settings.desktop nova-settings.dockitem
 add_dock_item /usr/share/applications/nova-about.desktop nova-about.dockitem
+add_dock_item /usr/share/applications/nova-update.desktop nova-update.dockitem
 add_dock_item /usr/share/applications/firefox-esr.desktop firefox-esr.dockitem
 add_dock_item /usr/share/applications/org.mozilla.firefox.desktop org.mozilla.firefox.dockitem
 
