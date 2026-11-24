@@ -38,7 +38,7 @@ xserver-xorg
 xserver-xorg-video-amdgpu
 lightdm
 lightdm
-slick-greeter
+lightdm-gtk-greeter
 accountsservice
 network-manager
 network-manager-gnome
