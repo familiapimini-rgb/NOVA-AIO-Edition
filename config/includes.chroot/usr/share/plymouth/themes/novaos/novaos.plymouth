@@ -1,41 +1,25 @@
 [Plymouth Theme]
-Name=NOVAOS
-Description=NOVAOS branded minimal startup splash
+Name=NOVAOS Golden
+Description=Original NOVAOS logo and progress splash
 ModuleName=two-step
 
 [two-step]
-Font=Inter 11
-TitleFont=Inter Light 24
 ImageDir=/usr/share/plymouth/themes/novaos
+Font=Inter 10
+TitleFont=Inter Light 24
+HorizontalAlignment=.5
+VerticalAlignment=.43
 DialogHorizontalAlignment=.5
 DialogVerticalAlignment=.55
 TitleHorizontalAlignment=.5
-TitleVerticalAlignment=.34
-HorizontalAlignment=.5
-VerticalAlignment=.46
-WatermarkHorizontalAlignment=.5
-WatermarkVerticalAlignment=.43
+TitleVerticalAlignment=.29
 Transition=fade
 TransitionDuration=0.25
 BackgroundStartColor=0x071226
-BackgroundEndColor=0x101d38
+BackgroundEndColor=0x111d38
 ProgressBarBackgroundColor=0x31415f
 ProgressBarForegroundColor=0x75baff
 ProgressBarHeight=3
 ProgressBarPadding=2
 MessageBelowAnimation=true
-MessageBelowAnimationDistance=18
-
-[boot-up]
-UseEndAnimation=false
-
-[shutdown]
-UseEndAnimation=false
-
-[reboot]
-UseEndAnimation=false
-
-[updates]
-SuppressMessages=true
-ProgressBarShowPercentComplete=true
-UseProgressBar=true
+MessageBelowAnimationDistance=20
