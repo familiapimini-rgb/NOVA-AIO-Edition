@@ -13,6 +13,11 @@ user-setup
 # Escritorio XFCE ligero y utilidades
 xfce4
 xfce4-terminal
+xfce4-panel
+xfce4-settings
+xfce4-session
+xfwm4
+thunar
 thunar-volman
 gvfs
 file-roller
@@ -21,7 +26,11 @@ ristretto
 xfce4-power-manager
 xfce4-screenshooter
 xfce4-taskmanager
+xfce4-appfinder
 xfce4-whiskermenu-plugin
+xfce4-pulseaudio-plugin
+xfce4-notifyd
+xfce4-clipman-plugin
 
 # Sesión gráfica y hardware
 xserver-xorg
@@ -47,8 +56,28 @@ mesa-utils
 
 # Audio
 pipewire-audio
+pipewire-pulse
 wireplumber
 pavucontrol
+
+# Aceleración, temas, dock y mantenimiento
+plank
+dconf-cli
+git
+curl
+ca-certificates
+tar
+sassc
+libglib2.0-dev-bin
+libxml2-utils
+gtk2-engines-murrine
+gtk2-engines-pixbuf
+arc-theme
+papirus-icon-theme
+fonts-inter
+fonts-noto-core
+zram-tools
+xdg-utils
 
 # Permisos/instalador
 polkitd
@@ -62,10 +91,3 @@ parted
 dosfstools
 ntfs-3g
 btrfs-progs
-
-# Tema NOVA y dock
-plank
-arc-theme
-papirus-icon-theme
-fonts-inter
-fonts-noto-core

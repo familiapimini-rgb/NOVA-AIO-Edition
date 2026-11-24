@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Desktop Profile
+Comment=Aplica la apariencia NOVA al primer inicio de XFCE
+Exec=/usr/lib/nova-aio/apply-desktop-profile
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

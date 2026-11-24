@@ -1,63 +1,61 @@
 # NOVA AIO Edition — kit de construcción
 
-**Proyecto:** NOVA AIO Edition  
-**Base:** Debian 13 (Trixie), amd64  
-**Equipo objetivo principal:** HP All-in-One 22-c106la, AMD Ryzen 5 3500U y Radeon Vega 8 (según las especificaciones compartidas para este proyecto).  
-**Escritorio:** XFCE ligero, tema oscuro inspirado en macOS y dock Plank.  
-**Arranque:** Live híbrido BIOS + UEFI.  
-**Instalador:** Calamares, con los ajustes de Debian.  
-**Límite de imagen:** 3.500.000.000 bytes (aprox. 3,26 GiB) para dejar margen en un Kingston vendido como 4 GB.
+**Base:** Debian 13 (Trixie), amd64.  
+**Equipo objetivo principal:** HP All-in-One 22-c106la, AMD Ryzen 5 3500U y Radeon Vega 8.  
+**Escritorio:** XFCE con perfil visual inspirado en macOS, WhiteSur, iconos WhiteSur, cursores WhiteSur y dock NOVA Glass (Plank).  
+**Arranque:** ISO híbrida BIOS + UEFI.  
+**Límite de imagen:** 3.500.000.000 bytes para el USB Kingston de 4 GB.
 
-> **Estado honesto:** este ZIP contiene el proyecto, configuraciones y scripts. No incluye una ISO compilada. La compilación no se pudo ejecutar desde el entorno actual porque no hubo conexión con los repositorios Debian. El script compila, comprueba el tamaño y genera SHA-256 cuando se ejecuta en Debian 13 con Internet.
+## Perfil de escritorio NOVA
 
-## Qué incluye
+Al iniciar XFCE por primera vez, cada usuario recibe automáticamente:
 
-- `build.sh`: instala las herramientas necesarias, crea la ISO Live y rechaza la imagen si supera 3,5 GB.
-- `config/`: paquetes, tema, wallpaper, autostart del dock y ajustes del sistema.
-- `INICIAR-NOVA-EN-WINDOWS.ps1`: ejecuta la compilación desde Windows usando una Debian WSL ya instalada.
-- `PREPARAR-WSL.ps1`: instala Debian en WSL si eliges el método local.
-- `LIMPIAR-WSL-DESPUES.ps1`: elimina la distribución Debian WSL después de copiar la ISO a Windows.
-- `.github/workflows/build-iso.yml`: alternativa para construir en GitHub Actions y bajar el artefacto sin instalar WSL en el VivoBook.
-- `VALIDATE-PROJECT.sh`: valida la estructura y la sintaxis de los scripts.
+- Tema oscuro WhiteSur azul, iconos WhiteSur, cursor WhiteSur y tipografía Inter.
+- Fondo abstracto original de NOVA inspirado en los fondos de escritorio de macOS (no usa un wallpaper propietario de Apple).
+- Botones de ventana a la izquierda, alineación centrada y sombras/composición XFCE.
+- Barra principal superior, dock inferior centrado de cristal, auto-ocultación inteligente, ampliación de iconos al pasar el puntero y rebote al abrir aplicaciones.
+- Accesos directos de Finder NOVA (Thunar), Terminal, volumen y configuración.
+- Atajos Super+E (archivos), Super+Enter (terminal) y Super+L (bloquear).
+- Cuatro espacios de trabajo; español Colombia y zona horaria America/Bogota.
+- ZRAM con zstd para equipos modestos.
 
-## Método recomendado si no quieres volver a ocupar espacio en C:
+El perfil es idempotente y se aplica a cada usuario nuevo en su primer inicio de sesión. El instalador local permite aplicar el mismo diseño a una instalación Debian XFCE ya existente.
 
-Usa GitHub Actions siguiendo `BUILD-EN-GITHUB.md`. La compilación corre en un entorno temporal de GitHub; no instala WSL ni Debian en tu Windows.
+### Aplicarlo en tu Debian actual
 
-## Método local
+Desde la carpeta raíz del repositorio:
 
-1. Necesitas Windows 11, conexión estable a Internet y **aproximadamente 15 GB libres temporales** en C: para WSL, los paquetes y el árbol de compilación. La ISO final se copiará a `output`.
-2. Abre PowerShell como administrador y ejecuta:
+```bash
+git pull origin main
+chmod +x install-nova-desktop.sh
+sudo ./install-nova-desktop.sh
+```
 
-   ```powershell
-   Set-ExecutionPolicy -Scope Process Bypass -Force
-   .\PREPARAR-WSL.ps1
-   ```
+Después cierra sesión y vuelve a entrar en XFCE. El perfil se aplica automáticamente al primer inicio de sesión de ese usuario. El script no formatea discos ni modifica particiones.
 
-3. Si Windows pide reiniciar, reinicia. Abre Debian desde el menú Inicio y crea el usuario Linux cuando lo solicite.
-4. Descomprime este proyecto en `Descargas\NOVA-AIO-Edition-Builder`.
-5. En PowerShell normal, dentro de esa carpeta, ejecuta:
+## Animaciones y límites reales
 
-   ```powershell
-   Set-ExecutionPolicy -Scope Process Bypass -Force
-   .\INICIAR-NOVA-EN-WINDOWS.ps1
-   ```
+Plank proporciona zoom de iconos, rebote de lanzamiento, transiciones de ocultación y auto-ocultación inteligente. XFWM aporta composición, sombras y transparencia de paneles/ventanas. El efecto Genie/Magic Lamp exacto de macOS y la barra de menús global por aplicación no son funciones nativas de XFCE/Plank; no se anuncian como implementadas ni se instala un gestor de ventanas experimental para simularlas.
 
-6. Al terminar, la ISO aparecerá en `output\NOVA-AIO-Edition.iso` si quedó por debajo del límite.
-7. Comprueba el SHA-256 y graba la ISO al Kingston según `GRABAR_USB.md`.
-8. Después de verificar que la ISO está guardada en Windows, ejecuta `LIMPIAR-WSL-DESPUES.ps1` para borrar la distribución Debian y recuperar el espacio usado por WSL.
+El perfil utiliza componentes Linux de código abierto y una estética inspirada en macOS. No es macOS, no incluye código ni recursos propietarios de Apple y no garantiza compatibilidad idéntica de todas las aplicaciones.
 
-## Lo que se incluye para el hardware
+## Constructor ISO
 
-El kernel Linux amd64 aporta el controlador `amdgpu`; la imagen solicita el firmware AMD, firmware de Wi-Fi comunes (Realtek, Intel, Atheros y Broadcom), Mesa, aceleración Vulkan/VA-API y el controlador Xorg AMDGPU. Esto mejora la compatibilidad esperada, pero no equivale a probar cada componente del HP físico. Un adaptador inalámbrico concreto puede requerir firmware adicional según su identificador PCI/USB.
+- `build.sh`: instala herramientas, crea la ISO Live y comprueba el límite estricto.
+- `config/`: lista de paquetes, hooks, fondo, icono Finder y perfil predeterminado.
+- `install-nova-desktop.sh`: aplica el perfil en una instalación Debian existente.
+- `.github/workflows/build-iso.yml`: compilación en GitHub Actions y publicación del artefacto ISO.
+- `VALIDATE-PROJECT.sh`: valida estructura y sintaxis.
 
-## Decisiones para que quepa en 4 GB
+## Compilar en GitHub
 
-- XFCE en lugar de GNOME/KDE.
-- Sin suites ofimáticas, juegos, herramientas de desarrollo ni colecciones grandes de idiomas.
-- Firefox no se incluye en la imagen mínima; puede instalarse después de instalar NOVA.
-- SquashFS usa XZ nivel 9.
-- Se desactivan las recomendaciones automáticas de APT y las cachés de compilación.
-- Si el resultado excede 3.500.000.000 bytes, `build.sh` no lo marca como ISO apta para ese Kingston.
+1. Abre la pestaña **Actions** del repositorio.
+2. Ejecuta **Build NOVA AIO ISO** con **Run workflow**.
+3. Descarga el artefacto **NOVA-AIO-ISO** cuando finalice correctamente.
+4. Verifica el SHA-256 y el tamaño antes de grabarlo.
 
-La inclusión de Calamares y firmware de AMD/redes se mantiene; no se eliminan para falsear el tamaño.
+La compilación requiere Internet, permisos de contenedor y espacio temporal. Una ejecución correcta de los scripts no sustituye la prueba de arranque BIOS/UEFI ni la validación de audio, Wi-Fi, GPU y Calamares en el HP físico.
+
+## Tamaño y hardware
+
+Se conserva XFCE para mantener bajo el uso de RAM y el tamaño de la imagen. Firefox, suites ofimáticas, juegos y herramientas de desarrollo no se agregan a la ISO mínima. El kernel AMDGPU, Mesa y firmware de AMD/redes se incluyen para compatibilidad; no se promete un rendimiento específico ni se declara probado el hardware hasta realizar la prueba física.

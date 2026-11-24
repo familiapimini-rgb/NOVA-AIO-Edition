@@ -1,7 +1,13 @@
-# Licencias y marcas
+# Licencias y avisos
 
-NOVA AIO Edition es un proyecto comunitario/no oficial basado en Debian. No es un producto oficial de Debian, HP, AMD ni Kingston.
+NOVA AIO Edition es un proyecto comunitario/no oficial basado en Debian. No es un producto oficial de Debian, HP, AMD, Kingston ni Apple.
 
-Los paquetes conservan sus respectivas licencias y avisos de copyright. El firmware de `non-free-firmware` puede estar sujeto a términos adicionales de sus titulares. Antes de redistribuir públicamente una ISO, revisa las obligaciones de cada paquete y conserva los avisos de licencia correspondientes.
+Los paquetes Debian conservan sus licencias y avisos de copyright. El hook descarga revisiones concretas de los proyectos WhiteSur para la apariencia visual:
 
-Los nombres y logotipos de terceros pertenecen a sus respectivos titulares. El estilo visual de NOVA es una inspiración general de escritorio minimalista; no pretende ser macOS ni usar sus recursos propietarios.
+- WhiteSur GTK Theme: https://github.com/vinceliuice/WhiteSur-gtk-theme
+- WhiteSur Icon Theme: https://github.com/vinceliuice/WhiteSur-icon-theme
+- WhiteSur Cursors: https://github.com/vinceliuice/WhiteSur-cursors
+
+El constructor copia los avisos de licencia disponibles de esos proyectos a `/usr/share/doc/nova-aio-theme-licenses`. Consulta dichos archivos y los repositorios originales para conocer los términos exactos de redistribución de cada recurso.
+
+El wallpaper de NOVA y el icono NOVA Finder incluidos en este repositorio son recursos originales creados para este proyecto. El diseño toma inspiración visual general de interfaces de escritorio modernas; no incorpora fondos ni iconos propietarios de Apple. Los nombres y logotipos de terceros pertenecen a sus respectivos titulares.

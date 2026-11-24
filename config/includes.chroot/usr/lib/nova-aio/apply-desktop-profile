@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Perfil visual por usuario. Se ejecuta en la sesión XFCE, sin privilegios root.
+if [[ "$(id -u)" -eq 0 ]]; then
+    echo "Este perfil debe ejecutarse como el usuario de escritorio, no como root." >&2
+    exit 2
+fi
+
+MODE="first"
+[[ "${1:-}" == "--force" ]] && MODE="force"
+STATE_DIR="$HOME/.config/nova-aio"
+STATE_FILE="$STATE_DIR/desktop-profile-v1"
+[[ "$MODE" == "first" && -f "$STATE_FILE" ]] && exit 0
+
+mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
+command -v xfconf-query >/dev/null 2>&1 || exit 0
+
+set_xfconf() {
+    local channel="$1" property="$2" type="$3" value="$4"
+    if xfconf-query -c "$channel" -p "$property" >/dev/null 2>&1; then
+        xfconf-query -c "$channel" -p "$property" -s "$value" >/dev/null 2>&1 || true
+    else
+        xfconf-query -c "$channel" -p "$property" --create -t "$type" -s "$value" >/dev/null 2>&1 || true
+    fi
+}
+
+GTK_THEME="WhiteSur-Dark-blue"
+ICON_THEME="WhiteSur-dark"
+CURSOR_THEME="WhiteSur-cursors"
+[[ -d /usr/share/themes/$GTK_THEME || -d "$HOME/.themes/$GTK_THEME" ]] || GTK_THEME="Arc-Dark"
+[[ -d /usr/share/icons/$ICON_THEME || -d "$HOME/.local/share/icons/$ICON_THEME" ]] || ICON_THEME="Papirus-Dark"
+[[ -d /usr/share/icons/$CURSOR_THEME || -d "$HOME/.local/share/icons/$CURSOR_THEME" ]] || CURSOR_THEME="Adwaita"
+
+# Apariencia GTK, fuente y cursor.
+set_xfconf xsettings /Net/ThemeName string "$GTK_THEME"
+set_xfconf xsettings /Net/IconThemeName string "$ICON_THEME"
+set_xfconf xsettings /Gtk/CursorThemeName string "$CURSOR_THEME"
+set_xfconf xsettings /Gtk/FontName string "Inter 10"
+set_xfconf xsettings /Gtk/MonospaceFontName string "Monospace 10"
+set_xfconf xsettings /Gtk/DialogsUseHeader bool true
+
+# Decoración de ventanas estilo semáforo a la izquierda y composición XFCE.
+set_xfconf xfwm4 /general/theme string "$GTK_THEME"
+set_xfconf xfwm4 /general/title_alignment string center
+set_xfconf xfwm4 /general/button_layout string 'CHM|'
+set_xfconf xfwm4 /general/use_compositing bool true
+set_xfconf xfwm4 /general/show_frame_shadow bool true
+set_xfconf xfwm4 /general/show_popup_shadow bool true
+set_xfconf xfwm4 /general/frame_opacity int 95
+set_xfconf xfwm4 /general/workspace_count int 4
+set_xfconf xfwm4 /general/tile_on_move bool true
+
+# El fondo se aplica a cada monitor/escritorio ya detectado.
+WALLPAPER="/usr/share/backgrounds/nova/nova-wallpaper.svg"
+if [[ -r "$WALLPAPER" ]]; then
+    BACKDROP_PROPS="$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true)"
+    if [[ -n "$BACKDROP_PROPS" ]]; then
+        while IFS= read -r property; do
+            [[ -n "$property" ]] && set_xfconf xfce4-desktop "$property" string "$WALLPAPER"
+        done <<< "$BACKDROP_PROPS"
+    else
+        set_xfconf xfce4-desktop /backdrop/screen0/monitor0/workspace0/last-image string "$WALLPAPER"
+    fi
+    # 5 = zoomed / cubrir sin deformar la imagen.
+    set_xfconf xfce4-desktop /backdrop/screen0/monitor0/workspace0/image-style int 5
+fi
+
+# Convierte el panel principal en una barra superior ligera.
+PANEL_ID="$(xfconf-query -c xfce4-panel -p /panels -a 2>/dev/null | sed -n 's/^[[:space:]]*[0-9][[:space:]]*=[[:space:]]*//p' | head -n 1 || true)"
+if [[ "$PANEL_ID" =~ ^[0-9]+$$ ]]; then
+    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/position" string "p=6;x=0;y=0"
+    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/length" uint 100
+    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/size" uint 32
+    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/position-locked" bool true
+    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/autohide-behavior" uint 0
+fi
+
+# Atajos cómodos de escritorio.
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>e' string thunar
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>Return' string xfce4-terminal
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
+
+# Dock inferior: Finder NOVA, Terminal, audio, configuración y editor si existen.
+declare -a items=()
+add_dock_item() {
+    local source="$1" target="$2"
+    if [[ -f "$source" ]]; then
+        cp -f "$source" "$HOME/.config/plank/dock1/launchers/$target"
+        items+=("'$target'")
+    fi
+}
+add_dock_item /usr/share/applications/nova-finder.desktop nova-finder.dockitem
+add_dock_item /usr/share/applications/xfce4-terminal.desktop xfce4-terminal.dockitem
+add_dock_item /usr/share/applications/pavucontrol.desktop pavucontrol.dockitem
+add_dock_item /usr/share/applications/xfce4-settings-manager.desktop xfce4-settings-manager.dockitem
+add_dock_item /usr/share/applications/mousepad.desktop mousepad.dockitem
+add_dock_item /usr/share/applications/firefox-esr.desktop firefox-esr.dockitem
+add_dock_item /usr/share/applications/org.mozilla.firefox.desktop org.mozilla.firefox.dockitem
+
+# Tema de cristal y animación de rebote de Plank.
+mkdir -p "$HOME/.local/share/plank/themes/NOVA-Glass"
+if [[ -r /usr/share/plank/themes/NOVA-Glass/dock.theme ]]; then
+    cp -f /usr/share/plank/themes/NOVA-Glass/dock.theme "$HOME/.local/share/plank/themes/NOVA-Glass/dock.theme"
+else
+    cat > "$HOME/.local/share/plank/themes/NOVA-Glass/dock.theme" <<'THEME'
+[PlankTheme]
+TopRoundness=14
+BottomRoundness=14
+LineWidth=1
+OuterStrokeColor=150;;190;;255;;75
+FillStartColor=22;;30;;55;;218
+FillEndColor=12;;18;;38;;225
+InnerStrokeColor=255;;255;;255;;85
+
+[PlankDockTheme]
+HorizPadding=8
+TopPadding=8
+BottomPadding=6
+ItemPadding=6
+IndicatorSize=4
+IconShadowSize=2
+UrgentBounceHeight=1.8
+LaunchBounceHeight=1.0
+FadeOpacity=1
+ClickTime=250
+UrgentBounceTime=600
+LaunchBounceTime=500
+ActiveTime=250
+SlideTime=180
+FadeTime=180
+HideTime=160
+GlowSize=18
+GlowTime=10000
+GlowPulseTime=2000
+UrgentHueShift=150
+ItemMoveTime=180
+CascadeHide=true
+
+[PlankDrawingDockTheme]
+HorizPadding=8
+ItemPadding=6
+CascadeHide=true
+THEME
+fi
+
+if command -v dconf >/dev/null 2>&1 && command -v plank >/dev/null 2>&1; then
+    item_list="["
+    for item in "${items[@]}"; do
+        [[ "$item_list" == "[" ]] || item_list+=", "
+        item_list+="$item"
+    done
+    item_list+="]"
+    dconf load /net/launchpad/plank/docks/ <<EOF_DCONF
+[dock1]
+alignment='center'
+auto-pinning=true
+current-workspace-only=false
+dock-items=$item_list
+hide-delay=180
+hide-mode='intelligent'
+icon-size=52
+items-alignment='center'
+lock-items=false
+monitor=''
+offset=0
+pinned-only=false
+position='bottom'
+pressure-reveal=false
+show-dock-item=false
+theme='NOVA-Glass'
+tooltips-enabled=true
+unhide-delay=0
+zoom-enabled=true
+zoom-percent=150
+EOF_DCONF
+    cat > "$HOME/.config/autostart/nova-plank.desktop" <<'EOF_PLANK'
+[Desktop Entry]
+Type=Application
+Name=NOVA Dock
+Comment=Dock inferior de NOVA
+Exec=plank
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF_PLANK
+    if [[ -n "${DISPLAY:-}" ]] && ! pgrep -x plank >/dev/null 2>&1; then
+        (plank >/dev/null 2>&1 &)
+    fi
+fi
+
+mkdir -p "$STATE_DIR"
+printf '%s\n' "NOVA Desktop Profile v1" "$(date -Is)" > "$STATE_FILE"
+exit 0
