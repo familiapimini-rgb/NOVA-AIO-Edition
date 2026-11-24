@@ -1,6 +1,6 @@
 [Plymouth Theme]
-Name=NOVAOS Golden
-Description=Original NOVAOS logo, orbit animation and progress splash
+Name=NOVAOS
+Description=NOVA centered mark, orbit animation and loading bar
 ModuleName=two-step
 
 [two-step]
@@ -8,33 +8,45 @@ ImageDir=/usr/share/plymouth/themes/novaos
 Font=Inter 10
 TitleFont=Inter Light 24
 HorizontalAlignment=.5
-VerticalAlignment=.65
+VerticalAlignment=.62
 WatermarkHorizontalAlignment=.5
 WatermarkVerticalAlignment=.40
 ThrobberHorizontalAlignment=.5
-ThrobberVerticalAlignment=.59
+ThrobberVerticalAlignment=.60
+ProgressBarHorizontalAlignment=.5
+ProgressBarVerticalAlignment=.76
+ProgressBarWidth=420
+ProgressBarHeight=4
+ProgressBarPadding=2
 DialogHorizontalAlignment=.5
 DialogVerticalAlignment=.55
 TitleHorizontalAlignment=.5
-TitleVerticalAlignment=.28
+TitleVerticalAlignment=.27
 Transition=fade
 TransitionDuration=0.30
 BackgroundStartColor=0x071226
 BackgroundEndColor=0x111d38
 ProgressBarBackgroundColor=0x31415f
 ProgressBarForegroundColor=0x75baff
-ProgressBarHeight=3
-ProgressBarPadding=2
 MessageBelowAnimation=true
 MessageBelowAnimationDistance=22
 
 [boot-up]
+SuppressMessages=true
+ProgressBarShowPercentComplete=false
+UseProgressBar=true
 UseEndAnimation=false
 
 [shutdown]
+SuppressMessages=true
+UseProgressBar=true
+ProgressBarShowPercentComplete=false
 UseEndAnimation=false
 
 [reboot]
+SuppressMessages=true
+UseProgressBar=true
+ProgressBarShowPercentComplete=false
 UseEndAnimation=false
 
 [updates]
