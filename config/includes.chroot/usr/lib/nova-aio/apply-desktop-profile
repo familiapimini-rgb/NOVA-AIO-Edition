@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '2' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '3' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -41,6 +41,13 @@ set_xfconf xsettings /Gtk/CursorThemeName string "$CURSOR_THEME"
 set_xfconf xsettings /Gtk/FontName string "Inter 10"
 set_xfconf xsettings /Gtk/MonospaceFontName string "Monospace 10"
 set_xfconf xsettings /Gtk/DialogsUseHeader bool true
+
+# Estilos complementarios NOVA para GTK 3/4, sin reemplazar bibliotecas del sistema.
+if [[ -r /usr/share/nova-aio/gtk.css ]]; then
+    mkdir -p "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-4.0"
+    install -m 0644 /usr/share/nova-aio/gtk.css "$HOME/.config/gtk-3.0/gtk.css"
+    install -m 0644 /usr/share/nova-aio/gtk.css "$HOME/.config/gtk-4.0/gtk.css"
+fi
 
 # Ventanas, semáforos a la izquierda y composición nativa de XFWM.
 set_xfconf xfwm4 /general/theme string "$GTK_THEME"
@@ -252,5 +259,5 @@ sleep 1
 (plank >/dev/null 2>&1 &)
 
 printf '%s\n' "3" > "$STATE_FILE"
-echo "NOVA Desktop v2 aplicado. Paneles XFCE detectados: ${PANEL_IDS[*]:-ninguno}; panel superior: ${KEEP_PANEL:-ninguno}."
+echo "NOVAOS Desktop v3 aplicado. Paneles XFCE detectados: ${PANEL_IDS[*]:-ninguno}; panel superior: ${KEEP_PANEL:-ninguno}."
 echo "Dock inferior único: Plank."
