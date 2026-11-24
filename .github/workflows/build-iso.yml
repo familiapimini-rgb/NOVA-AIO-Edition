@@ -31,6 +31,7 @@ jobs:
         shell: bash
         run: |
           docker run --privileged --rm \
+            -e NOVA_BUILD_COMMIT="${GITHUB_SHA}" \
             --platform linux/amd64 \
             -v "${GITHUB_WORKSPACE}:/workspace" \
             -w /workspace \
