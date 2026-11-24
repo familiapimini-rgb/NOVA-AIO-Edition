@@ -96,7 +96,9 @@ def _desktop_apps() -> list[AppItem]:
             if not app_id or app_id in found:
                 continue
             name = info.get_display_name() or info.get_name() or app_id
-            categories = tuple((info.get_string("Categories") or "").split(";"))
+            get_string = getattr(info, "get_string", None)
+            categories_raw = get_string("Categories") if callable(get_string) else ""
+            categories = tuple((categories_raw or "").split(";"))
             description = info.get_description() or ""
             found[app_id] = AppItem(
                 info=info,
