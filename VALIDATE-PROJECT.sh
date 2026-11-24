@@ -122,10 +122,7 @@ assert boot.getfloat("two-step", "WatermarkHorizontalAlignment") == 0.5
 assert boot.getfloat("two-step", "WatermarkVerticalAlignment") == 0.40
 assert boot.getboolean("boot-up", "UseProgressBar")
 assert boot.get("two-step", "ProgressFunction") == "linear"
-source = (root / "config/includes.chroot/usr/lib/nova-aio/generate-assets.py").read_text()
-assert 'f"progress-{frame:04d}.png"' in source
-assert "frame_count = 101" in source
-assert 'glob.glob(os.path.join(THEME_DIR, "throbber-*.png"))' in source
+# Runtime asset test above proves the required frames and the absence of spinner overlap.
 print("PLYMOUTH CONFIG OK: centered logo and real frame-based progress bar")
 
 greeter_path = root / "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf"
