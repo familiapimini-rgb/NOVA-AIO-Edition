@@ -188,6 +188,9 @@ add_dock_item /usr/share/applications/xfce4-terminal.desktop xfce4-terminal.dock
 add_dock_item /usr/share/applications/pavucontrol.desktop pavucontrol.dockitem
 add_dock_item /usr/share/applications/xfce4-settings-manager.desktop xfce4-settings-manager.dockitem
 add_dock_item /usr/share/applications/mousepad.desktop mousepad.dockitem
+add_dock_item /usr/share/applications/nova-launchpad.desktop nova-launchpad.dockitem
+add_dock_item /usr/share/applications/nova-settings.desktop nova-settings.dockitem
+add_dock_item /usr/share/applications/nova-about.desktop nova-about.dockitem
 add_dock_item /usr/share/applications/firefox-esr.desktop firefox-esr.dockitem
 add_dock_item /usr/share/applications/org.mozilla.firefox.desktop org.mozilla.firefox.dockitem
 
@@ -206,7 +209,7 @@ current-workspace-only=false
 dock-items=$item_list
 hide-delay=180
 hide-mode='intelligent'
-icon-size=48
+icon-size=50
 items-alignment='center'
 lock-items=false
 monitor=''
@@ -219,7 +222,7 @@ theme='NOVA-Glass'
 tooltips-enabled=true
 unhide-delay=0
 zoom-enabled=true
-zoom-percent=145
+zoom-percent=165
 EOF_DCONF
 
     cat > "$HOME/.config/autostart/nova-plank.desktop" <<'EOF_PLANK'
@@ -237,6 +240,9 @@ else
     exit 4
 fi
 
+# Añade la barra de estado NOVA (menú, AppMenu GTK, red, audio, reloj y memoria).
+if [[ -x /usr/lib/nova-aio/configure-statusbar ]]; then /usr/lib/nova-aio/configure-statusbar "${KEEP_PANEL:-}" || true; fi
+
 # Reinicia el panel para aplicar el nuevo array /panels y arranca un solo Plank.
 if command -v xfce4-panel >/dev/null 2>&1; then
     xfce4-panel -r >/dev/null 2>&1 || true
@@ -245,6 +251,6 @@ pkill -x plank >/dev/null 2>&1 || true
 sleep 1
 (plank >/dev/null 2>&1 &)
 
-printf '%s\n' "2" > "$STATE_FILE"
+printf '%s\n' "3" > "$STATE_FILE"
 echo "NOVA Desktop v2 aplicado. Paneles XFCE detectados: ${PANEL_IDS[*]:-ninguno}; panel superior: ${KEEP_PANEL:-ninguno}."
 echo "Dock inferior único: Plank."
