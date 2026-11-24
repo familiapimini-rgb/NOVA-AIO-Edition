@@ -35,7 +35,7 @@ apt-get install -y --no-install-recommends \
     gtk2-engines-murrine gtk2-engines-pixbuf \
     xfce4-pulseaudio-plugin xfce4-whiskermenu-plugin xfce4-notifyd \
     pavucontrol pipewire-audio pipewire-pulse wireplumber \
-    zram-tools xdg-utils
+    zram-tools xdg-utils pciutils usbutils vulkan-tools
 
 install -d -m 0755 /usr/share/backgrounds/nova /usr/share/icons/hicolor/scalable/apps \
     /usr/lib/nova-aio /etc/xdg/autostart /usr/share/applications \

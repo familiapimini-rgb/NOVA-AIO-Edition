@@ -1,36 +1,38 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Perfil visual por usuario. Se ejecuta en la sesión XFCE, sin privilegios root.
-if [[ "$(id -u)" -eq 0 ]]; then
-    echo "Este perfil debe ejecutarse como el usuario de escritorio, no como root." >&2
-    exit 2
-fi
+# Perfil NOVA v2: un solo panel superior XFCE y Plank como dock inferior.
+[[ "$(id -u)" -ne 0 ]] || { echo "Ejecuta en la sesión gráfica como usuario normal, nunca como root." >&2; exit 2; }
 
 MODE="first"
 [[ "${1:-}" == "--force" ]] && MODE="force"
 STATE_DIR="$HOME/.config/nova-aio"
-STATE_FILE="$STATE_DIR/desktop-profile-v1"
-[[ "$MODE" == "first" && -f "$STATE_FILE" ]] && exit 0
-
+STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-command -v xfconf-query >/dev/null 2>&1 || exit 0
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '2' "$STATE_FILE"; then
+    exit 0
+fi
+
+command -v xfconf-query >/dev/null 2>&1 || {
+    echo "ERROR: xfconf-query no está instalado. Instala xfconf/xfce4-settings." >&2
+    exit 3
+}
 
 set_xfconf() {
     local channel="$1" property="$2" type="$3" value="$4"
     if xfconf-query -c "$channel" -p "$property" >/dev/null 2>&1; then
-        xfconf-query -c "$channel" -p "$property" -s "$value" >/dev/null 2>&1 || true
+        xfconf-query -c "$channel" -p "$property" -s "$value" >/dev/null 2>&1
     else
-        xfconf-query -c "$channel" -p "$property" --create -t "$type" -s "$value" >/dev/null 2>&1 || true
+        xfconf-query -c "$channel" -p "$property" --create -t "$type" -s "$value" >/dev/null 2>&1
     fi
 }
 
 GTK_THEME="WhiteSur-Dark-blue"
 ICON_THEME="WhiteSur-dark"
 CURSOR_THEME="WhiteSur-cursors"
-[[ -d /usr/share/themes/$GTK_THEME || -d "$HOME/.themes/$GTK_THEME" ]] || GTK_THEME="Arc-Dark"
-[[ -d /usr/share/icons/$ICON_THEME || -d "$HOME/.local/share/icons/$ICON_THEME" ]] || ICON_THEME="Papirus-Dark"
-[[ -d /usr/share/icons/$CURSOR_THEME || -d "$HOME/.local/share/icons/$CURSOR_THEME" ]] || CURSOR_THEME="Adwaita"
+[[ -d "/usr/share/themes/$GTK_THEME" || -d "$HOME/.themes/$GTK_THEME" ]] || GTK_THEME="Arc-Dark"
+[[ -d "/usr/share/icons/$ICON_THEME" || -d "$HOME/.local/share/icons/$ICON_THEME" ]] || ICON_THEME="Papirus-Dark"
+[[ -d "/usr/share/icons/$CURSOR_THEME" || -d "$HOME/.local/share/icons/$CURSOR_THEME" ]] || CURSOR_THEME="Adwaita"
 
 # Apariencia GTK, fuente y cursor.
 set_xfconf xsettings /Net/ThemeName string "$GTK_THEME"
@@ -40,7 +42,7 @@ set_xfconf xsettings /Gtk/FontName string "Inter 10"
 set_xfconf xsettings /Gtk/MonospaceFontName string "Monospace 10"
 set_xfconf xsettings /Gtk/DialogsUseHeader bool true
 
-# Decoración de ventanas estilo semáforo a la izquierda y composición XFCE.
+# Ventanas, semáforos a la izquierda y composición nativa de XFWM.
 set_xfconf xfwm4 /general/theme string "$GTK_THEME"
 set_xfconf xfwm4 /general/title_alignment string center
 set_xfconf xfwm4 /general/button_layout string 'CHM|'
@@ -49,39 +51,104 @@ set_xfconf xfwm4 /general/show_frame_shadow bool true
 set_xfconf xfwm4 /general/show_popup_shadow bool true
 set_xfconf xfwm4 /general/frame_opacity int 95
 set_xfconf xfwm4 /general/workspace_count int 4
-set_xfconf xfwm4 /general/tile_on_move bool true
 
-# El fondo se aplica a cada monitor/escritorio ya detectado.
+# Fondo para todos los monitores y escritorios actualmente registrados.
 WALLPAPER="/usr/share/backgrounds/nova/nova-wallpaper.svg"
 if [[ -r "$WALLPAPER" ]]; then
-    BACKDROP_PROPS="$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true)"
-    if [[ -n "$BACKDROP_PROPS" ]]; then
-        while IFS= read -r property; do
-            [[ -n "$property" ]] && set_xfconf xfce4-desktop "$property" string "$WALLPAPER"
-        done <<< "$BACKDROP_PROPS"
-    else
-        set_xfconf xfce4-desktop /backdrop/screen0/monitor0/workspace0/last-image string "$WALLPAPER"
+    while IFS= read -r property; do
+        [[ -n "$property" ]] || continue
+        set_xfconf xfce4-desktop "$property" string "$WALLPAPER" || true
+        style="${property%/last-image}/image-style"
+        set_xfconf xfce4-desktop "$style" int 5 || true
+    done < <(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true)
+fi
+
+# ---------- CORRECCIÓN DEL DOCK DUPLICADO ----------
+# Detecta los IDs reales de panel. xfconf-query devuelve un array de números,
+# no líneas del tipo "id = value".
+mapfile -t PANEL_IDS < <(
+    xfconf-query -c xfce4-panel -p /panels 2>/dev/null |
+    awk '/^[[:space:]]*[0-9]+[[:space:]]*$/ { print $1 }'
+)
+if [[ "${#PANEL_IDS[@]}" -eq 0 ]]; then
+    mapfile -t PANEL_IDS < <(
+        xfconf-query -c xfce4-panel -l 2>/dev/null |
+        sed -n 's#^/panels/panel-\([0-9][0-9]*\)/position$#\1#p' |
+        sort -nu
+    )
+fi
+
+KEEP_PANEL=""
+for id in "${PANEL_IDS[@]}"; do
+    pos="$(xfconf-query -c xfce4-panel -p "/panels/panel-$id/position" 2>/dev/null | tail -n 1 || true)"
+    if [[ "$pos" =~ (^|[;\ ])p=6([;\ ]|$) ]]; then
+        KEEP_PANEL="$id"
+        break
     fi
-    # 5 = zoomed / cubrir sin deformar la imagen.
-    set_xfconf xfce4-desktop /backdrop/screen0/monitor0/workspace0/image-style int 5
+done
+[[ -n "$KEEP_PANEL" ]] || KEEP_PANEL="${PANEL_IDS[0]:-}"
+
+if [[ -n "$KEEP_PANEL" ]]; then
+    # Elimina todos los paneles adicionales: Plank será el único dock inferior.
+    for id in "${PANEL_IDS[@]}"; do
+        [[ "$id" == "$KEEP_PANEL" ]] && continue
+        xfconf-query -c xfce4-panel -p "/panels/panel-$id" -rR >/dev/null 2>&1 || true
+    done
+
+    # Reescribe /panels con un único ID. Así XFCE deja de iniciar el antiguo panel inferior.
+    xfconf-query -c xfce4-panel -p /panels -t int -s "$KEEP_PANEL" -a
+
+    # Si el panel conservado contenía launchers (Browser/Terminal/etc.), los quita
+    # de la barra superior; las aplicaciones quedan fijadas en Plank.
+    mapfile -t PLUGIN_IDS < <(
+        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" 2>/dev/null |
+        awk '/^[[:space:]]*[0-9]+[[:space:]]*$/ { print $1 }'
+    )
+    KEEP_PLUGINS=()
+    for plugin_id in "${PLUGIN_IDS[@]}"; do
+        plugin_type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$plugin_id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
+        if [[ "$plugin_type" == "launcher" ]]; then
+            xfconf-query -c xfce4-panel -p "/plugins/plugin-$plugin_id" -rR >/dev/null 2>&1 || true
+        else
+            KEEP_PLUGINS+=("$plugin_id")
+        fi
+    done
+    if [[ "${#KEEP_PLUGINS[@]}" -gt 0 ]]; then
+        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" -r >/dev/null 2>&1 || true
+        plugin_args=()
+        for plugin_id in "${KEEP_PLUGINS[@]}"; do
+            plugin_args+=(-t int -s "$plugin_id")
+        done
+        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" "${plugin_args[@]}" -a
+    fi
+
+    # Convierte el panel restante en una barra superior oscura, ligera y fina.
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position" string "p=6;x=0;y=0"
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/length" uint 100
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/size" uint 32
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position-locked" bool true
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/autohide-behavior" uint 0
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-style" uint 1
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 82
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/enter-opacity" uint 92
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/leave-opacity" uint 82
+    printf '%s\n' "$KEEP_PANEL" > "$STATE_DIR/top-panel-id"
+else
+    echo "AVISO: XFCE todavía no tiene panel configurado; no se han borrado ajustes." >&2
 fi
 
-# Convierte el panel principal en una barra superior ligera.
-PANEL_ID="$(xfconf-query -c xfce4-panel -p /panels -a 2>/dev/null | sed -n 's/^[[:space:]]*[0-9][[:space:]]*=[[:space:]]*//p' | head -n 1 || true)"
-if [[ "$PANEL_ID" =~ ^[0-9]+$$ ]]; then
-    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/position" string "p=6;x=0;y=0"
-    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/length" uint 100
-    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/size" uint 32
-    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/position-locked" bool true
-    set_xfconf xfce4-panel "/panels/panel-$PANEL_ID/autohide-behavior" uint 0
-fi
-
-# Atajos cómodos de escritorio.
+# Atajos de teclado.
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>e' string thunar
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>Return' string xfce4-terminal
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
 
-# Dock inferior: Finder NOVA, Terminal, audio, configuración y editor si existen.
+# ---------- DOCK PLANK ----------
+rm -f "$HOME/.config/autostart/plank.desktop"
+mkdir -p "$HOME/.local/share/plank/themes/NOVA-Glass"
+if [[ -r /usr/share/plank/themes/NOVA-Glass/dock.theme ]]; then
+    cp -f /usr/share/plank/themes/NOVA-Glass/dock.theme "$HOME/.local/share/plank/themes/NOVA-Glass/dock.theme"
+fi
+
 declare -a items=()
 add_dock_item() {
     local desktop_file="$1" target="$2"
@@ -101,52 +168,6 @@ add_dock_item /usr/share/applications/mousepad.desktop mousepad.dockitem
 add_dock_item /usr/share/applications/firefox-esr.desktop firefox-esr.dockitem
 add_dock_item /usr/share/applications/org.mozilla.firefox.desktop org.mozilla.firefox.dockitem
 
-# Tema de cristal y animación de rebote de Plank.
-mkdir -p "$HOME/.local/share/plank/themes/NOVA-Glass"
-if [[ -r /usr/share/plank/themes/NOVA-Glass/dock.theme ]]; then
-    cp -f /usr/share/plank/themes/NOVA-Glass/dock.theme "$HOME/.local/share/plank/themes/NOVA-Glass/dock.theme"
-else
-    cat > "$HOME/.local/share/plank/themes/NOVA-Glass/dock.theme" <<'THEME'
-[PlankTheme]
-TopRoundness=14
-BottomRoundness=14
-LineWidth=1
-OuterStrokeColor=150;;190;;255;;75
-FillStartColor=22;;30;;55;;218
-FillEndColor=12;;18;;38;;225
-InnerStrokeColor=255;;255;;255;;85
-
-[PlankDockTheme]
-HorizPadding=8
-TopPadding=8
-BottomPadding=6
-ItemPadding=6
-IndicatorSize=4
-IconShadowSize=2
-UrgentBounceHeight=1.8
-LaunchBounceHeight=1.0
-FadeOpacity=1
-ClickTime=250
-UrgentBounceTime=600
-LaunchBounceTime=500
-ActiveTime=250
-SlideTime=180
-FadeTime=180
-HideTime=160
-GlowSize=18
-GlowTime=10000
-GlowPulseTime=2000
-UrgentHueShift=150
-ItemMoveTime=180
-CascadeHide=true
-
-[PlankDrawingDockTheme]
-HorizPadding=8
-ItemPadding=6
-CascadeHide=true
-THEME
-fi
-
 if command -v dconf >/dev/null 2>&1 && command -v plank >/dev/null 2>&1; then
     item_list="["
     for item in "${items[@]}"; do
@@ -162,7 +183,7 @@ current-workspace-only=false
 dock-items=$item_list
 hide-delay=180
 hide-mode='intelligent'
-icon-size=52
+icon-size=48
 items-alignment='center'
 lock-items=false
 monitor=''
@@ -175,8 +196,9 @@ theme='NOVA-Glass'
 tooltips-enabled=true
 unhide-delay=0
 zoom-enabled=true
-zoom-percent=150
+zoom-percent=145
 EOF_DCONF
+
     cat > "$HOME/.config/autostart/nova-plank.desktop" <<'EOF_PLANK'
 [Desktop Entry]
 Type=Application
@@ -187,11 +209,19 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
 EOF_PLANK
-    if [[ -n "${DISPLAY:-}" ]] && ! pgrep -x plank >/dev/null 2>&1; then
-        (plank >/dev/null 2>&1 &)
-    fi
+else
+    echo "ERROR: dconf o Plank no está instalado; no se pudo configurar el dock." >&2
+    exit 4
 fi
 
-mkdir -p "$STATE_DIR"
-printf '%s\n' "NOVA Desktop Profile v1" "$(date -Is)" > "$STATE_FILE"
-exit 0
+# Reinicia el panel para aplicar el nuevo array /panels y arranca un solo Plank.
+if command -v xfce4-panel >/dev/null 2>&1; then
+    xfce4-panel -r >/dev/null 2>&1 || true
+fi
+pkill -x plank >/dev/null 2>&1 || true
+sleep 1
+(plank >/dev/null 2>&1 &)
+
+printf '%s\n' "2" > "$STATE_FILE"
+echo "NOVA Desktop v2 aplicado. Paneles XFCE detectados: ${PANEL_IDS[*]:-ninguno}; panel superior: ${KEEP_PANEL:-ninguno}."
+echo "Dock inferior único: Plank."

@@ -11,14 +11,14 @@ download_and_extract() {
     repo="$1"
     revision="$2"
     target="$3"
-    archive="$TMP/$${target}.tar.gz"
-    url="https://codeload.github.com/vinceliuice/$${repo}/tar.gz/$${revision}"
+    archive="$TMP/${target}.tar.gz"
+    url="https://codeload.github.com/vinceliuice/${repo}/tar.gz/${revision}"
     if ! curl -fL --retry 3 --connect-timeout 15 "$url" -o "$archive"; then
         echo "NOVA: no se pudo descargar $repo; se conservará el tema de respaldo." >&2
         return 1
     fi
-    mkdir -p "$TMP/$${target}"
-    tar -xzf "$archive" --strip-components=1 -C "$TMP/$${target}"
+    mkdir -p "$TMP/${target}"
+    tar -xzf "$archive" --strip-components=1 -C "$TMP/${target}"
 }
 
 if download_and_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4c6995 gtk; then
