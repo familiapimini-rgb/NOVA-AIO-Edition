@@ -113,7 +113,33 @@ if [[ ! -s /var/cache/cracklib/cracklib_dict.pwd ]]; then
 fi
 
 # Genera logotipo NOVA para Plymouth y tono original de inicio de sesión.
-python3 /usr/lib/nova-aio/generate-assets.py
+NOVA_CALAMARES_DIR=/etc/calamares/branding/nova python3 /usr/lib/nova-aio/generate-assets.py
+python3 - <<'PY'
+from pathlib import Path
+import re
+
+settings = Path("/etc/calamares/settings.conf")
+if not settings.is_file():
+    raise SystemExit("ERROR: calamares-settings-debian no instaló /etc/calamares/settings.conf")
+text = settings.read_text()
+pattern = re.compile(r"(?m)^(\s*)branding:\s*[A-Za-z0-9_-]+\s*$")
+matches = list(pattern.finditer(text))
+if len(matches) != 1:
+    raise SystemExit(f"ERROR: esperaba una entrada branding en settings.conf; encontré {len(matches)}")
+text = pattern.sub(lambda match: match.group(1) + "branding: nova", text, count=1)
+settings.write_text(text)
+required = (
+    Path("/etc/calamares/branding/nova/branding.desc"),
+    Path("/etc/calamares/branding/nova/stylesheet.qss"),
+    Path("/etc/calamares/branding/nova/show.qml"),
+    Path("/etc/calamares/branding/nova/installer-wallpaper.svg"),
+    Path("/etc/calamares/branding/nova/nova-mark.png"),
+    Path("/etc/calamares/branding/nova/welcome.png"),
+)
+missing = [str(path) for path in required if not path.is_file()]
+if missing:
+    raise SystemExit("ERROR: faltan recursos de la marca Calamares NOVA: " + ", ".join(missing))
+PY
 if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
     echo "ERROR: falta plymouth-set-default-theme; no se puede integrar el splash NOVAOS." >&2
     exit 1
