@@ -28,7 +28,7 @@ required=(
   config/includes.chroot/etc/systemd/system/novaos-update-check.timer
   config/includes.chroot/etc/systemd/system/nova-disable-live-autologin.service
   config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
-  config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf
+  config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf
   config/includes.chroot/etc/novaos-updater.conf
   config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
   config/includes.chroot/etc/plymouth/plymouthd.conf
@@ -128,7 +128,7 @@ assert "frame_count = 101" in source
 assert 'glob.glob(os.path.join(THEME_DIR, "throbber-*.png"))' in source
 print("PLYMOUTH CONFIG OK: centered logo and real frame-based progress bar")
 
-greeter_path = root / "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf"
+greeter_path = root / "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf"
 greeter = configparser.RawConfigParser()
 greeter.read(greeter_path)
 indicators = greeter.get("greeter", "indicators")
@@ -182,7 +182,7 @@ if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-
   echo "ERROR: el build no está instalando WhiteSur en estilo Monterey."
   FAIL=1
 fi
-if ! grep -q 'theme-name=WhiteSur-Dark-blue' "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf"; then
+if ! grep -q 'theme-name=WhiteSur-Dark-blue' "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf"; then
   echo "ERROR: el greeter no está usando la variante WhiteSur azul instalada."
   FAIL=1
 fi
