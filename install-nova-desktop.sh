@@ -46,7 +46,7 @@ install -d -m 0755 \
     /usr/share/doc/nova-aio-theme-licenses \
     /usr/share/plymouth/themes/novaos /usr/share/sounds/novaos \
     /usr/share/nova-aio /etc/xdg/autostart /etc/plymouth \
-    /etc/systemd/system /etc/lightdm/lightdm.conf.d /etc/lightdm/lightdm-gtk-greeter.conf.d
+    /etc/systemd/system /etc/lightdm/lightdm.conf.d
 
 download_extract() {
     local repository="$1" revision="$2" target="$3"
@@ -92,7 +92,7 @@ install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css" /usr/s
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" /usr/share/nova-aio/picom.conf
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" /usr/share/nova-aio/picom-fallback.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf" /etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
-install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf" /etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf
+install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf" /etc/lightdm/lightdm-gtk-greeter.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-release" /etc/novaos-release
 install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-updater.conf" /etc/novaos-updater.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.service" /etc/systemd/system/novaos-update-check.service
