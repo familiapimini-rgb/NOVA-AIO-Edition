@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+WAV="/usr/share/sounds/novaos/startup-chime.wav"
+[[ -r "$WAV" ]] || exit 0
+sleep 2
+if command -v paplay >/dev/null 2>&1; then
+    paplay "$WAV" >/dev/null 2>&1 || true
+elif command -v pw-play >/dev/null 2>&1; then
+    pw-play "$WAV" >/dev/null 2>&1 || true
+fi
