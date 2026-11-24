@@ -224,9 +224,7 @@ class Launchpad(Gtk.Window):
         self.current_category = category
         for name, other in self.category_buttons.items():
             if name != category and other.get_active():
-                other.handler_block_by_func(self._category_changed)
                 other.set_active(False)
-                other.handler_unblock_by_func(self._category_changed)
         self._refresh()
 
     def _refresh(self, *_args) -> None:
