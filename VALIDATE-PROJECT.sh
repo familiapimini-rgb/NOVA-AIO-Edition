@@ -98,7 +98,7 @@ source = (root / "config/includes.chroot/usr/lib/nova-aio/generate-assets.py").r
 assert 'f"progress-{frame:04d}.png"' in source
 assert "frame_count = 101" in source
 assert 'glob.glob(os.path.join(THEME_DIR, "throbber-*.png"))' in source
-print("PLYMOUTH CONFIG OK: centered logo, 101 real progress frames and no overlapping spinner")
+print("PLYMOUTH CONFIG OK: centered logo and real frame-based progress bar")
 
 greeter_path = root / "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf"
 greeter = configparser.RawConfigParser()
@@ -158,8 +158,8 @@ if ! grep -q 'theme-name=WhiteSur-Dark-blue' "$ROOT/config/includes.chroot/etc/l
   echo "ERROR: el greeter no está usando la variante WhiteSur azul instalada."
   FAIL=1
 fi
-if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
-  echo "ERROR: no se regenera la base de diccionario del instalador."
+if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q 'cracklib_dict.pwd' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
+  echo "ERROR: no se regenera/verifica la base de diccionario del instalador."
   FAIL=1
 fi
 if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh"; then
