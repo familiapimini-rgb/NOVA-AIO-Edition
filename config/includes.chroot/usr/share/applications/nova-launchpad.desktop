@@ -1,9 +1,10 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Launchpad NOVA
-Comment=Buscar y abrir aplicaciones
-Exec=xfce4-appfinder --collapsed
+Name=Launchpad
+Comment=Ver y buscar todas tus aplicaciones
+Exec=/usr/lib/nova-aio/nova-launchpad.py
 Icon=applications-all
 Terminal=false
 Categories=Utility;
+StartupNotify=true
