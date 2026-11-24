@@ -36,31 +36,33 @@ while IFS= read -r path; do
     fi
 done < <(xfconf-query -c xfce4-panel -l 2>/dev/null || true)
 
+PLUGIN_RESULT=""
 find_or_add() {
     local wanted="$1" id type
     for id in "${old_ids[@]}"; do
         type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
         if [[ "$type" == "$wanted" ]]; then
-            printf '%s\n' "$id"
+            PLUGIN_RESULT="$id"
             return 0
         fi
     done
     max_id=$((max_id + 1))
     xfconf-query -c xfce4-panel -p "/plugins/plugin-$max_id" --create -t string -s "$wanted"
     old_ids+=("$max_id")
-    printf '%s\n' "$max_id"
+    PLUGIN_RESULT="$max_id"
 }
 
-MENU="$(find_or_add whiskermenu)"
-APPMENU="$(find_or_add appmenu)"
-TRAY="$(find_or_add systray)"
-PULSE="$(find_or_add pulseaudio)"
-CLOCK="$(find_or_add clock)"
-GENMON="$(find_or_add genmon)"
+find_or_add whiskermenu; MENU="$PLUGIN_RESULT"
+find_or_add appmenu; APPMENU="$PLUGIN_RESULT"
+find_or_add systray; TRAY="$PLUGIN_RESULT"
+find_or_add pulseaudio; PULSE="$PLUGIN_RESULT"
+find_or_add clock; CLOCK="$PLUGIN_RESULT"
+find_or_add genmon; GENMON="$PLUGIN_RESULT"
 BATTERY=""
 if compgen -G "/sys/class/power_supply/*/type" >/dev/null &&
    grep -lqx 'Battery' /sys/class/power_supply/*/type 2>/dev/null | grep -q .; then
-    BATTERY="$(find_or_add battery)"
+    find_or_add battery
+    BATTERY="$PLUGIN_RESULT"
 fi
 
 declare -a ordered=("$MENU" "$APPMENU")
