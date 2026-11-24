@@ -1,9 +1,9 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=NOVA Finder
+Name=Finder
 GenericName=Gestor de archivos
-Comment=Explorador de archivos estilo Finder para NOVA
+Comment=File manager
 Exec=nemo %U
 Icon=system-file-manager
 Terminal=false
