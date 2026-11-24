@@ -11,6 +11,10 @@ on:
       - 'VALIDATE-PROJECT.sh'
       - '.github/workflows/build-iso.yml'
 
+concurrency:
+  group: novaos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
