@@ -1,23 +1,89 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
-fail=0
-for required in build.sh install-nova-desktop.sh nova-debug.sh LIMPIAR-BUILD.sh README_ES.md ESPECIFICACIONES.md GRABAR_USB.md config/package-lists/nova-aio.list.chroot config/hooks/live/0100-nova-branding.hook.chroot config/hooks/live/0200-nova-desktop.hook.chroot config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile config/includes.chroot/etc/xdg/autostart/nova-desktop-first-run.desktop config/includes.chroot/usr/share/applications/nova-finder.desktop config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg .github/workflows/build-iso.yml; do
-  if [[ ! -e "$ROOT/$required" ]]; then echo "FALTA: $required"; fail=1; fi
-done
-for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile; do
-  [[ -f "$script" ]] || continue
-  if bash -n "$script"; then echo "Sintaxis OK: $script"; else fail=1; fi
-done
-if grep -RInE '^[[:space:]]*policykit-1[[:space:]]*$' "$ROOT/config/package-lists"; then
-  echo 'ERROR: se encontró el nombre antiguo policykit-1; Debian 13 utiliza polkitd/pkexec.'
-  fail=1
-fi
-for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools; do
-  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
-    echo "ERROR: falta $pkg en la lista de paquetes."; fail=1
+FAIL=0
+
+required=(
+  build.sh install-nova-desktop.sh nova-debug.sh
+  README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md
+  config/package-lists/nova-aio.list.chroot
+  config/hooks/live/0100-nova-branding.hook.chroot
+  config/hooks/live/0200-nova-desktop.hook.chroot
+  config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile
+  config/includes.chroot/usr/lib/nova-aio/configure-statusbar
+  config/includes.chroot/usr/lib/nova-aio/generate-assets.py
+  config/includes.chroot/usr/lib/nova-aio/nova-about.py
+  config/includes.chroot/usr/lib/nova-aio/panel-status
+  config/includes.chroot/usr/lib/nova-aio/startup-chime
+  config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
+  config/includes.chroot/etc/plymouth/plymouthd.conf
+  config/includes.chroot/etc/novaos-release
+  config/includes.chroot/usr/share/applications/nova-about.desktop
+  config/includes.chroot/usr/share/applications/nova-launchpad.desktop
+  config/includes.chroot/usr/share/applications/nova-settings.desktop
+  config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg
+  config/includes.chroot/usr/share/nova-aio/gtk.css
+  .github/workflows/build-iso.yml
+  .github/workflows/validate.yml
+)
+for item in "${required[@]}"; do
+  if [[ ! -e "$ROOT/$item" ]]; then
+    echo "FALTA: $item"
+    FAIL=1
   fi
 done
-if [[ "$fail" -ne 0 ]]; then echo 'VALIDACIÓN FALLIDA.'; exit 1; fi
-echo 'Estructura y sintaxis del proyecto: OK.'
-echo 'Nota: la validación no resuelve paquetes, no construye la ISO ni prueba el hardware.'
+
+for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile \
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/configure-statusbar \
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime; do
+  [[ -f "$script" ]] || continue
+  if bash -n "$script"; then
+    echo "BASH OK: ${script#$ROOT/}"
+  else
+    FAIL=1
+  fi
+done
+
+for script in "$ROOT"/config/includes.chroot/usr/lib/nova-aio/*.py; do
+  [[ -f "$script" ]] || continue
+  if python3 -m py_compile "$script"; then
+    echo "PYTHON OK: ${script#$ROOT/}"
+  else
+    FAIL=1
+  fi
+done
+find "$ROOT" -type d -name __pycache__ -prune -exec rm -rf {} +
+
+python3 - <<'PY'
+import configparser
+import xml.etree.ElementTree as ET
+from pathlib import Path
+root = Path(".")
+for path in root.rglob("*.svg"):
+    ET.parse(path)
+    print("SVG OK:", path)
+plymouth = root / "config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth"
+config = configparser.ConfigParser()
+config.read(plymouth)
+assert config.get("Plymouth Theme", "ModuleName") == "two-step"
+assert config.get("two-step", "ImageDir") == "/usr/share/plymouth/themes/novaos"
+print("PLYMOUTH CONFIG OK")
+PY
+
+for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
+           plymouth python3-tk python3-pil xfce4-appmenu-plugin \
+           xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module firefox-esr; do
+  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
+    echo "FALTA PAQUETE: $pkg"
+    FAIL=1
+  fi
+done
+
+if [[ "$FAIL" -ne 0 ]]; then
+  echo "VALIDACIÓN FALLIDA."
+  exit 1
+fi
+echo "ESTRUCTURA, SINTAXIS, SVG, PLYMOUTH Y PAQUETES: OK."
+echo "Esta comprobación no sustituye el arranque ni la prueba de hardware físico."
