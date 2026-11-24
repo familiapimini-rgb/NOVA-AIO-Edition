@@ -267,7 +267,7 @@ sleep 1
 
 if [[ -n "$KEEP_PANEL" ]]; then
     printf '%s\n' "4" > "$STATE_FILE"
-    echo "NOVAOS Desktop v3 aplicado. Panel superior: $KEEP_PANEL; dock inferior único: Plank."
+    echo "NOVAOS Desktop v4 aplicado. Panel superior: $KEEP_PANEL; dock inferior único: Plank."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
