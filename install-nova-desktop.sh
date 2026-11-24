@@ -40,6 +40,7 @@ apt-get install -y --no-install-recommends \
 install -d -m 0755 /usr/share/backgrounds/nova /usr/share/icons/hicolor/scalable/apps \
     /usr/lib/nova-aio /etc/xdg/autostart /usr/share/applications \
     /usr/share/plank/themes/NOVA-Glass /usr/share/doc/nova-aio-theme-licenses
+install -d -m 0755 /etc/lightdm/lightdm-gtk-greeter.conf.d
 
 download_extract() {
     local repo="$1" revision="$2" target="$3"
