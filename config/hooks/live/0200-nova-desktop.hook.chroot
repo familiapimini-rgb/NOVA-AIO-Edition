@@ -25,6 +25,28 @@ if ! download_and_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4
     echo "ERROR: WhiteSur GTK es obligatorio para la interfaz NOVA; no se generará una ISO incompleta." >&2
     exit 1
 fi
+# WhiteSur's upstream installer derives MY_USERNAME via logname. A live-build
+# chroot has no login record and USER may be unset; provide a deterministic fallback.
+python3 - "$TMP/gtk/libs/lib-core.sh" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+old = 'MY_USERNAME="${SUDO_USER:-$(logname 2> /dev/null || echo "${USER}")}"\nMY_HOME=$(getent passwd "${MY_USERNAME}" | cut -d: -f6)'
+new = '''MY_USERNAME="${SUDO_USER:-$(logname 2> /dev/null || true)}"
+if [[ -z "${MY_USERNAME}" ]]; then
+  MY_USERNAME="$(id -un)"
+fi
+MY_HOME="$(getent passwd "${MY_USERNAME}" | cut -d: -f6)"
+if [[ -z "${MY_HOME}" ]]; then
+  MY_HOME="${HOME:-/root}"
+fi'''
+if old not in source:
+    raise SystemExit("WhiteSur lib-core.sh changed unexpectedly; refusing an unsafe patch.")
+path.write_text(source.replace(old, new, 1))
+PY
+
 if ! bash -x "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m >"$TMP/whitesur-gtk-install.log" 2>&1; then
     echo "ERROR: WhiteSur GTK falló; salida del instalador:" >&2
     tail -n 160 "$TMP/whitesur-gtk-install.log" >&2 || cat "$TMP/whitesur-gtk-install.log" >&2
