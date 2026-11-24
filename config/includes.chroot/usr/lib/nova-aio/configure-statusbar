@@ -65,9 +65,9 @@ if compgen -G "/sys/class/power_supply/*/type" >/dev/null &&
     BATTERY="$PLUGIN_RESULT"
 fi
 
-declare -a ordered=("$MENU" "$APPMENU")
+declare -a ordered=("$MENU" "$APPMENU" "$SEPARATOR")
 for id in "${old_ids[@]}"; do
-    [[ "$id" == "$MENU" || "$id" == "$APPMENU" || "$id" == "$TRAY" || "$id" == "$PULSE" || "$id" == "$CLOCK" || "$id" == "$GENMON" || "$id" == "$BATTERY" ]] && continue
+    [[ "$id" == "$MENU" || "$id" == "$APPMENU" || "$id" == "$SEPARATOR" || "$id" == "$TRAY" || "$id" == "$PULSE" || "$id" == "$CLOCK" || "$id" == "$GENMON" || "$id" == "$BATTERY" ]] && continue
     type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
     case "$type" in
         launcher|tasklist|windowmenu|pager|systray|battery|pulseaudio|clock|genmon|appmenu|whiskermenu) ;;
@@ -85,6 +85,8 @@ xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" --create --forc
 
 set_value "/plugins/plugin-$MENU/button-icon" string nova-menu
 set_value "/plugins/plugin-$MENU/button-title" string ""
+set_value "/plugins/plugin-$SEPARATOR/style" uint 0
+set_value "/plugins/plugin-$SEPARATOR/expand" bool true
 set_value "/plugins/plugin-$CLOCK/mode" uint 2
 set_value "/plugins/plugin-$CLOCK/digital-format" string "%a %d %b  %H:%M"
 set_value "/plugins/plugin-$CLOCK/tooltip-format" string "%A %d %B %Y"
