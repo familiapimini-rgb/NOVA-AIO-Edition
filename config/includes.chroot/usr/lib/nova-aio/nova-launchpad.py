@@ -5,11 +5,10 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
-from typing import Iterable
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gio, Gtk, Gdk, GLib  # noqa: E402
+from gi.repository import Gio, Gtk, Gdk, GLib, Pango  # noqa: E402
 
 
 CSS = b"""
@@ -209,7 +208,7 @@ class Launchpad(Gtk.Window):
             image.set_pixel_size(58)
             label = Gtk.Label(label=item.name)
             label.set_max_width_chars(17)
-            label.set_ellipsize(3)
+            label.set_ellipsize(Pango.EllipsizeMode.END)
             label.get_style_context().add_class("nova-app-name")
             box.pack_start(image, True, True, 0)
             box.pack_start(label, False, False, 0)
