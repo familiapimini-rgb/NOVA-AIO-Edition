@@ -1,43 +1,31 @@
-# NOVAOS 1.0 — experiencia Linux inspirada en macOS 27 Golden Gate
+# NOVAOS 1.0 — Debian 13 con escritorio inspirado en macOS
 
-**Base:** Debian 13 Trixie amd64. **Escritorio:** XFCE 4.20 + XFWM + Plank. **Equipo principal:** HP All-in-One AMD Ryzen 5 / Radeon Vega 8. **ISO objetivo:** menos de 3.500.000.000 bytes para el USB Kingston de 4 GB.
+NOVAOS es un sistema independiente basado en Debian 13 Trixie amd64, XFCE y Plank. Su presentación toma referencias visuales de macOS 27 Golden Gate usando temas y recursos originales NOVA. No es macOS ni instala componentes propietarios de Apple.
 
-NOVAOS toma como referencia el lenguaje visual de macOS 27 Golden Gate, pero continúa siendo un sistema operativo Linux independiente basado en Debian. Utiliza componentes libres y recursos originales NOVA; no instala macOS ni incorpora logotipos, sonidos o fondos propietarios de Apple.
+## Escritorio
+- Barra superior NOVA con menú AppMenu/GTK compatible, bandeja, Wi-Fi, audio, reloj y memoria disponible.
+- Dock Plank horizontal, centrado, translúcido, con ampliación de iconos, rebote y ocultación inteligente.
+- NOVA Finder (Thunar), Launchpad, Terminal, Firefox, ajustes y centro de componentes.
+- WhiteSur, Inter, wallpaper NOVA original, LightDM y Plymouth con logo y animación propios.
+- Atajos Super+E Finder, Super+Enter Terminal, Super+Espacio Launchpad, Super+L bloqueo, Super+Q cerrar y Super+Shift+3/4 capturas.
 
-## Escritorio NOVAOS
+## NOVA Update
+Centro gráfico que muestra versiones NOVAOS, Debian y kernel, busca paquetes del sistema, kernel, firmware, Mesa y drivers, comprueba firmware compatible mediante fwupd y consulta la revisión de NOVAOS en GitHub.
 
-- Barra superior: botón NOVA, menú global para aplicaciones GTK/AppMenu compatibles, bandeja de notificaciones, Wi-Fi, audio, reloj digital y memoria RAM disponible.
-- Batería: indicador dinámico solo cuando el equipo expone una batería en /sys/class/power_supply.
-- Dock inferior Plank horizontal, centrado, translúcido, con zoom, rebote de lanzamiento, indicadores y ocultación inteligente. Finder NOVA, Firefox ESR, Terminal, Launchpad, ajustes, audio y centro de componentes.
-- NOVA Finder: Thunar con icono propio, vista de detalles, miniaturas y carpetas primero.
-- Tema oscuro WhiteSur azul, iconos/cursor WhiteSur, tipografía Inter, botones de ventana a la izquierda y sombras/composición XFWM.
-- Wallpaper original NOVA de cintas de cristal azul/violeta.
-- Pantalla de acceso LightDM con fondo NOVA, fecha y hora.
-- Splash Plymouth con logotipo NOVA y barra de progreso; tono de inicio original al entrar a la sesión de escritorio.
-- Acerca de este equipo: versión NOVAOS, CPU, GPU y driver, RAM libre, discos, red, batería, BIOS y comparación honesta de formato con MacBook/iMac/Mac mini/Mac Studio.
-- Atajos Super+E (Finder), Super+Enter (Terminal), Super+Espacio (Launchpad), Super+L (bloquear), Super+Q (cerrar ventana), Super+Shift+3/4 (capturas).
-- Español Colombia, America/Bogota y ZRAM zstd para equipos modestos.
+Un temporizador systemd ejecuta comprobaciones diarias. Las comprobaciones no instalan nada automáticamente: instalar paquetes, firmware o revisiones NOVAOS requiere autorización y confirmación. No se realiza una actualización UEFI en segundo plano.
 
-El menú global solo puede mostrar menús de aplicaciones que exporten su interfaz mediante GTK/AppMenu. Navegadores y aplicaciones con interfaz propia pueden conservar sus menús internos. La barra de red usa NetworkManager; la batería se oculta en equipos de escritorio sin batería.
+Como el repositorio de NOVAOS es privado, la búsqueda/actualización de su rama requiere un token Fine-grained de solo lectura (Contents: Read) guardado localmente en `/etc/novaos-updater-token` con permisos 0600. El token nunca se incluye en GitHub ni en la ISO.
 
-## Instalar en Debian actual
+## Construcción de la ISO
+Abre GitHub Actions y ejecuta **Build NOVA AIO ISO**. El workflow prepara Python, valida scripts y estructura y compila una ISO híbrida BIOS/UEFI de Debian 13. El artefacto incluye ISO y SHA-256 solo cuando el build termina correctamente y la imagen queda por debajo de 3.500.000.000 bytes.
 
-Desde una terminal abierta como usuario normal en la carpeta del repositorio:
+## Instalación
+La guía completa de USB, arranque HP, prueba Live y Calamares está en [GRABAR_USB.md](GRABAR_USB.md). Haz copia de seguridad antes del particionado y prueba el hardware en Live.
 
+## Instalar el escritorio en Debian existente
     git pull --ff-only origin main
     chmod +x install-nova-desktop.sh
     sudo ./install-nova-desktop.sh
 
-Cierra sesión y vuelve a entrar o reinicia. La instalación no particiona ni formatea discos. El perfil v3 se vuelve a aplicar a los usuarios que tenían versiones anteriores.
-
-## ISO Live
-
-build.sh construye una ISO Live híbrida BIOS + UEFI basada en Debian 13. config/ contiene paquetes, hooks, Plymouth, wallpaper y el perfil de usuario. install-nova-desktop.sh aplica la misma configuración en una instalación Debian existente. GitHub Actions compila y publica el artefacto cuando termina correctamente.
-
-La ISO se rechaza si supera 3.500.000.000 bytes. Verifica el SHA-256 antes de grabarla. La compilación y las validaciones automáticas no sustituyen la prueba en el HP físico ni la instalación de Calamares.
-
-## Límites técnicos
-
-NOVAOS no es macOS. XFCE/Plank no implementan el efecto Genie/Magic Lamp exacto ni CoreAnimation. Se activan zoom, rebote, transparencias, sombras y auto-ocultación disponibles, priorizando estabilidad y bajo consumo. El menú global depende de la compatibilidad de cada aplicación. Plymouth necesita que el driver gráfico active KMS para mostrar el splash en una fase temprana; el tono suena cuando inicia la sesión XFCE, no durante BIOS/UEFI.
-
-El centro de componentes compara formatos físicos, no inventa equivalencias de rendimiento entre CPU AMD x86-64 y Apple Silicon ARM.
+## Límites
+El menú global depende de AppMenu en cada aplicación. XFCE/Plank no implementan Genie exacto de macOS. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado.
