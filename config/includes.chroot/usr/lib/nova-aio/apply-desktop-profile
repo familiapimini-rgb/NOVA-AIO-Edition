@@ -247,8 +247,10 @@ else
     exit 4
 fi
 
-# Añade la barra de estado NOVA (menú, AppMenu GTK, red, audio, reloj y memoria).
-if [[ -x /usr/lib/nova-aio/configure-statusbar ]]; then /usr/lib/nova-aio/configure-statusbar "${KEEP_PANEL:-}" || true; fi
+# Añade la barra de estado NOVA y no marca el perfil como completo si no se pudo configurar.
+if [[ -n "$KEEP_PANEL" && -x /usr/lib/nova-aio/configure-statusbar ]]; then
+    /usr/lib/nova-aio/configure-statusbar "$KEEP_PANEL"
+fi
 
 # Reinicia el panel para aplicar el nuevo array /panels y arranca un solo Plank.
 if command -v xfce4-panel >/dev/null 2>&1; then
@@ -258,6 +260,10 @@ pkill -x plank >/dev/null 2>&1 || true
 sleep 1
 (plank >/dev/null 2>&1 &)
 
-printf '%s\n' "3" > "$STATE_FILE"
-echo "NOVAOS Desktop v3 aplicado. Paneles XFCE detectados: ${PANEL_IDS[*]:-ninguno}; panel superior: ${KEEP_PANEL:-ninguno}."
-echo "Dock inferior único: Plank."
+if [[ -n "$KEEP_PANEL" ]]; then
+    printf '%s\n' "3" > "$STATE_FILE"
+    echo "NOVAOS Desktop v3 aplicado. Panel superior: $KEEP_PANEL; dock inferior único: Plank."
+else
+    rm -f "$STATE_FILE"
+    echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
+fi
