@@ -30,7 +30,7 @@ apt-get install -y --no-install-recommends \
     xfce4 xfce4-panel xfce4-settings xfce4-session xfce4-power-manager xfwm4 xfce4-terminal thunar \
     nemo xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
     xfce4-genmon-plugin xfce4-battery-plugin xfce4-appmenu-plugin xfce4-windowck-plugin \
-    plank dconf-cli arc-theme papirus-icon-theme fonts-inter fonts-noto-core \
+    plank dconf-cli libglib2.0-bin arc-theme papirus-icon-theme fonts-inter fonts-noto-core \
     sassc libglib2.0-dev-bin libxml2-utils gtk2-engines-murrine gtk2-engines-pixbuf \
     pavucontrol pipewire-audio pipewire-bin pipewire-pulse wireplumber \
     network-manager network-manager-gnome nm-connection-editor wpasupplicant \
@@ -57,7 +57,7 @@ download_extract() {
     tar -xzf "$TMP/$target.tar.gz" --strip-components=1 -C "$TMP/$target"
 }
 download_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4c6995 gtk
-bash "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal
+bash "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m
 cp -f "$TMP/gtk/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-gtk-theme-COPYING 2>/dev/null || true
 download_extract WhiteSur-icon-theme 73d8040da51a9ed74e47c7366e7e9ff437601a5c icons
 bash "$TMP/icons/install.sh" -d /usr/share/icons -t default
