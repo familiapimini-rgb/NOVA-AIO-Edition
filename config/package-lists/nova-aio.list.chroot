@@ -86,6 +86,21 @@ mate-polkit
 calamares
 calamares-settings-debian
 
+firefox-esr
+xfce4-genmon-plugin
+xfce4-battery-plugin
+xfce4-appmenu-plugin
+xfce4-windowck-plugin
+plymouth
+plymouth-themes
+python3
+python3-tk
+python3-pil
+appmenu-registrar
+appmenu-gtk3-module
+wmctrl
+xdotool
+
 # Particionado y sistemas de archivos
 parted
 dosfstools
