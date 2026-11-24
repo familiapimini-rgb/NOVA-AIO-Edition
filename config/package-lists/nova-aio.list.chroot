@@ -10,7 +10,8 @@ console-setup
 sudo
 user-setup
 
-# Escritorio XFCE ligero y utilidades
+nemo
+# Escritorio XFCE y utilidades
 xfce4
 xfce4-terminal
 xfce4-panel
