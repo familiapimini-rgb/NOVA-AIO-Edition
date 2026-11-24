@@ -172,6 +172,6 @@ if [[ -S "/run/user/$USER_ID/bus" && -n "${DISPLAY:-}" ]]; then
 fi
 
 echo
-echo "NOVAOS instalado: barra superior, dock, menú global compatible, Wi-Fi, reloj, RAM y centro de componentes."
+echo "NOVAOS instalado: macOS-inspired menu bar, Finder, Launchpad, glass dock and login screen."
 echo "Plymouth y el sonido NOVA originales están instalados; reinicia para comprobar el splash y la sesión."
 echo "El menú global solo funciona en aplicaciones compatibles con AppMenu/GTK."
