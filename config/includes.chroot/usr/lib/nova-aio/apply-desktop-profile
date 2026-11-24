@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Perfil NOVA v2: un solo panel superior XFCE y Plank como dock inferior.
+# Perfil NOVA v5: escritorio macOS-inspired con WhiteSur, Launchpad, Finder y NOVA Glass.
 [[ "$(id -u)" -ne 0 ]] || { echo "Ejecuta en la sesión gráfica como usuario normal, nunca como root." >&2; exit 2; }
 
 MODE="first"
@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '4' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '5' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -27,12 +27,35 @@ set_xfconf() {
     fi
 }
 
-GTK_THEME="WhiteSur-Dark-blue"
-ICON_THEME="WhiteSur-dark"
+GTK_THEME=""
+for candidate in WhiteSur-Dark-blue WhiteSur-Dark WhiteSur; do
+    if [[ -d "/usr/share/themes/$candidate" || -d "$HOME/.themes/$candidate" ]]; then
+        GTK_THEME="$candidate"
+        break
+    fi
+done
+[[ -n "$GTK_THEME" ]] || GTK_THEME="Arc-Dark"
+
+ICON_THEME=""
+for candidate in WhiteSur-dark WhiteSur Papirus-Dark; do
+    if [[ -d "/usr/share/icons/$candidate" || -d "$HOME/.local/share/icons/$candidate" ]]; then
+        ICON_THEME="$candidate"
+        break
+    fi
+done
+[[ -n "$ICON_THEME" ]] || ICON_THEME="Adwaita"
 CURSOR_THEME="WhiteSur-cursors"
-[[ -d "/usr/share/themes/$GTK_THEME" || -d "$HOME/.themes/$GTK_THEME" ]] || GTK_THEME="Arc-Dark"
-[[ -d "/usr/share/icons/$ICON_THEME" || -d "$HOME/.local/share/icons/$ICON_THEME" ]] || ICON_THEME="Papirus-Dark"
 [[ -d "/usr/share/icons/$CURSOR_THEME" || -d "$HOME/.local/share/icons/$CURSOR_THEME" ]] || CURSOR_THEME="Adwaita"
+
+# Detecta el tema XFWM realmente instalado por WhiteSur (incluye decoraciones de ventana).
+XFWM_THEME=""
+for xfwm_dir in /usr/share/themes/WhiteSur*/xfwm4 "$HOME"/.themes/WhiteSur*/xfwm4; do
+    if [[ -d "$xfwm_dir" ]]; then
+        XFWM_THEME="$(basename "$(dirname "$xfwm_dir")")"
+        break
+    fi
+done
+[[ -n "$XFWM_THEME" ]] || XFWM_THEME="$GTK_THEME"
 
 # Apariencia GTK, fuente y cursor.
 set_xfconf xsettings /Net/ThemeName string "$GTK_THEME"
@@ -49,11 +72,42 @@ if [[ -r /usr/share/nova-aio/gtk.css ]]; then
     install -m 0644 /usr/share/nova-aio/gtk.css "$HOME/.config/gtk-4.0/gtk.css"
 fi
 
+# NOVA Finder: vista de iconos, navegación lateral y favoritos tipo macOS.
+set_gsetting_if_available() {
+    local schema="$1" key="$2" value="$3"
+    if command -v gsettings >/dev/null 2>&1 &&
+       gsettings list-schemas | grep -Fxq "$schema" &&
+       gsettings list-keys "$schema" 2>/dev/null | grep -Fxq "$key"; then
+        gsettings set "$schema" "$key" "$value" >/dev/null 2>&1 || true
+    fi
+}
+set_gsetting_if_available org.nemo.preferences default-folder-viewer "'icon-view'"
+set_gsetting_if_available org.nemo.preferences show-hidden-files false
+set_gsetting_if_available org.nemo.preferences show-location-entry false
+set_gsetting_if_available org.nemo.preferences start-with-location-bar false
+set_gsetting_if_available org.nemo.preferences start-with-status-bar true
+set_gsetting_if_available org.nemo.preferences start-with-sidebar true
+set_gsetting_if_available org.nemo.preferences start-with-menu-bar false
+set_gsetting_if_available org.nemo.preferences sort-directories-first true
+set_gsetting_if_available org.nemo.preferences click-policy "'double'"
+set_gsetting_if_available org.nemo.preferences confirm-trash true
+set_gsetting_if_available org.nemo.window-state sidebar-width 190
+mkdir -p "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Music" "$HOME/Pictures" "$HOME/Videos"
+cat > "$HOME/.config/gtk-3.0/bookmarks" <<EOF_BOOKMARKS
+file://$HOME/Desktop Desktop
+file://$HOME/Documents Documents
+file://$HOME/Downloads Downloads
+file://$HOME/Pictures Pictures
+file://$HOME/Music Music
+file://$HOME/Videos Videos
+trash:/// Trash
+EOF_BOOKMARKS
+
 # Ventanas, semáforos a la izquierda y composición nativa de XFWM.
-set_xfconf xfwm4 /general/theme string "$GTK_THEME"
+set_xfconf xfwm4 /general/theme string "$XFWM_THEME"
 set_xfconf xfwm4 /general/title_alignment string center
 set_xfconf xfwm4 /general/button_layout string 'CHM|'
-set_xfconf xfwm4 /general/use_compositing bool true
+set_xfconf xfwm4 /general/use_compositing bool false
 set_xfconf xfwm4 /general/show_frame_shadow bool true
 set_xfconf xfwm4 /general/show_popup_shadow bool true
 set_xfconf xfwm4 /general/frame_opacity int 95
@@ -168,6 +222,7 @@ fi
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>e' string nemo
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>Return' string xfce4-terminal
 set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>space' string /usr/lib/nova-aio/nova-launchpad.py
 
 # ---------- DOCK PLANK ----------
 # Evita el autostart global que instala el paquete Plank: solo NOVA Dock lo inicia.
@@ -247,6 +302,17 @@ OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
 EOF_PLANK
+
+    cat > "$HOME/.config/autostart/nova-compositor.desktop" <<'EOF_COMPOSITOR'
+[Desktop Entry]
+Type=Application
+Name=NOVA Glass Compositor
+Comment=Transparencias y desenfoque de paneles NOVA
+Exec=/usr/lib/nova-aio/nova-compositor
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF_COMPOSITOR
 else
     echo "ERROR: dconf o Plank no está instalado; no se pudo configurar el dock." >&2
     exit 4
@@ -264,10 +330,14 @@ fi
 pkill -x plank >/dev/null 2>&1 || true
 sleep 1
 (plank >/dev/null 2>&1 &)
+# Picom produce desenfoque real del panel/dock; cambia a XRender si GLX no está disponible.
+pkill -x picom >/dev/null 2>&1 || true
+sleep 1
+(/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "4" > "$STATE_FILE"
-    echo "NOVAOS Desktop v4 aplicado. Panel superior: $KEEP_PANEL; dock inferior único: Plank."
+    printf '%s\n' "5" > "$STATE_FILE"
+    echo "NOVAOS Desktop v5 aplicado. WhiteSur, Finder, Launchpad, barra superior y NOVA Glass Dock."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
