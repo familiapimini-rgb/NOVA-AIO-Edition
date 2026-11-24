@@ -73,6 +73,8 @@ chmod 0755 /usr/lib/nova-aio/generate-assets.py
 chmod 0755 /usr/lib/nova-aio/nova-about.py
 chmod 0755 /usr/lib/nova-aio/panel-status
 chmod 0755 /usr/lib/nova-aio/startup-chime
+chmod 0755 /usr/lib/nova-aio/novaos-update-manager.py
+systemctl enable novaos-update-check.timer 2>/dev/null || true
 chmod 0755 /etc/xdg/autostart/nova-desktop-first-run.desktop 2>/dev/null || true
 mkdir -p /usr/share/nova-aio
 printf '%s\n' 'Desktop profile: WhiteSur-inspired XFCE + NOVA Glass Plank' >> /usr/share/nova-aio/release
