@@ -1,8 +1,8 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=System Settings
-Comment=Configure the system
+Name=Configuración del Sistema
+Comment=Configura el sistema
 Exec=xfce4-settings-manager
 Icon=preferences-system
 Terminal=false
