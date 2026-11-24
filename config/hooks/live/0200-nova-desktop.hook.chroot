@@ -46,13 +46,11 @@ fi
 
 # Genera logotipo NOVA para Plymouth y tono original de inicio de sesión.
 python3 /usr/lib/nova-aio/generate-assets.py
-if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
+if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
     echo "ERROR: falta plymouth-set-default-theme; no se puede integrar el splash NOVAOS." >&2
     exit 1
 fi
 plymouth-set-default-theme --rebuild-initrd novaos
-fi
 
 # Preferencias seguras para el hardware de 4–8 GB: ZRAM comprimida, sin tocar discos.
 if [ -f /etc/default/zramswap ]; then
