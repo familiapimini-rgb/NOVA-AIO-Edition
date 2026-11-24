@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+CONFIG="/usr/share/nova-aio/picom.conf"
+FALLBACK="/usr/share/nova-aio/picom-fallback.conf"
+LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/nova-aio"
+mkdir -p "$LOG_DIR"
+
+if pgrep -x picom >/dev/null 2>&1; then
+    exit 0
+fi
+
+if command -v picom >/dev/null 2>&1; then
+    if [[ -r "$CONFIG" ]] && picom --config "$CONFIG" --daemon --log-file "$LOG_DIR/picom.log"; then
+        exit 0
+    fi
+    # GPU/driver fallback: keep shadows and smooth fades, but disable GLX blur.
+    pkill -x picom >/dev/null 2>&1 || true
+    if [[ -r "$FALLBACK" ]] && picom --config "$FALLBACK" --daemon --log-file "$LOG_DIR/picom-fallback.log"; then
+        exit 0
+    fi
+fi
+
+# Last-resort compositor is XFWM's built-in compositor.
+if command -v xfconf-query >/dev/null 2>&1; then
+    xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s true >/dev/null 2>&1 || true
+fi
+exit 0
