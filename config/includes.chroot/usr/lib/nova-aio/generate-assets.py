@@ -33,6 +33,36 @@ tw, th = box[2]-box[0], box[3]-box[1]
 draw.text(((n-tw)//2-box[0], (n-th)//2-box[1]-7), "N", font=font, fill=(245,252,255,255))
 im.save(os.path.join(theme_dir, "watermark.png"), optimize=True)
 
+# Plymouth two-step requires a sequence of named throbber frames. Generate a
+# lightweight original NOVA orbit animation instead of relying on missing assets.
+frame_size = 112
+for frame in range(24):
+    canvas = Image.new("RGBA", (frame_size, frame_size), (0, 0, 0, 0))
+    orbit = ImageDraw.Draw(canvas)
+    cx = cy = frame_size / 2
+    radius = 39
+    for dot in range(12):
+        angle = (2 * math.pi * dot / 12) - (2 * math.pi * frame / 24)
+        x = cx + radius * math.cos(angle)
+        y = cy + radius * math.sin(angle)
+        distance = (dot - (frame % 12)) % 12
+        alpha = max(48, 255 - distance * 16)
+        dot_radius = 3.4 if distance == 0 else 2.5
+        orbit.ellipse((x-dot_radius, y-dot_radius, x+dot_radius, y+dot_radius),
+                      fill=(135, 211, 255, alpha))
+    canvas.save(os.path.join(theme_dir, f"throbber-{frame+1:04d}.png"), optimize=True)
+
+# Small logo reveal animation for Plymouth's two-step transition.
+for frame in range(12):
+    canvas = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    reveal = ImageDraw.Draw(canvas)
+    progress = (frame + 1) / 12.0
+    radius = 67 + int(16 * progress)
+    alpha = int(55 + 150 * progress)
+    reveal.ellipse((128-radius, 128-radius, 128+radius, 128+radius),
+                   outline=(125, 197, 255, alpha), width=3)
+    canvas.save(os.path.join(theme_dir, f"animation-{frame+1:04d}.png"), optimize=True)
+
 # Firma sonora NOVA original de 720 ms y volumen bajo (no usa sonido de Apple).
 rate = 44100
 notes = [(659.25, 0.00, 0.28), (880.00, 0.20, 0.50), (987.77, 0.43, 0.27)]
