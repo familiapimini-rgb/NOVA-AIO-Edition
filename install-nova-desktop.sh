@@ -26,6 +26,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
     ca-certificates curl tar locales \
+    lightdm slick-greeter accountsservice picom python3-gi gir1.2-gtk-3.0 \
     xfce4 xfce4-panel xfce4-settings xfce4-session xfce4-power-manager xfwm4 xfce4-terminal thunar \
     nemo xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
     xfce4-genmon-plugin xfce4-battery-plugin xfce4-appmenu-plugin xfce4-windowck-plugin \
@@ -45,7 +46,7 @@ install -d -m 0755 \
     /usr/share/doc/nova-aio-theme-licenses \
     /usr/share/plymouth/themes/novaos /usr/share/sounds/novaos \
     /usr/share/nova-aio /etc/xdg/autostart /etc/plymouth \
-    /etc/systemd/system /etc/lightdm/lightdm-gtk-greeter.conf.d
+    /etc/systemd/system /etc/lightdm/lightdm-gtk-greeter.conf.d /etc/lightdm/lightdm.conf.d
 
 download_extract() {
     local repository="$1" revision="$2" target="$3"
@@ -72,6 +73,9 @@ install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-about.py" /u
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/panel-status" /usr/lib/nova-aio/panel-status
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/startup-chime" /usr/lib/nova-aio/startup-chime
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" /usr/lib/nova-aio/novaos-update-manager.py
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py" /usr/lib/nova-aio/nova-launchpad.py
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-compositor" /usr/lib/nova-aio/nova-compositor
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin" /usr/lib/nova-aio/disable-live-autologin
 
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg" /usr/share/backgrounds/nova/nova-wallpaper.svg
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg" /usr/share/icons/hicolor/scalable/apps/nova-finder.svg
@@ -85,10 +89,15 @@ install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-settin
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" /usr/share/plank/themes/NOVA-Glass/dock.theme
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth" /usr/share/plymouth/themes/novaos/novaos.plymouth
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css" /usr/share/nova-aio/gtk.css
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" /usr/share/nova-aio/picom.conf
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" /usr/share/nova-aio/picom-fallback.conf
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/slick-greeter.conf" /etc/lightdm/slick-greeter.conf
+install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf" /etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-release" /etc/novaos-release
 install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-updater.conf" /etc/novaos-updater.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.service" /etc/systemd/system/novaos-update-check.service
 install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.timer" /etc/systemd/system/novaos-update-check.timer
+install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/nova-disable-live-autologin.service" /etc/systemd/system/nova-disable-live-autologin.service
 if [[ -f "$ROOT/config/includes.chroot/etc/novaos-build-commit" ]]; then
     install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-build-commit" /etc/novaos-build-commit
 elif command -v git >/dev/null 2>&1; then
@@ -123,6 +132,7 @@ EOF_ZRAM
 systemctl enable --now zramswap.service 2>/dev/null || true
 systemctl daemon-reload
 systemctl enable --now novaos-update-check.timer
+systemctl enable nova-disable-live-autologin.service
 systemctl enable fwupd.service 2>/dev/null || true
 systemctl enable NetworkManager 2>/dev/null || true
 
