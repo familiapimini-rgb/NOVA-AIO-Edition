@@ -144,7 +144,7 @@ print("LIGHTDM CONFIG OK: centered clock and visible account selection")
 PY
 
 for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom lightdm lightdm-gtk-greeter \
-           accountsservice python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
+           accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
@@ -165,8 +165,8 @@ if ! grep -q 'window.fullscreen()' "$ROOT/config/includes.chroot/usr/lib/nova-ai
   echo "ERROR: Launchpad no está configurado a pantalla completa."
   FAIL=1
 fi
-if ! grep -q 'id -un' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
-  echo "ERROR: no existe el respaldo de usuario para el instalador WhiteSur en chroot."
+if ! grep -q 'id -un' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q 'false-test && rm' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
+  echo "ERROR: el parche de compatibilidad de WhiteSur con chroot/errexit está incompleto."
   FAIL=1
 fi
 if ! grep -Eq '^Name=Finder$' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
