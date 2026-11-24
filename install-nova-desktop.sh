@@ -46,7 +46,7 @@ install -d -m 0755 \
     /usr/share/doc/nova-aio-theme-licenses \
     /usr/share/plymouth/themes/novaos /usr/share/sounds/novaos \
     /usr/share/nova-aio /etc/xdg/autostart /etc/plymouth \
-    /etc/systemd/system /etc/lightdm/lightdm-gtk-greeter.conf.d /etc/lightdm/lightdm.conf.d
+    /etc/systemd/system /etc/lightdm/lightdm.conf.d
 
 download_extract() {
     local repository="$1" revision="$2" target="$3"
@@ -104,7 +104,6 @@ elif command -v git >/dev/null 2>&1; then
     git -C "$ROOT" rev-parse HEAD > /etc/novaos-build-commit 2>/dev/null || true
 fi
 install -m 0644 "$ROOT/config/includes.chroot/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
-install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf" /etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf
 
 for file in nova-desktop-first-run.desktop nova-network.desktop nova-startup-sound.desktop; do
     install -m 0644 "$ROOT/config/includes.chroot/etc/xdg/autostart/$file" "/etc/xdg/autostart/$file"
