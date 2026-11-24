@@ -1,9 +1,9 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Software Update
-GenericName=Software updates
-Comment=Check for system updates
+Name=Actualización de software
+GenericName=Actualizaciones del sistema
+Comment=Buscar actualizaciones
 Exec=/usr/lib/nova-aio/novaos-update-manager.py
 Icon=system-software-update
 Terminal=false
