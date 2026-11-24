@@ -2,7 +2,7 @@ name: Validate NOVA project
 
 on:
   push:
-    branches: [main, redesign/macos-inspired-desktop]
+    branches: [main]
   pull_request:
     branches: [main]
 
