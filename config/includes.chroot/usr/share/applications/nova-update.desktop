@@ -1,9 +1,9 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=NOVA Update
-GenericName=Centro de actualizaciones
-Comment=Actualiza Debian, kernel, drivers, firmware y NOVAOS
+Name=Software Update
+GenericName=Software updates
+Comment=Check for system updates
 Exec=/usr/lib/nova-aio/novaos-update-manager.py
 Icon=system-software-update
 Terminal=false
