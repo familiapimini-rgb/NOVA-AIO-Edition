@@ -10,6 +10,7 @@ required=(
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
   config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile
+  config/includes.chroot/usr/share/applications/nova-finder.desktop
   config/includes.chroot/usr/lib/nova-aio/configure-statusbar
   config/includes.chroot/usr/lib/nova-aio/generate-assets.py
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
@@ -77,7 +78,7 @@ assert config.get("two-step", "ImageDir") == "/usr/share/plymouth/themes/novaos"
 print("PLYMOUTH CONFIG OK")
 PY
 
-for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
+for pkg in firmware-amd-graphics calamares nemo plank pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
@@ -85,6 +86,15 @@ for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
     FAIL=1
   fi
 done
+
+if ! grep -Eq '^Exec=nemo([[:space:]]|$)' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
+  echo "ERROR: NOVA Finder no está configurado para iniciar Nemo."
+  FAIL=1
+fi
+if ! grep -Eq '^[[:space:]]+nemo([[:space:]]|$)' "$ROOT/install-nova-desktop.sh"; then
+  echo "ERROR: el instalador del escritorio no instala Nemo."
+  FAIL=1
+fi
 
 if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
