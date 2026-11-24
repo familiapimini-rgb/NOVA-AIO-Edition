@@ -57,12 +57,12 @@ path = Path(sys.argv[1])
 source = path.read_text()
 pairs = (
     (
-        '  [[ -f "\${BIN_DIR}/gnome-theme-switcher" ]] && rm -rf "\${BIN_DIR}/gnome-theme-switcher"',
-        '  if [[ -f "\${BIN_DIR}/gnome-theme-switcher" ]]; then rm -rf "\${BIN_DIR}/gnome-theme-switcher"; fi',
+        '  [[ -f "${BIN_DIR}/gnome-theme-switcher" ]] && rm -rf "${BIN_DIR}/gnome-theme-switcher"',
+        '  if [[ -f "${BIN_DIR}/gnome-theme-switcher" ]]; then rm -rf "${BIN_DIR}/gnome-theme-switcher"; fi',
     ),
     (
-        '  [[ -f "\${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop" ]] && rm -rf "\${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop"',
-        '  if [[ -f "\${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop" ]]; then rm -rf "\${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop"; fi',
+        '  [[ -f "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop" ]] && rm -rf "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop"',
+        '  if [[ -f "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop" ]]; then rm -rf "${APP_DIR}/org.gnome.GTK4ThemeSwitcher.desktop"; fi',
     ),
 )
 for old, new in pairs:
