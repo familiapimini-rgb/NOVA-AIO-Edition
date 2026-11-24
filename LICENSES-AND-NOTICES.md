@@ -1,13 +1,11 @@
 # Licencias y avisos
 
-NOVA AIO Edition es un proyecto comunitario/no oficial basado en Debian. No es un producto oficial de Debian, HP, AMD, Kingston ni Apple.
+NOVAOS es un proyecto independiente basado en Debian. No es un producto oficial de Debian, HP, AMD, Kingston ni Apple y no es macOS.
 
-Los paquetes Debian conservan sus licencias y avisos de copyright. El hook descarga revisiones concretas de los proyectos WhiteSur para la apariencia visual:
+Los paquetes conservan sus licencias y avisos originales. NOVAOS descarga revisiones fijadas de los proyectos WhiteSur GTK Theme, WhiteSur Icon Theme y WhiteSur Cursors, guardando los avisos disponibles en /usr/share/doc/nova-aio-theme-licenses.
 
-- WhiteSur GTK Theme: https://github.com/vinceliuice/WhiteSur-gtk-theme
-- WhiteSur Icon Theme: https://github.com/vinceliuice/WhiteSur-icon-theme
-- WhiteSur Cursors: https://github.com/vinceliuice/WhiteSur-cursors
+- https://github.com/vinceliuice/WhiteSur-gtk-theme
+- https://github.com/vinceliuice/WhiteSur-icon-theme
+- https://github.com/vinceliuice/WhiteSur-cursors
 
-El constructor copia los avisos de licencia disponibles de esos proyectos a `/usr/share/doc/nova-aio-theme-licenses`. Consulta dichos archivos y los repositorios originales para conocer los términos exactos de redistribución de cada recurso.
-
-El wallpaper de NOVA y el icono NOVA Finder incluidos en este repositorio son recursos originales creados para este proyecto. El diseño toma inspiración visual general de interfaces de escritorio modernas; no incorpora fondos ni iconos propietarios de Apple. Los nombres y logotipos de terceros pertenecen a sus respectivos titulares.
+El wallpaper, logotipo NOVAOS, iconos NOVA y tono de inicio se generan para este proyecto. No se redistribuyen el logotipo ni los wallpapers propietarios de Apple. Las referencias a macOS 27, MacBook, iMac, Mac mini y Mac Studio describen una inspiración visual o comparación de formato; las marcas pertenecen a sus titulares.
