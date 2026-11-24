@@ -25,14 +25,14 @@ if ! download_and_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4
     echo "ERROR: WhiteSur GTK es obligatorio para la interfaz NOVA; no se generará una ISO incompleta." >&2
     exit 1
 fi
-if bash "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m; then
-        cp -f "$TMP/gtk/COPYING" /usr/share/doc/ 2>/dev/null || true
-        mkdir -p /usr/share/doc/nova-aio-theme-licenses
-        cp -f "$TMP/gtk/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-gtk-theme-COPYING 2>/dev/null || true
-    else
-        echo 'ERROR: no se pudo instalar el tema WhiteSur GTK.' >&2
-        exit 1
+if ! bash -x "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m >"$TMP/whitesur-gtk-install.log" 2>&1; then
+    echo "ERROR: WhiteSur GTK falló; salida del instalador:" >&2
+    tail -n 160 "$TMP/whitesur-gtk-install.log" >&2 || cat "$TMP/whitesur-gtk-install.log" >&2
+    exit 1
 fi
+cp -f "$TMP/gtk/COPYING" /usr/share/doc/ 2>/dev/null || true
+mkdir -p /usr/share/doc/nova-aio-theme-licenses
+cp -f "$TMP/gtk/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-gtk-theme-COPYING 2>/dev/null || true
 
 if ! download_and_extract WhiteSur-icon-theme 73d8040da51a9ed74e47c7366e7e9ff437601a5c icons; then
     echo "ERROR: WhiteSur icons son obligatorios para la interfaz NOVA; no se generará una ISO incompleta." >&2
