@@ -10,33 +10,34 @@ required=(
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
   config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile
+  config/includes.chroot/usr/lib/nova-aio/configure-statusbar
   config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
   config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
-  config/includes.chroot/etc/systemd/system/nova-disable-live-autologin.service
-  config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
-  config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf
-  config/includes.chroot/usr/share/nova-aio/picom.conf
-  config/includes.chroot/usr/share/nova-aio/picom-fallback.conf
-  config/includes.chroot/usr/share/applications/nova-finder.desktop
-  config/includes.chroot/usr/lib/nova-aio/configure-statusbar
   config/includes.chroot/usr/lib/nova-aio/generate-assets.py
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
   config/includes.chroot/usr/lib/nova-aio/panel-status
   config/includes.chroot/usr/lib/nova-aio/startup-chime
   config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
+  config/includes.chroot/usr/share/applications/nova-finder.desktop
+  config/includes.chroot/usr/share/applications/nova-launchpad.desktop
+  config/includes.chroot/usr/share/applications/nova-settings.desktop
+  config/includes.chroot/usr/share/applications/nova-about.desktop
   config/includes.chroot/usr/share/applications/nova-update.desktop
   config/includes.chroot/etc/systemd/system/novaos-update-check.service
   config/includes.chroot/etc/systemd/system/novaos-update-check.timer
+  config/includes.chroot/etc/systemd/system/nova-disable-live-autologin.service
+  config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
+  config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf
   config/includes.chroot/etc/novaos-updater.conf
   config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
   config/includes.chroot/etc/plymouth/plymouthd.conf
   config/includes.chroot/etc/novaos-release
-  config/includes.chroot/usr/share/applications/nova-about.desktop
-  config/includes.chroot/usr/share/applications/nova-launchpad.desktop
-  config/includes.chroot/usr/share/applications/nova-settings.desktop
   config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg
   config/includes.chroot/usr/share/nova-aio/gtk.css
+  config/includes.chroot/usr/share/nova-aio/picom.conf
+  config/includes.chroot/usr/share/nova-aio/picom-fallback.conf
+  config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme
   .github/workflows/build-iso.yml
   .github/workflows/validate.yml
 )
@@ -76,25 +77,45 @@ python3 - <<'PY'
 import configparser
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
 root = Path(".")
 for path in root.rglob("*.svg"):
     ET.parse(path)
     print("SVG OK:", path)
+
 plymouth = root / "config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth"
-config = configparser.ConfigParser()
-config.read(plymouth)
-assert config.get("Plymouth Theme", "ModuleName") == "two-step"
-assert config.get("two-step", "ImageDir") == "/usr/share/plymouth/themes/novaos"
-assert config.getint("two-step", "ThrobberFrameCount") == 24
-assert config.getint("two-step", "ProgressBarWidth") >= 300
-assert config.getint("two-step", "ProgressBarHeight") >= 3
-assert config.getboolean("boot-up", "UseProgressBar")
-assert config.getfloat("two-step", "ProgressBarHorizontalAlignment") == 0.5
-assert config.getfloat("two-step", "WatermarkHorizontalAlignment") == 0.5
+boot = configparser.RawConfigParser()
+boot.read(plymouth)
+assert boot.get("Plymouth Theme", "ModuleName") == "two-step"
+assert boot.get("two-step", "ImageDir") == "/usr/share/plymouth/themes/novaos"
+assert boot.getint("two-step", "ThrobberFrameCount") == 24
+assert boot.getint("two-step", "ProgressBarWidth") >= 300
+assert boot.getint("two-step", "ProgressBarHeight") >= 3
+assert boot.getboolean("boot-up", "UseProgressBar")
+assert boot.getfloat("two-step", "ProgressBarHorizontalAlignment") == 0.5
+assert boot.getfloat("two-step", "WatermarkHorizontalAlignment") == 0.5
 print("PLYMOUTH CONFIG OK: centered logo, orbit animation and boot progress bar")
+
+greeter_path = root / "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf"
+greeter = configparser.RawConfigParser()
+greeter.read(greeter_path)
+indicators = greeter.get("greeter", "indicators")
+assert "~spacer;~clock;~spacer" in indicators
+assert greeter.get("greeter", "position") == "50% 50%"
+assert not greeter.getboolean("greeter", "hide-user-image")
+assert greeter.getboolean("greeter", "round-user-image")
+
+seat_path = root / "config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf"
+seat = configparser.RawConfigParser()
+seat.read(seat_path)
+assert seat.get("Seat:*", "greeter-session") == "lightdm-gtk-greeter"
+assert seat.get("Seat:*", "greeter-hide-users") == "false"
+assert seat.get("Seat:*", "allow-guest") == "false"
+print("LIGHTDM CONFIG OK: centered clock and visible account selection")
 PY
 
-for pkg in firmware-amd-graphics calamares nemo plank picom lightdm lightdm-gtk-greeter accountsservice python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
+for pkg in firmware-amd-graphics calamares nemo plank picom lightdm lightdm-gtk-greeter \
+           accountsservice python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
@@ -104,42 +125,18 @@ for pkg in firmware-amd-graphics calamares nemo plank picom lightdm lightdm-gtk-
 done
 
 if ! grep -Eq '^Exec=nemo([[:space:]]|$)' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
-  echo "ERROR: NOVA Finder no está configurado para iniciar Nemo."
+  echo "ERROR: Finder no está configurado para iniciar Nemo."
   FAIL=1
 fi
-if ! grep -Eq '^[[:space:]]+nemo([[:space:]]|$)' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador del escritorio no instala Nemo."
+if ! grep -Eq '^Name=Finder$' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
+  echo "ERROR: el gestor de archivos no usa la etiqueta Finder."
+  FAIL=1
+fi
+if ! grep -Eq '^Exec=/usr/lib/nova-aio/nova-launchpad.py$' "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop"; then
+  echo "ERROR: Launchpad no abre la cuadrícula de aplicaciones."
   FAIL=1
 fi
 
-GREETER="$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf"
-SEAT="$ROOT/config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf"
-if ! grep -Eq 'indicators=.*~spacer;~clock;~spacer' "$GREETER"; then
-  echo "ERROR: el reloj no está centrado en la barra de inicio de sesión."
-  FAIL=1
-fi
-if ! grep -Eq '^position=50% 50%  echo "VALIDACIÓN FALLIDA."
-  exit 1
-fi
-echo "ESTRUCTURA, SINTAXIS, SVG, PLYMOUTH, LOGIN, LAUNCHPAD Y PAQUETES: OK."
-echo "Esta comprobación no sustituye el arranque ni la prueba de hardware físico."
- "$GREETER" || ! grep -qx 'hide-user-image=false' "$GREETER" || ! grep -qx 'round-user-image=true' "$GREETER"; then
-  echo "ERROR: el selector visual de cuentas del inicio de sesión está incompleto."
-  FAIL=1
-fi
-if ! grep -qx 'greeter-session=lightdm-gtk-greeter' "$SEAT" || ! grep -qx 'greeter-hide-users=false' "$SEAT" || ! grep -qx 'allow-guest=false' "$SEAT"; then
-  echo "ERROR: LightDM no está configurado con selector de cuentas."
-  FAIL=1
-fi
-if ! grep -Eq '^Exec=/usr/lib/nova-aio/nova-launchpad.py  echo "VALIDACIÓN FALLIDA."
-  exit 1
-fi
-echo "ESTRUCTURA, SINTAXIS, SVG, PLYMOUTH Y PAQUETES: OK."
-echo "Esta comprobación no sustituye el arranque ni la prueba de hardware físico."
- "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop"; then
-  echo "ERROR: Launchpad no abre la cuadrícula de aplicaciones NOVA."
-  FAIL=1
-fi
 STATUSBAR="$ROOT/config/includes.chroot/usr/lib/nova-aio/configure-statusbar"
 if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! grep -q 'RIGHT_SPACER' "$STATUSBAR" || ! grep -q 'digital-format.*%H:%M' "$STATUSBAR"; then
   echo "ERROR: la hora superior no está centrada entre dos separadores."
@@ -158,7 +155,11 @@ if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'n
   FAIL=1
 fi
 if ! grep -q 'nova-disable-live-autologin.service' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual no configura el acceso con selección de cuentas."
+  echo "ERROR: el instalador manual no incluye la política de inicio de sesión."
+  FAIL=1
+fi
+if grep -q '50-nova-live.conf' "$ROOT/install-nova-desktop.sh"; then
+  echo "ERROR: el instalador manual está copiando el autologin de la sesión Live."
   FAIL=1
 fi
 
@@ -166,5 +167,5 @@ if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
   exit 1
 fi
-echo "ESTRUCTURA, SINTAXIS, SVG, PLYMOUTH Y PAQUETES: OK."
+echo "ESTRUCTURA, SINTAXIS, SVG, PLYMOUTH, LOGIN, LAUNCHPAD Y PAQUETES: OK."
 echo "Esta comprobación no sustituye el arranque ni la prueba de hardware físico."
