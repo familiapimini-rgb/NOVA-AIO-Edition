@@ -2,6 +2,14 @@ name: Build NOVA AIO ISO
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'build.sh'
+      - 'config/**'
+      - 'install-nova-desktop.sh'
+      - 'VALIDATE-PROJECT.sh'
+      - '.github/workflows/build-iso.yml'
 
 permissions:
   contents: read
