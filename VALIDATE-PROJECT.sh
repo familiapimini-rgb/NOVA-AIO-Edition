@@ -3,7 +3,7 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 fail=0
 for required in \
-  build.sh install-nova-desktop.sh LIMPIAR-BUILD.sh README_ES.md ESPECIFICACIONES.md GRABAR_USB.md \
+  build.sh install-nova-desktop.sh nova-debug.sh LIMPIAR-BUILD.sh README_ES.md ESPECIFICACIONES.md GRABAR_USB.md \
   config/package-lists/nova-aio.list.chroot \
   config/hooks/live/0100-nova-branding.hook.chroot \
   config/hooks/live/0200-nova-desktop.hook.chroot \
@@ -20,7 +20,23 @@ for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot "$ROOT"/confi
   [[ -f "$script" ]] || continue
   if bash -n "$script"; then echo "Sintaxis OK: ${script#$ROOT/}"; else fail=1; fi
 done
-if grep -RInE '^[[:space:]]*policykit-1[[:space:]]*$' "$ROOT/config/package-lists"; then
+if grep -nF '${' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
+  echo 'ERROR: interpolación doble $${...} encontrada en el hook de escritorio.'
+  fail=1
+fi
+if grep -RInE '^[[:space:]]*policykit-1[[:space:]]*
+  echo 'ERROR: se encontró el nombre antiguo policykit-1; Debian 13 utiliza polkitd/pkexec.'
+  fail=1
+fi
+for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools; do
+  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
+    echo "ERROR: falta $pkg en la lista de paquetes."; fail=1
+  fi
+done
+if [[ "$fail" -ne 0 ]]; then echo 'VALIDACIÓN FALLIDA.'; exit 1; fi
+echo 'Estructura y sintaxis del proyecto: OK.'
+echo 'Nota: la validación no resuelve paquetes, no construye la ISO ni prueba el hardware.'
+ "$ROOT/config/package-lists"; then
   echo 'ERROR: se encontró el nombre antiguo policykit-1; Debian 13 utiliza polkitd/pkexec.'
   fail=1
 fi
