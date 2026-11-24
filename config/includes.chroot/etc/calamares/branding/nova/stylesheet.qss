@@ -1,0 +1,89 @@
+/* NOVA installer: dark macOS-inspired glass, original artwork and blue accents. */
+QWidget {
+    color: #f3f7ff;
+    font-family: "Inter";
+    font-size: 10pt;
+}
+QMainWindow, QDialog, QWidget#centralWidget {
+    background-color: #0c172a;
+}
+QFrame#sidebarApp {
+    background-color: rgba(10, 22, 42, 238);
+    border-right: 1px solid rgba(220, 238, 255, 35);
+}
+QLabel {
+    color: #f3f7ff;
+    background: transparent;
+}
+QLabel#productNameLabel {
+    font-size: 20pt;
+    font-weight: 600;
+}
+QPushButton {
+    color: #f7faff;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(102, 158, 224, 205),
+        stop:1 rgba(47, 91, 151, 220));
+    border: 1px solid rgba(204, 229, 255, 80);
+    border-radius: 12px;
+    padding: 9px 20px;
+    min-height: 18px;
+}
+QPushButton:hover {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 rgba(136, 186, 245, 225),
+        stop:1 rgba(60, 112, 181, 235));
+    border: 1px solid rgba(225, 242, 255, 160);
+}
+QPushButton:pressed {
+    background-color: rgba(47, 92, 153, 245);
+}
+QPushButton:disabled {
+    color: rgba(225, 235, 250, 115);
+    background-color: rgba(50, 66, 90, 110);
+}
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit,
+QTimeEdit, QTextEdit, QPlainTextEdit, QListView, QTreeView {
+    color: #f4f8ff;
+    background-color: rgba(15, 29, 51, 228);
+    border: 1px solid rgba(206, 228, 255, 55);
+    border-radius: 9px;
+    padding: 7px 10px;
+    selection-background-color: #376eae;
+}
+QComboBox QAbstractItemView {
+    color: #f4f8ff;
+    background-color: #14233b;
+    selection-background-color: #315f9d;
+    border: 1px solid rgba(206, 228, 255, 55);
+}
+QProgressBar {
+    color: #f7faff;
+    background-color: rgba(34, 52, 78, 220);
+    border: 1px solid rgba(205, 226, 250, 75);
+    border-radius: 5px;
+    min-height: 8px;
+    max-height: 8px;
+    text-align: center;
+}
+QProgressBar::chunk {
+    background-color: #78b8ff;
+    border-radius: 4px;
+}
+QScrollBar:vertical {
+    background: transparent;
+    width: 9px;
+    margin: 2px;
+}
+QScrollBar::handle:vertical {
+    background: rgba(192, 219, 250, 100);
+    border-radius: 4px;
+    min-height: 24px;
+}
+QToolTip {
+    color: #f8fbff;
+    background: rgba(14, 26, 45, 245);
+    border: 1px solid rgba(210, 232, 255, 90);
+    border-radius: 7px;
+    padding: 5px;
+}
