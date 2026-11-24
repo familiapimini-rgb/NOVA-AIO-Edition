@@ -1,0 +1,40 @@
+---
+componentName: nova
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 1080px,720px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName: "NOVA AIO Edition"
+    shortProductName: "NOVA"
+    version: "1.0"
+    shortVersion: "1.0"
+    versionedName: "NOVA AIO Edition 1.0"
+    shortVersionedName: "NOVA 1.0"
+    bootloaderEntryName: "NOVA AIO"
+    productUrl: ""
+    supportUrl: ""
+    knownIssuesUrl: ""
+    releaseNotesUrl: ""
+    donateUrl: ""
+
+images:
+    productIcon: "nova-mark.png"
+    productLogo: "nova-mark.png"
+    productWallpaper: "installer-wallpaper.svg"
+    productWelcome: "welcome.png"
+
+style:
+    SidebarBackground: "#0b1426"
+    SidebarText: "#d9e8ff"
+    SidebarTextCurrent: "#ffffff"
+    SidebarBackgroundCurrent: "#315f9d"
+
+slideshow: "show.qml"
+slideshowAPI: 2
+uploadServer:
+    type: "none"
