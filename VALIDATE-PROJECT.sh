@@ -76,9 +76,9 @@ find "$ROOT" -type d -name __pycache__ -prune -exec rm -rf {} +
 # Run the real asset generator in an isolated temporary directory and verify
 # the 101 progress frames, centered bar geometry and startup sound output.
 ASSET_TMP="$(mktemp -d)"
-NOVA_PLYMOUTH_DIR="$ASSET_TMP/plymouth" NOVA_SOUND_DIR="$ASSET_TMP/sounds" \
+NOVA_PLYMOUTH_DIR="$ASSET_TMP/plymouth" NOVA_SOUND_DIR="$ASSET_TMP/sounds" NOVA_CALAMARES_DIR="$ASSET_TMP/calamares" \
   python3 "$ROOT/config/includes.chroot/usr/lib/nova-aio/generate-assets.py"
-python3 - "$ASSET_TMP/plymouth" "$ASSET_TMP/sounds" <<'PY'
+python3 - "$ASSET_TMP/plymouth" "$ASSET_TMP/sounds" "$ASSET_TMP/calamares" <<'PY'
 import glob
 import sys
 import wave
@@ -93,6 +93,9 @@ for index in (0, 50, 100):
     with Image.open(frames[index]) as frame:
         assert frame.size == (420, 8), (frames[index], frame.size)
 assert (theme / "watermark.png").is_file()
+brand = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+assert brand is not None and (brand / "nova-mark.png").is_file()
+assert brand is not None and (brand / "welcome.png").is_file()
 assert not list(theme.glob("throbber-*.png")), "old spinner would overlap progress bar"
 with wave.open(str(sound / "startup-chime.wav"), "rb") as audio:
     duration = audio.getnframes() / audio.getframerate()
@@ -205,6 +208,14 @@ if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.c
 fi
 if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no copia todos los componentes gráficos."
+  FAIL=1
+fi
+if ! grep -q 'NOVA_CALAMARES_DIR=/etc/calamares/branding/nova' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q 'branding: nova' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
+  echo "ERROR: el instalador Calamares no aplica la marca NOVA."
+  FAIL=1
+fi
+if ! grep -q 'productWallpaper: "installer-wallpaper.svg"' "$ROOT/config/includes.chroot/etc/calamares/branding/nova/branding.desc" || ! grep -q 'stylesheet.qss' "$ROOT/config/includes.chroot/etc/calamares/branding/nova/branding.desc"; then
+  echo "ERROR: la marca de Calamares no incluye fondo y estilo propios."
   FAIL=1
 fi
 if ! grep -q 'nova-disable-live-autologin.service' "$ROOT/install-nova-desktop.sh"; then
