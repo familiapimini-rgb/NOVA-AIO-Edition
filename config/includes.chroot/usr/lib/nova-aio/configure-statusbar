@@ -79,7 +79,7 @@ ordered+=("$PULSE" "$CLOCK" "$GENMON")
 xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" -r >/dev/null 2>&1 || true
 args=()
 for id in "${ordered[@]}"; do args+=(-t int -s "$id"); done
-xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" "${args[@]}" --create
+xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" --create --force-array "${args[@]}"
 
 set_value "/plugins/plugin-$MENU/button-icon" string nova-menu
 set_value "/plugins/plugin-$MENU/button-title" string ""
