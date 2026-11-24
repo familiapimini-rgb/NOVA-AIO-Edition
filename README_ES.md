@@ -1,61 +1,43 @@
-# NOVA AIO Edition — kit de construcción
+# NOVAOS 1.0 — experiencia Linux inspirada en macOS 27 Golden Gate
 
-**Base:** Debian 13 (Trixie), amd64.  
-**Equipo objetivo principal:** HP All-in-One 22-c106la, AMD Ryzen 5 3500U y Radeon Vega 8.  
-**Escritorio:** XFCE con perfil visual inspirado en macOS, WhiteSur, iconos WhiteSur, cursores WhiteSur y dock NOVA Glass (Plank).  
-**Arranque:** ISO híbrida BIOS + UEFI.  
-**Límite de imagen:** 3.500.000.000 bytes para el USB Kingston de 4 GB.
+**Base:** Debian 13 Trixie amd64. **Escritorio:** XFCE 4.20 + XFWM + Plank. **Equipo principal:** HP All-in-One AMD Ryzen 5 / Radeon Vega 8. **ISO objetivo:** menos de 3.500.000.000 bytes para el USB Kingston de 4 GB.
 
-## Perfil de escritorio NOVA
+NOVAOS toma como referencia el lenguaje visual de macOS 27 Golden Gate, pero continúa siendo un sistema operativo Linux independiente basado en Debian. Utiliza componentes libres y recursos originales NOVA; no instala macOS ni incorpora logotipos, sonidos o fondos propietarios de Apple.
 
-Al iniciar XFCE por primera vez, cada usuario recibe automáticamente:
+## Escritorio NOVAOS
 
-- Tema oscuro WhiteSur azul, iconos WhiteSur, cursor WhiteSur y tipografía Inter.
-- Fondo abstracto original de NOVA inspirado en los fondos de escritorio de macOS (no usa un wallpaper propietario de Apple).
-- Botones de ventana a la izquierda, alineación centrada y sombras/composición XFCE.
-- Barra principal superior, dock inferior centrado de cristal, auto-ocultación inteligente, ampliación de iconos al pasar el puntero y rebote al abrir aplicaciones.
-- Accesos directos de Finder NOVA (Thunar), Terminal, volumen y configuración.
-- Atajos Super+E (archivos), Super+Enter (terminal) y Super+L (bloquear).
-- Cuatro espacios de trabajo; español Colombia y zona horaria America/Bogota.
-- ZRAM con zstd para equipos modestos.
+- Barra superior: botón NOVA, menú global para aplicaciones GTK/AppMenu compatibles, bandeja de notificaciones, Wi-Fi, audio, reloj digital y memoria RAM disponible.
+- Batería: indicador dinámico solo cuando el equipo expone una batería en /sys/class/power_supply.
+- Dock inferior Plank horizontal, centrado, translúcido, con zoom, rebote de lanzamiento, indicadores y ocultación inteligente. Finder NOVA, Firefox ESR, Terminal, Launchpad, ajustes, audio y centro de componentes.
+- NOVA Finder: Thunar con icono propio, vista de detalles, miniaturas y carpetas primero.
+- Tema oscuro WhiteSur azul, iconos/cursor WhiteSur, tipografía Inter, botones de ventana a la izquierda y sombras/composición XFWM.
+- Wallpaper original NOVA de cintas de cristal azul/violeta.
+- Pantalla de acceso LightDM con fondo NOVA, fecha y hora.
+- Splash Plymouth con logotipo NOVA y barra de progreso; tono de inicio original al entrar a la sesión de escritorio.
+- Acerca de este equipo: versión NOVAOS, CPU, GPU y driver, RAM libre, discos, red, batería, BIOS y comparación honesta de formato con MacBook/iMac/Mac mini/Mac Studio.
+- Atajos Super+E (Finder), Super+Enter (Terminal), Super+Espacio (Launchpad), Super+L (bloquear), Super+Q (cerrar ventana), Super+Shift+3/4 (capturas).
+- Español Colombia, America/Bogota y ZRAM zstd para equipos modestos.
 
-El perfil es idempotente y se aplica a cada usuario nuevo en su primer inicio de sesión. El instalador local permite aplicar el mismo diseño a una instalación Debian XFCE ya existente.
+El menú global solo puede mostrar menús de aplicaciones que exporten su interfaz mediante GTK/AppMenu. Navegadores y aplicaciones con interfaz propia pueden conservar sus menús internos. La barra de red usa NetworkManager; la batería se oculta en equipos de escritorio sin batería.
 
-### Aplicarlo en tu Debian actual
+## Instalar en Debian actual
 
-Desde la carpeta raíz del repositorio:
+Desde una terminal abierta como usuario normal en la carpeta del repositorio:
 
-```bash
-git pull origin main
-chmod +x install-nova-desktop.sh
-sudo ./install-nova-desktop.sh
-```
+    git pull --ff-only origin main
+    chmod +x install-nova-desktop.sh
+    sudo ./install-nova-desktop.sh
 
-Después cierra sesión y vuelve a entrar en XFCE. El perfil se aplica automáticamente al primer inicio de sesión de ese usuario. El script no formatea discos ni modifica particiones.
+Cierra sesión y vuelve a entrar o reinicia. La instalación no particiona ni formatea discos. El perfil v3 se vuelve a aplicar a los usuarios que tenían versiones anteriores.
 
-## Animaciones y límites reales
+## ISO Live
 
-Plank proporciona zoom de iconos, rebote de lanzamiento, transiciones de ocultación y auto-ocultación inteligente. XFWM aporta composición, sombras y transparencia de paneles/ventanas. El efecto Genie/Magic Lamp exacto de macOS y la barra de menús global por aplicación no son funciones nativas de XFCE/Plank; no se anuncian como implementadas ni se instala un gestor de ventanas experimental para simularlas.
+build.sh construye una ISO Live híbrida BIOS + UEFI basada en Debian 13. config/ contiene paquetes, hooks, Plymouth, wallpaper y el perfil de usuario. install-nova-desktop.sh aplica la misma configuración en una instalación Debian existente. GitHub Actions compila y publica el artefacto cuando termina correctamente.
 
-El perfil utiliza componentes Linux de código abierto y una estética inspirada en macOS. No es macOS, no incluye código ni recursos propietarios de Apple y no garantiza compatibilidad idéntica de todas las aplicaciones.
+La ISO se rechaza si supera 3.500.000.000 bytes. Verifica el SHA-256 antes de grabarla. La compilación y las validaciones automáticas no sustituyen la prueba en el HP físico ni la instalación de Calamares.
 
-## Constructor ISO
+## Límites técnicos
 
-- `build.sh`: instala herramientas, crea la ISO Live y comprueba el límite estricto.
-- `config/`: lista de paquetes, hooks, fondo, icono Finder y perfil predeterminado.
-- `install-nova-desktop.sh`: aplica el perfil en una instalación Debian existente.
-- `.github/workflows/build-iso.yml`: compilación en GitHub Actions y publicación del artefacto ISO.
-- `VALIDATE-PROJECT.sh`: valida estructura y sintaxis.
+NOVAOS no es macOS. XFCE/Plank no implementan el efecto Genie/Magic Lamp exacto ni CoreAnimation. Se activan zoom, rebote, transparencias, sombras y auto-ocultación disponibles, priorizando estabilidad y bajo consumo. El menú global depende de la compatibilidad de cada aplicación. Plymouth necesita que el driver gráfico active KMS para mostrar el splash en una fase temprana; el tono suena cuando inicia la sesión XFCE, no durante BIOS/UEFI.
 
-## Compilar en GitHub
-
-1. Abre la pestaña **Actions** del repositorio.
-2. Ejecuta **Build NOVA AIO ISO** con **Run workflow**.
-3. Descarga el artefacto **NOVA-AIO-ISO** cuando finalice correctamente.
-4. Verifica el SHA-256 y el tamaño antes de grabarlo.
-
-La compilación requiere Internet, permisos de contenedor y espacio temporal. Una ejecución correcta de los scripts no sustituye la prueba de arranque BIOS/UEFI ni la validación de audio, Wi-Fi, GPU y Calamares en el HP físico.
-
-## Tamaño y hardware
-
-Se conserva XFCE para mantener bajo el uso de RAM y el tamaño de la imagen. Firefox, suites ofimáticas, juegos y herramientas de desarrollo no se agregan a la ISO mínima. El kernel AMDGPU, Mesa y firmware de AMD/redes se incluyen para compatibilidad; no se promete un rendimiento específico ni se declara probado el hardware hasta realizar la prueba física.
+El centro de componentes compara formatos físicos, no inventa equivalencias de rendimiento entre CPU AMD x86-64 y Apple Silicon ARM.
