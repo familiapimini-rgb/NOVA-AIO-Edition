@@ -140,7 +140,8 @@ echo "Esta comprobación no sustituye el arranque ni la prueba de hardware físi
   echo "ERROR: Launchpad no abre la cuadrícula de aplicaciones NOVA."
   FAIL=1
 fi
-if ! grep -q 'LEFT_SPACER.*CLOCK.*RIGHT_SPACER' "$ROOT/config/includes.chroot/usr/lib/nova-aio/configure-statusbar"; then
+STATUSBAR="$ROOT/config/includes.chroot/usr/lib/nova-aio/configure-statusbar"
+if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! grep -q 'RIGHT_SPACER' "$STATUSBAR" || ! grep -q 'digital-format.*%H:%M' "$STATUSBAR"; then
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
