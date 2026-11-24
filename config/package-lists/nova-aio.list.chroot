@@ -94,6 +94,7 @@ xfce4-appmenu-plugin
 xfce4-windowck-plugin
 plymouth
 plymouth-themes
+fwupd
 python3
 python3-tk
 python3-pil
