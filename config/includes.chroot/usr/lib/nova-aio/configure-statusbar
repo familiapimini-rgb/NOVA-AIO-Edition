@@ -96,6 +96,14 @@ xfconf-query -c xsettings -p /Gtk/ShellShowsAppmenu --create -t bool -s true >/d
 xfconf-query -c xsettings -p /Gtk/Modules --create -t string -s appmenu-gtk-module >/dev/null 2>&1 || true
 
 mkdir -p "$HOME/.config/autostart"
+# Enmascara el autostart de nm-applet suministrado por Debian para evitar dos iconos.
+cat > "$HOME/.config/autostart/nm-applet.desktop" <<'EOF_MASK_NM'
+[Desktop Entry]
+Type=Application
+Name=Disable duplicate NetworkManager applet
+Hidden=true
+X-GNOME-Autostart-enabled=false
+EOF_MASK_NM
 cat > "$HOME/.config/autostart/nova-network.desktop" <<'EOF_NETWORK'
 [Desktop Entry]
 Type=Application
