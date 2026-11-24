@@ -41,6 +41,30 @@ draw.text(((n-tw)//2-box[0], (n-th)//2-box[1]-7), "N", font=font,
           fill=(245, 252, 255, 255))
 im.save(os.path.join(THEME_DIR, "watermark.png"), optimize=True)
 
+# Generate Calamares brand art only when the build hook provides its target
+# directory. The installer uses NOVA artwork without borrowing Apple assets.
+CALAMARES_DIR = os.environ.get("NOVA_CALAMARES_DIR", "")
+if CALAMARES_DIR:
+    os.makedirs(CALAMARES_DIR, exist_ok=True)
+    im.save(os.path.join(CALAMARES_DIR, "nova-mark.png"), optimize=True)
+
+    welcome = Image.new("RGBA", (720, 300), (12, 23, 42, 255))
+    welcome_draw = ImageDraw.Draw(welcome)
+    for y in range(300):
+        t = y / 299.0
+        color = (int(11 + 10*t), int(23 + 17*t), int(43 + 37*t), 255)
+        welcome_draw.line((0, y, 719, y), fill=color)
+    welcome_mark = im.resize((205, 205), Image.Resampling.LANCZOS)
+    welcome.alpha_composite(welcome_mark, (34, 47))
+    title_font_path = font_path if os.path.exists(font_path) else None
+    title_font = ImageFont.truetype(title_font_path, 40) if title_font_path else ImageFont.load_default()
+    subtitle_font = ImageFont.truetype(title_font_path, 21) if title_font_path else ImageFont.load_default()
+    welcome_draw = ImageDraw.Draw(welcome)
+    welcome_draw.text((270, 104), "NOVA AIO Edition", font=title_font, fill=(245, 250, 255, 255))
+    welcome_draw.text((272, 164), "Una instalación preparada para tu equipo", font=subtitle_font,
+                      fill=(181, 204, 232, 255))
+    welcome.save(os.path.join(CALAMARES_DIR, "welcome.png"), optimize=True)
+
 # Plymouth's two-step engine does not read ProgressBarWidth/Height from the
 # theme file. It reads progress-*.png frames, selecting one by boot progress.
 # These 101 fixed-size transparent frames create a genuine, centered fill bar.
