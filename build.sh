@@ -59,7 +59,6 @@ lb config \
     --checksums sha256 \
     --cache false \
     --chroot-squashfs-compression-type xz \
-    --chroot-squashfs-compression-level 9 \
     --firmware-binary true \
     --firmware-chroot true \
     --debian-installer none \
