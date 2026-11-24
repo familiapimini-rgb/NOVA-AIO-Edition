@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '3' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '4' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -262,7 +262,7 @@ sleep 1
 (plank >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "3" > "$STATE_FILE"
+    printf '%s\n' "4" > "$STATE_FILE"
     echo "NOVAOS Desktop v3 aplicado. Panel superior: $KEEP_PANEL; dock inferior único: Plank."
 else
     rm -f "$STATE_FILE"
