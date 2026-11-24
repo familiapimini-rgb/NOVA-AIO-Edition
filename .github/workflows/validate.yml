@@ -2,7 +2,7 @@ name: Validate NOVA project
 
 on:
   push:
-    branches: [main]
+    branches: [main, redesign/macos-inspired-desktop]
   pull_request:
     branches: [main]
 
@@ -19,10 +19,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate project structure and Bash syntax
+      - name: Install validation runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil cracklib-runtime wamerican
+      - name: Validate project structure, generated assets and Bash syntax
         run: |
           chmod +x VALIDATE-PROJECT.sh
           ./VALIDATE-PROJECT.sh
+      - name: Verify CrackLib dictionary for Calamares
+        run: |
+          sudo update-cracklib
+          test -s /var/cache/cracklib/cracklib_dict.pwd
+          printf 'nova-password-dictionary-check\n' | cracklib-check
       - name: Validate SVG assets
         run: |
           python3 - <<'PY'
