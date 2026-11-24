@@ -85,11 +85,11 @@ xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" --create --forc
 
 set_value "/plugins/plugin-$MENU/button-icon" string nova-menu
 set_value "/plugins/plugin-$MENU/button-title" string ""
-set_value "/plugins/plugin-$CLOCK/mode" int 2
+set_value "/plugins/plugin-$CLOCK/mode" uint 2
 set_value "/plugins/plugin-$CLOCK/digital-format" string "%a %d %b  %H:%M"
 set_value "/plugins/plugin-$CLOCK/tooltip-format" string "%A %d %B %Y"
 set_value "/plugins/plugin-$GENMON/command" string /usr/lib/nova-aio/panel-status
-set_value "/plugins/plugin-$GENMON/period" int 15
+set_value "/plugins/plugin-$GENMON/update-period" int 15000
 set_value "/plugins/plugin-$GENMON/use-label" bool false
 
 # Global menu is supported by compatible GTK applications only.
