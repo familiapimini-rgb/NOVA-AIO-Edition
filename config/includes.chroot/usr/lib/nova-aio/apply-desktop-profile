@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Perfil NOVA v10: dock compacto con auto-ocultado, fondo persistente y superficies Glass delimitadas.
+# Perfil NOVA v11: dock compacto con auto-ocultado, fondo persistente y superficies Glass delimitadas.
 [[ "$(id -u)" -ne 0 ]] || { echo "Ejecuta en la sesión gráfica como usuario normal, nunca como root." >&2; exit 2; }
 
 MODE="first"
@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '10' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '11' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -112,9 +112,9 @@ set_xfconf xfwm4 /general/theme string "$XFWM_THEME"
 set_xfconf xfwm4 /general/title_alignment string center
 set_xfconf xfwm4 /general/button_layout string 'CHM|'
 set_xfconf xfwm4 /general/use_compositing bool false
-set_xfconf xfwm4 /general/show_frame_shadow bool true
-set_xfconf xfwm4 /general/show_popup_shadow bool true
-set_xfconf xfwm4 /general/frame_opacity int 98
+set_xfconf xfwm4 /general/show_frame_shadow bool false
+set_xfconf xfwm4 /general/show_popup_shadow bool false
+set_xfconf xfwm4 /general/frame_opacity int 100
 set_xfconf xfwm4 /general/workspace_count int 4
 
 # Fondo NOVA en todos los monitores/escritorios. Reaplica después de recargar
@@ -321,7 +321,7 @@ EOF_PLANK
 [Desktop Entry]
 Type=Application
 Name=NOVA Glass Compositor
-Comment=Transparencias y desenfoque de paneles NOVA
+Comment=Dock Glass sin desenfoque global ni sombras de ventanas
 Exec=/usr/lib/nova-aio/nova-compositor
 OnlyShowIn=XFCE;
 X-GNOME-Autostart-enabled=true
@@ -359,6 +359,31 @@ set_compiz_list_option() {
     grep -Fq "$expected" <<<"$stored"
 }
 
+# El decorador GTK de Compiz también puede aportar blur, alpha y sombras por separado.
+# Desactívalos solo cuando las claves existan; mantiene Magic Lamp y los botones de ventana.
+set_gsettings_if_present() {
+    local schema="$1" key="$2" value="$3"
+    gsettings list-keys "$schema" 2>/dev/null | grep -Fxq "$key" || return 0
+    gsettings set "$schema" "$key" "$value" >/dev/null 2>&1 || true
+}
+if command -v gsettings >/dev/null 2>&1; then
+    for gwd_schema in org.compiz-0.gwd org.compiz.gwd; do
+        if gsettings list-schemas 2>/dev/null | grep -Fxq "$gwd_schema"; then
+            set_gsettings_if_present "$gwd_schema" blur-type "'none'"
+            set_gsettings_if_present "$gwd_schema" marco-theme-opacity "1.0"
+            set_gsettings_if_present "$gwd_schema" marco-theme-active-opacity "1.0"
+            set_gsettings_if_present "$gwd_schema" marco-theme-shade-opacity "false"
+            set_gsettings_if_present "$gwd_schema" marco-theme-active-shade-opacity "false"
+        fi
+    done
+    compiz_decor_schema='org.compiz.decor:/org/compiz/profiles/Default/plugins/decoration/'
+    set_gsettings_if_present "$compiz_decor_schema" shadow_opacity "0.0"
+    set_gsettings_if_present "$compiz_decor_schema" shadow_radius "0.0"
+    set_gsettings_if_present "$compiz_decor_schema" shadow-opacity "0.0"
+    set_gsettings_if_present "$compiz_decor_schema" shadow-radius "0.0"
+fi
+
+
 COMPIZ_PLUGINS_ARRAY="['core', 'composite', 'opengl', 'compiztoolbox', 'decor', 'move', 'resize', 'place', 'animation', 'fade', 'workarounds', 'session', 'ccp']"
 COMPIZ_PLUGINS_STRING="core;composite;opengl;compiztoolbox;decor;move;resize;place;animation;fade;workarounds;session;ccp;"
 MAGIC_EFFECT_ARRAY="['animation:Magic Lamp']"
@@ -382,17 +407,17 @@ fi
 pkill -x plank >/dev/null 2>&1 || true
 sleep 1
 (plank >/dev/null 2>&1 &)
-# Picom produce desenfoque real del panel/dock; cambia a XRender si GLX no está disponible.
+# Picom conserva el canal alfa del Dock; no aplica blur ni sombras a ventanas.
 pkill -x picom >/dev/null 2>&1 || true
 sleep 1
 (/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "10" > "$STATE_FILE"
-    echo "NOVAOS Desktop v10 aplicado: fondo NOVA persistente, Dock Glass compacto con auto-ocultado y ventanas WhiteSur."
+    printf '%s\n' "11" > "$STATE_FILE"
+    echo "NOVAOS Desktop v11 aplicado: fondo NOVA persistente, Dock Glass compacto con auto-ocultado y ventanas WhiteSur."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
 fi
 
-# NOVAOS v10 desktop-profile revision; keep the block above idempotent on future logins.
+# NOVAOS v11 desktop-profile revision; keep the block above idempotent on future logins.
