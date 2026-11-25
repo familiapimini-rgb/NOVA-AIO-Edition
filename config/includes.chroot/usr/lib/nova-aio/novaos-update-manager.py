@@ -353,6 +353,8 @@ class UpdateWindow:
             "Aún no hay una comprobación guardada.\n\nNOVAOS busca paquetes Debian, kernel y drivers cada día. Pulsa Buscar ahora para consultar de inmediato.")
         self.out.configure(state="disabled")
         self.status.configure(text=f"Última búsqueda: {data.get('checked_at','pendiente')} · {len(data.get('updates',[]))} paquetes")
+        self.check_btn.configure(state="normal")
+        self.github_btn.configure(state="normal")
         self.apply_btn.configure(state="normal" if data.get("updates") else "disabled")
         fw=data.get("firmware",{})
         self.fw_btn.configure(state="normal" if fw.get("available") and fw.get("updates") else "disabled")

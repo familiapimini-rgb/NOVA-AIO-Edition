@@ -245,6 +245,10 @@ if ! grep -q 'stream.write(value + chr(10))' "$UPDATER" || ! grep -q 'proc.stdin
   FAIL=1
 fi
 
+if ! grep -q 'self.check_btn.configure(state="normal")' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" || ! grep -q 'self.github_btn.configure(state="normal")' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py"; then
+  echo "ERROR: NOVA Update no reactiva los controles al finalizar una operación."
+  FAIL=1
+fi
 if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
   exit 1
