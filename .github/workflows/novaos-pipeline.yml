@@ -3,7 +3,7 @@ name: Build NOVA AIO ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main, redesign/macos-inspired-desktop]
+    branches: [main]
     paths:
       - 'build.sh'
       - 'config/**'
