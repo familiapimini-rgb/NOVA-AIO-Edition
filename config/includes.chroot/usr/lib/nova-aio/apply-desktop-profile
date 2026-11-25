@@ -224,9 +224,9 @@ if [[ -n "$KEEP_PANEL" ]]; then
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position-locked" bool true
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/autohide-behavior" uint 0
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-style" uint 1
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 42
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/enter-opacity" uint 96
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/leave-opacity" uint 88
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 100
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/enter-opacity" uint 100
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/leave-opacity" uint 100
     printf '%s\n' "$KEEP_PANEL" > "$STATE_DIR/top-panel-id"
 else
     echo "AVISO: XFCE todavía no tiene panel configurado; no se han borrado ajustes." >&2

@@ -255,6 +255,17 @@ if grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/
   echo "ERROR: Picom está aplicando transparencia/blur al marco completo del dock."
   FAIL=1
 fi
+
+if grep -q "class_g = 'Xfce4-panel'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \
+   grep -q "class_g = 'Xfce4-panel'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" || \
+   grep -q 'opacity = 0.96' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \
+   grep -q 'opacity = 0.97' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" || \
+   ! grep -q 'background-alpha" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q 'enter-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q 'leave-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: hay transparencia fuera de la superficie del NOVA Glass Dock."
+  FAIL=1
+fi
 if ! grep -q 'TopPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" || \
    ! grep -q 'BottomPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
   echo "ERROR: NOVA Glass Dock no está usando perfil compacto."
