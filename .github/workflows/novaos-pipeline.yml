@@ -1,0 +1,110 @@
+name: Build NOVA AIO ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, redesign/macos-inspired-desktop]
+    paths:
+      - 'build.sh'
+      - 'config/**'
+      - 'install-nova-desktop.sh'
+      - 'VALIDATE-PROJECT.sh'
+      - '.github/workflows/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'build.sh'
+      - 'config/**'
+      - 'install-nova-desktop.sh'
+      - 'VALIDATE-PROJECT.sh'
+      - '.github/workflows/**'
+
+# Keep one pipeline per branch. A newer commit cancels an obsolete ISO build.
+# This group intentionally replaces the old Build NOVA AIO ISO concurrency group.
+concurrency:
+  group: novaos-Build NOVA AIO ISO-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate NOVAOS sources and assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install validation runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pil cracklib-runtime wamerican
+
+      - name: Validate project structure, generated assets and Bash syntax
+        run: |
+          chmod +x VALIDATE-PROJECT.sh
+          ./VALIDATE-PROJECT.sh
+
+      - name: Verify CrackLib dictionary for Calamares
+        run: |
+          sudo update-cracklib
+          test -s /var/cache/cracklib/cracklib_dict.pwd
+          printf 'nova-password-dictionary-check\n' | cracklib-check
+
+      - name: Validate SVG assets
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          files = [
+              Path("config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg"),
+              Path("config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg"),
+          ]
+          for path in files:
+              ET.parse(path)
+              print(f"SVG OK: {path}")
+          PY
+
+  build:
+    name: Build Debian 13 Live ISO
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Build and validate in Debian 13 container
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run --privileged --rm \
+            -e NOVA_BUILD_COMMIT="${GITHUB_SHA}" \
+            --platform linux/amd64 \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            debian:trixie \
+            bash -lc 'apt-get update && apt-get install -y --no-install-recommends python3 python3-pil cracklib-runtime wamerican && chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
+
+      # Always publish diagnostics, even when live-build fails in a chroot hook.
+      - name: Upload build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVAOS-Build-Diagnostics-${{ github.run_number }}
+          path: output/build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload ISO and checksum
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-AIO-ISO
+          path: |
+            output/NOVA-AIO-Edition.iso
+            output/NOVA-AIO-Edition.iso.sha256
+          if-no-files-found: error
+          retention-days: 7
