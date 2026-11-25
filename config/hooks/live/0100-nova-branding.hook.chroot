@@ -21,11 +21,25 @@ for tool in unsquashfs mksquashfs; do
         echo "ERROR: falta $tool (paquete squashfs-tools); Calamares no puede desplegar el sistema Live." >&2
         exit 1
     fi
-    if ! "$tool" -version >/dev/null 2>&1; then
-        echo "ERROR: $tool está instalado pero no se puede ejecutar dentro del sistema Live." >&2
-        exit 1
-    fi
 done
+
+# Actual round-trip smoke test: don't rely on -version return codes.
+# Some versions display version info but exit non-zero.
+squash_test_dir="$(mktemp -d /tmp/nova-squashfs-test.XXXXXX)"
+trap 'rm -rf "$squash_test_dir"' EXIT
+mkdir -p "$squash_test_dir/source" "$squash_test_dir/extracted"
+printf 'NOVA SquashFS smoke test\\n' > "$squash_test_dir/source/probe.txt"
+if ! mksquashfs "$squash_test_dir/source" "$squash_test_dir/probe.squashfs" -noappend -quiet >/dev/null 2>&1; then
+    echo "ERROR: mksquashfs no pudo crear una imagen de prueba dentro del Live." >&2
+    exit 1
+fi
+if ! unsquashfs -d "$squash_test_dir/extracted" "$squash_test_dir/probe.squashfs" >/dev/null 2>&1 || \
+   ! cmp -s "$squash_test_dir/source/probe.txt" "$squash_test_dir/extracted/probe.txt"; then
+    echo "ERROR: unsquashfs no pudo extraer/verificar una imagen de prueba dentro del Live." >&2
+    exit 1
+fi
+rm -rf "$squash_test_dir"
+trap - EXIT
 
 # APT lists and downloaded .deb files are not useful in the final read-only Live image.
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb

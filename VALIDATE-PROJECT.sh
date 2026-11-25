@@ -387,6 +387,15 @@ if ! grep -q 'self.check_btn.configure(state="normal")' "$ROOT/config/includes.c
   echo "ERROR: NOVA Update no reactiva los controles al finalizar una operación."
   FAIL=1
 fi
+SQUASHFS_HOOK="$ROOT/config/hooks/live/0100-nova-branding.hook.chroot"
+if ! grep -q 'Actual round-trip smoke test' "$SQUASHFS_HOOK" || \
+   ! grep -q 'mksquashfs.*-noappend' "$SQUASHFS_HOOK" || \
+   ! grep -q 'unsquashfs -d' "$SQUASHFS_HOOK" || \
+   ! grep -q 'cmp -s.*probe.txt' "$SQUASHFS_HOOK"; then
+  echo "ERROR: el hook Live no contiene prueba real de creación/extracción SquashFS."
+  FAIL=1
+fi
+
 if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
   exit 1
