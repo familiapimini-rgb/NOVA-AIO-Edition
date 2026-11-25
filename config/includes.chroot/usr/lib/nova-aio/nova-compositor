@@ -1,15 +1,36 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-
 CONFIG="/usr/share/nova-aio/picom.conf"
 FALLBACK="/usr/share/nova-aio/picom-fallback.conf"
 LOG_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/nova-aio"
 mkdir -p "$LOG_DIR"
-
-if pgrep -x picom >/dev/null 2>&1; then
-    exit 0
-fi
-
+is_compiz_wm() {
+    command -v wmctrl >/dev/null 2>&1 &&
+        wmctrl -m 2>/dev/null | grep -Eiq '^Name:[[:space:]]*Compiz'
+}
+start_compiz() {
+    [[ -f "$HOME/.config/nova-aio/magic-lamp-ready" ]] || return 1
+    command -v compiz >/dev/null 2>&1 || return 1
+    command -v gtk-window-decorator >/dev/null 2>&1 || return 1
+    pkill -x picom >/dev/null 2>&1 || true
+    if is_compiz_wm; then
+        pgrep -x gtk-window-decorator >/dev/null 2>&1 || (gtk-window-decorator --replace >>"$LOG_DIR/gtk-window-decorator.log" 2>&1 &)
+        return 0
+    fi
+    compiz --replace ccp --sm-disable >>"$LOG_DIR/compiz.log" 2>&1 &
+    local compiz_pid=$!
+    for _ in {1..24}; do
+        if is_compiz_wm; then
+            (gtk-window-decorator --replace >>"$LOG_DIR/gtk-window-decorator.log" 2>&1 &)
+            return 0
+        fi
+        if ! kill -0 "$compiz_pid" 2>/dev/null; then break; fi
+        sleep 0.25
+    done
+    kill "$compiz_pid" >/dev/null 2>&1 || true
+    pkill -x compiz >/dev/null 2>&1 || true
+    return 1
+}
 start_picom() {
     local config="$1" log_file="$2"
     [[ -r "$config" ]] || return 1
@@ -20,14 +41,17 @@ start_picom() {
     done
     return 1
 }
-
+# Compiz se activa solo si GSettings aceptó Magic Lamp y el WM reemplaza XFWM.
+if start_compiz; then exit 0; fi
+pkill -x compiz >/dev/null 2>&1 || true
+pkill -x gtk-window-decorator >/dev/null 2>&1 || true
+if command -v xfwm4 >/dev/null 2>&1; then xfwm4 --replace >/dev/null 2>&1 & sleep 0.5; fi
+if pgrep -x picom >/dev/null 2>&1; then exit 0; fi
 if command -v picom >/dev/null 2>&1; then
     if start_picom "$CONFIG" "$LOG_DIR/picom.log"; then exit 0; fi
     pkill -x picom >/dev/null 2>&1 || true
     if start_picom "$FALLBACK" "$LOG_DIR/picom-fallback.log"; then exit 0; fi
 fi
-
-# Last resort when neither Picom backend can initialize: enable XFWM compositor.
 if command -v xfconf-query >/dev/null 2>&1; then
     xfconf-query -c xfwm4 -p /general/use_compositing --create -t bool -s true >/dev/null 2>&1 || true
 fi

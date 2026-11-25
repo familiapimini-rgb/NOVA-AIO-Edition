@@ -3,15 +3,15 @@ TopRoundness=20
 BottomRoundness=20
 LineWidth=1
 OuterStrokeColor=190;;222;;255;;150
-FillStartColor=245;;250;;255;;160
-FillEndColor=158;;194;;244;;104
+FillStartColor=245;;250;;255;;168
+FillEndColor=158;;194;;244;;116
 InnerStrokeColor=255;;255;;255;;190
 
 [PlankDockTheme]
-HorizPadding=28
-TopPadding=4
-BottomPadding=4
-ItemPadding=6
+HorizPadding=30
+TopPadding=2
+BottomPadding=2
+ItemPadding=5
 IndicatorSize=4
 IconShadowSize=5
 UrgentBounceHeight=2

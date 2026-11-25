@@ -142,7 +142,7 @@ assert seat.get("Seat:*", "allow-guest") == "false"
 print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
 PY
 
-for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom lightdm lightdm-gtk-greeter \
+for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz lightdm lightdm-gtk-greeter \
            accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
@@ -188,7 +188,7 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
-if ! grep -q 'NOVAOS Desktop v8 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+if ! grep -q 'NOVAOS Desktop v10 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
   echo "ERROR: no está instalado el perfil de escritorio v8."
   FAIL=1
 fi
@@ -229,10 +229,30 @@ if ! grep -q 'blur-method = "dual_kawase"' "$ROOT/config/includes.chroot/usr/sha
   echo "ERROR: faltan perfiles GLX/XRender para el compositor NOVA Glass."
   FAIL=1
 fi
-if ! grep -q 'FillStartColor=245;;250;;255;;152' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
+if ! grep -q 'FillStartColor=245;;250;;255;;168' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
   echo "ERROR: el tema NOVA Glass Dock no contiene la superficie translúcida refinada."
   FAIL=1
 fi
+
+if ! grep -q "hide-mode='auto'" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q "icon-size=42" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q "animation:Magic Lamp" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q "minimize-effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: NOVA Dock auto-ocultable o Magic Lamp no está configurado."
+  FAIL=1
+fi
+if grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \
+   grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" || \
+   ! grep -q 'blur-background-frame = false' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf"; then
+  echo "ERROR: Picom está aplicando transparencia/blur al marco completo del dock."
+  FAIL=1
+fi
+if ! grep -q 'TopPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" || \
+   ! grep -q 'BottomPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
+  echo "ERROR: NOVA Glass Dock no está usando perfil compacto."
+  FAIL=1
+fi
+
 if ! grep -q 'def save_github_token' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" || ! grep -q -- '--set-token' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py"; then
   echo "ERROR: NOVA Update no permite configurar acceso de solo lectura al repositorio privado."
   FAIL=1

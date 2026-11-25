@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Perfil NOVA v9: dock compacto con auto-ocultado, fondo persistente y superficies Glass delimitadas.
+# Perfil NOVA v10: dock compacto con auto-ocultado, fondo persistente y superficies Glass delimitadas.
 [[ "$(id -u)" -ne 0 ]] || { echo "Ejecuta en la sesión gráfica como usuario normal, nunca como root." >&2; exit 2; }
 
 MODE="first"
@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '9' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '10' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -123,11 +123,13 @@ WALLPAPER="/usr/share/backgrounds/nova/nova-wallpaper.svg"
 if [[ -r "$WALLPAPER" ]]; then
     for attempt in 1 2 3; do
         mapfile -t WALLPAPER_PROPERTIES < <(
-            xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true
+            xfconf-query -c xfce4-desktop -l 2>/dev/null |
+            grep -E '^/backdrop/screen[0-9]+/monitor[^/]+/workspace[0-9]+/last-image$' || true
         )
         if [[ "${#WALLPAPER_PROPERTIES[@]}" -eq 0 ]]; then
             WALLPAPER_PROPERTIES=("/backdrop/screen0/monitor0/workspace0/last-image")
         fi
+        set_xfconf xfce4-desktop /backdrop/single-workspace-mode bool true || true
         for property in "${WALLPAPER_PROPERTIES[@]}"; do
             set_xfconf xfce4-desktop "$property" string "$WALLPAPER" || true
             style="${property%/last-image}/image-style"
@@ -286,9 +288,9 @@ alignment='center'
 auto-pinning=true
 current-workspace-only=false
 dock-items=$item_list
-hide-delay=450
+hide-delay=350
 hide-mode='auto'
-icon-size=44
+icon-size=42
 items-alignment='center'
 lock-items=false
 monitor=''
@@ -301,7 +303,7 @@ theme='NOVA-Glass'
 tooltips-enabled=true
 unhide-delay=120
 zoom-enabled=true
-zoom-percent=160
+zoom-percent=145
 EOF_DCONF
 
     cat > "$HOME/.config/autostart/nova-plank.desktop" <<'EOF_PLANK'
@@ -335,6 +337,26 @@ if [[ -n "$KEEP_PANEL" && -x /usr/lib/nova-aio/configure-statusbar ]]; then
     /usr/lib/nova-aio/configure-statusbar "$KEEP_PANEL"
 fi
 
+# Configura Compiz Magic Lamp (minimizar hacia el icono del Dock).
+# Si el plugin o la GPU no lo soportan, nova-compositor restaura XFWM + Picom.
+rm -f "$STATE_DIR/magic-lamp-ready"
+COMPIZ_CORE_SCHEMA='org.compiz.core:/org/compiz/profiles/Default/plugins/core/'
+COMPIZ_ANIMATION_SCHEMA='org.compiz.animation:/org/compiz/profiles/Default/plugins/animation/'
+COMPIZ_DECOR_SCHEMA='org.compiz.decor:/org/compiz/profiles/Default/plugins/decor/'
+if command -v gsettings >/dev/null 2>&1 &&
+   gsettings list-keys "$COMPIZ_CORE_SCHEMA" 2>/dev/null | grep -Fxq 'active-plugins' &&
+   gsettings list-keys "$COMPIZ_ANIMATION_SCHEMA" 2>/dev/null | grep -Fxq 'minimize-effects'; then
+    gsettings set "$COMPIZ_CORE_SCHEMA" active-plugins "['core', 'composite', 'opengl', 'compiztoolbox', 'decor', 'move', 'resize', 'place', 'animation', 'animationaddon', 'fade', 'workarounds', 'session', 'ccp']" >/dev/null 2>&1 || true
+    gsettings set "$COMPIZ_ANIMATION_SCHEMA" minimize-effects "['animation:Magic Lamp']" >/dev/null 2>&1 || true
+    if gsettings list-keys "$COMPIZ_DECOR_SCHEMA" 2>/dev/null | grep -Fxq 'command'; then
+        gsettings set "$COMPIZ_DECOR_SCHEMA" command 'gtk-window-decorator --replace' >/dev/null 2>&1 || true
+    fi
+    if gsettings get "$COMPIZ_ANIMATION_SCHEMA" minimize-effects 2>/dev/null | grep -q 'Magic Lamp' &&
+       gsettings get "$COMPIZ_CORE_SCHEMA" active-plugins 2>/dev/null | grep -q 'animation'; then
+        : > "$STATE_DIR/magic-lamp-ready"
+    fi
+fi
+
 # Reinicia el panel para aplicar el nuevo array /panels y arranca un solo Plank.
 if command -v xfce4-panel >/dev/null 2>&1; then
     xfce4-panel -r >/dev/null 2>&1 || true
@@ -348,11 +370,11 @@ sleep 1
 (/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "9" > "$STATE_FILE"
-    echo "NOVAOS Desktop v9 aplicado: fondo NOVA persistente, Dock Glass compacto con auto-ocultado y ventanas WhiteSur."
+    printf '%s\n' "10" > "$STATE_FILE"
+    echo "NOVAOS Desktop v10 aplicado: fondo NOVA persistente, Dock Glass compacto con auto-ocultado y ventanas WhiteSur."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
 fi
 
-# NOVAOS v9 desktop-profile revision; keep the block above idempotent on future logins.
+# NOVAOS v10 desktop-profile revision; keep the block above idempotent on future logins.

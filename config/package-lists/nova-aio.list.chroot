@@ -66,6 +66,7 @@ pavucontrol
 # Aceleración, temas, dock y mantenimiento
 plank
 picom
+compiz
 dconf-cli
 git
 curl
