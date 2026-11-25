@@ -4,6 +4,6 @@ Type=Application
 Name=Configuración del Sistema
 Comment=Configura el sistema
 Exec=xfce4-settings-manager
-Icon=preferences-system
+Icon=nova-settings
 Terminal=false
 Categories=Settings;

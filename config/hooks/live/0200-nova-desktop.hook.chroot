@@ -119,6 +119,9 @@ else
     exit 1
 fi
 
+chmod 0755 /usr/lib/nova-aio/apply-app-icons
+/usr/lib/nova-aio/apply-app-icons
+
 if download_and_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b cursors; then
     bash "$TMP/cursors/install.sh" || true
     mkdir -p /usr/share/doc/nova-aio-theme-licenses

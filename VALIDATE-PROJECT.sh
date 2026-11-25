@@ -10,6 +10,7 @@ required=(
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
   config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile
+  config/includes.chroot/usr/lib/nova-aio/apply-app-icons
   config/includes.chroot/usr/lib/nova-aio/configure-statusbar
   config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
@@ -239,6 +240,30 @@ if ! grep -q 'blur-method = "dual_kawase"' "$ROOT/config/includes.chroot/usr/sha
 fi
 if ! grep -q 'FillStartColor=245;;250;;255;;168' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
   echo "ERROR: el tema NOVA Glass Dock no contiene la superficie translúcida refinada."
+  FAIL=1
+fi
+
+
+# NOVA icon artwork and actual desktop-entry bindings.
+for icon in nova-browser nova-terminal nova-launchpad nova-settings nova-update nova-audio nova-editor nova-photos nova-archive; do
+  if [[ ! -s "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/$icon.svg" ]]; then
+    echo "FALTA ICONO NOVA: $icon.svg"
+    FAIL=1
+  fi
+done
+for pair in "nova-launchpad.desktop:nova-launchpad" "nova-settings.desktop:nova-settings" "nova-update.desktop:nova-update"; do
+  desktop="${pair%%:*}"; icon="${pair##*:}"
+  if ! grep -qx "Icon=$icon" "$ROOT/config/includes.chroot/usr/share/applications/$desktop"; then
+    echo "ERROR: $desktop no está vinculado a $icon."
+    FAIL=1
+  fi
+done
+if ! grep -q 'set_exec_icon firefox-esr nova-browser' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" || \
+   ! grep -q 'set_exec_icon xfce4-terminal nova-terminal' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" || \
+   ! grep -q 'set_exec_icon pavucontrol nova-audio' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" || \
+   ! grep -q 'apply-app-icons' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || \
+   ! grep -q 'apply-app-icons' "$ROOT/install-nova-desktop.sh"; then
+  echo "ERROR: los iconos de las aplicaciones no se aplican en ambos instaladores."
   FAIL=1
 fi
 

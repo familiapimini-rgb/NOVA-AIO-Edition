@@ -28,7 +28,7 @@ apt-get install -y --no-install-recommends \
     ca-certificates curl tar locales \
     lightdm lightdm-gtk-greeter accountsservice picom compiz python3-gi gir1.2-gtk-3.0 \
     xfce4 xfce4-panel xfce4-settings xfce4-session xfce4-power-manager xfwm4 xfce4-terminal thunar \
-    nemo xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
+    nemo mousepad ristretto file-roller xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
     xfce4-genmon-plugin xfce4-battery-plugin xfce4-appmenu-plugin xfce4-windowck-plugin \
     plank dconf-cli libglib2.0-bin arc-theme papirus-icon-theme fonts-inter fonts-noto-core \
     sassc libglib2.0-dev-bin libxml2-utils gtk2-engines-murrine gtk2-engines-pixbuf \
@@ -66,6 +66,7 @@ download_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b curso
 bash "$TMP/cursors/install.sh"
 cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
 
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" /usr/lib/nova-aio/apply-app-icons
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" /usr/lib/nova-aio/apply-desktop-profile
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/configure-statusbar" /usr/lib/nova-aio/configure-statusbar
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/generate-assets.py" /usr/lib/nova-aio/generate-assets.py
@@ -78,14 +79,13 @@ install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-compositor" 
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin" /usr/lib/nova-aio/disable-live-autologin
 
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg" /usr/share/backgrounds/nova/nova-wallpaper.svg
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg" /usr/share/icons/hicolor/scalable/apps/nova-finder.svg
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-about.svg" /usr/share/icons/hicolor/scalable/apps/nova-about.svg
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-menu.svg" /usr/share/icons/hicolor/scalable/apps/nova-menu.svg
+install -m 0644 "$ROOT"/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/*.svg /usr/share/icons/hicolor/scalable/apps/
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" /usr/share/applications/nova-finder.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-about.desktop" /usr/share/applications/nova-about.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-update.desktop" /usr/share/applications/nova-update.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop" /usr/share/applications/nova-launchpad.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-settings.desktop" /usr/share/applications/nova-settings.desktop
+/usr/lib/nova-aio/apply-app-icons
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" /usr/share/plank/themes/NOVA-Glass/dock.theme
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth" /usr/share/plymouth/themes/novaos/novaos.plymouth
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css" /usr/share/nova-aio/gtk.css
