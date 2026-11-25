@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Perfil NOVA v6: macOS-inspired desktop, centered clock, Finder, Launchpad and glass dock.
+# Perfil NOVA v9: dock compacto con auto-ocultado, fondo persistente y superficies Glass delimitadas.
 [[ "$(id -u)" -ne 0 ]] || { echo "Ejecuta en la sesión gráfica como usuario normal, nunca como root." >&2; exit 2; }
 
 MODE="first"
@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '8' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '9' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -117,19 +117,243 @@ set_xfconf xfwm4 /general/show_popup_shadow bool true
 set_xfconf xfwm4 /general/frame_opacity int 98
 set_xfconf xfwm4 /general/workspace_count int 4
 
-# Fondo para todos los monitores y escritorios actualmente registrados.
+# Fondo NOVA en todos los monitores/escritorios. Reaplica después de recargar
+# xfdesktop para evitar que el primer inicio de sesión sobrescriba la preferencia.
 WALLPAPER="/usr/share/backgrounds/nova/nova-wallpaper.svg"
 if [[ -r "$WALLPAPER" ]]; then
-    while IFS= read -r property; do
-        [[ -n "$property" ]] || continue
-        set_xfconf xfce4-desktop "$property" string "$WALLPAPER" || true
-        style="${property%/last-image}/image-style"
-        set_xfconf xfce4-desktop "$style" int 5 || true
-    done < <(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' || true)
-    if ! xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -q '/last-image$'; then
-        set_xfconf xfce4-desktop /backdrop/screen0/monitor0/workspace0/last-image string "$WALLPAPER"
-        set_xfconf xfce4-desktop /backdrop/screen0/monitor0/workspace0/image-style int 5
+    for attempt in 1 2 3; do
+        mapfile -t WALLPAPER_PROPERTIES < <(
+            xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image
+
+# ---------- CORRECCIÓN DEL DOCK DUPLICADO ----------
+# Detecta los IDs reales de panel. xfconf-query devuelve un array de números,
+# no líneas del tipo "id = value".
+mapfile -t PANEL_IDS < <(
+    xfconf-query -c xfce4-panel -p /panels 2>/dev/null |
+    awk '
+      /Value is an array/ { in_array=1; next }
+      in_array {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+        sub(/^[0-9]+[[:space:]]*=[[:space:]]*/, "")
+        if ($0 ~ /^[0-9]+$/) print
+      }
+      END { if (!in_array) exit 0 }
+    '
+)
+if [[ "${#PANEL_IDS[@]}" -eq 0 ]]; then
+    mapfile -t PANEL_IDS < <(
+        xfconf-query -c xfce4-panel -l 2>/dev/null |
+        sed -n 's#^/panels/panel-\([0-9][0-9]*\)/position$#\1#p' |
+        sort -nu
+    )
+fi
+
+KEEP_PANEL=""
+for id in "${PANEL_IDS[@]}"; do
+    pos="$(xfconf-query -c xfce4-panel -p "/panels/panel-$id/position" 2>/dev/null | tail -n 1 || true)"
+    if [[ "$pos" =~ (^|[;\ ])p=6([;\ ]|$) ]]; then
+        KEEP_PANEL="$id"
+        break
     fi
+done
+[[ -n "$KEEP_PANEL" ]] || KEEP_PANEL="${PANEL_IDS[0]:-}"
+
+if [[ -n "$KEEP_PANEL" ]]; then
+    # Elimina todos los paneles adicionales: Plank será el único dock inferior.
+    for id in "${PANEL_IDS[@]}"; do
+        [[ "$id" == "$KEEP_PANEL" ]] && continue
+        xfconf-query -c xfce4-panel -p "/panels/panel-$id" -rR >/dev/null 2>&1 || true
+    done
+
+    # Reescribe /panels con un único ID. Así XFCE deja de iniciar el antiguo panel inferior.
+    xfconf-query -c xfce4-panel -p /panels -t int -s "$KEEP_PANEL" -a
+
+    # Si el panel conservado contenía launchers (Browser/Terminal/etc.), los quita
+    # de la barra superior; las aplicaciones quedan fijadas en Plank.
+    mapfile -t PLUGIN_IDS < <(
+        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" 2>/dev/null |
+        awk '
+          /Value is an array/ { in_array=1; next }
+          in_array {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+            sub(/^[0-9]+[[:space:]]*=[[:space:]]*/, "")
+            if ($0 ~ /^[0-9]+$/) print
+          }
+          END { if (!in_array) exit 0 }
+        '
+    )
+    KEEP_PLUGINS=()
+    for plugin_id in "${PLUGIN_IDS[@]}"; do
+        plugin_type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$plugin_id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
+        if [[ "$plugin_type" == "launcher" ]]; then
+            xfconf-query -c xfce4-panel -p "/plugins/plugin-$plugin_id" -rR >/dev/null 2>&1 || true
+        else
+            KEEP_PLUGINS+=("$plugin_id")
+        fi
+    done
+    if [[ "${#KEEP_PLUGINS[@]}" -gt 0 ]]; then
+        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" -r >/dev/null 2>&1 || true
+        plugin_args=()
+        for plugin_id in "${KEEP_PLUGINS[@]}"; do
+            plugin_args+=(-t int -s "$plugin_id")
+        done
+        xfconf-query -c xfce4-panel -p "/panels/panel-$KEEP_PANEL/plugin-ids" "${plugin_args[@]}" -n -a
+    fi
+
+    # Convierte el panel restante en una barra superior oscura, ligera y fina.
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position" string "p=6;x=0;y=0"
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/length" uint 100
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/size" uint 34
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position-locked" bool true
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/autohide-behavior" uint 0
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-style" uint 1
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 42
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/enter-opacity" uint 96
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/leave-opacity" uint 88
+    printf '%s\n' "$KEEP_PANEL" > "$STATE_DIR/top-panel-id"
+else
+    echo "AVISO: XFCE todavía no tiene panel configurado; no se han borrado ajustes." >&2
+fi
+
+# Atajos de teclado.
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>e' string nemo
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>Return' string xfce4-terminal
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>l' string xflock4
+set_xfconf xfce4-keyboard-shortcuts '/commands/custom/<Super>space' string /usr/lib/nova-aio/nova-launchpad.py
+
+# ---------- DOCK PLANK ----------
+# Evita el autostart global que instala el paquete Plank: solo NOVA Dock lo inicia.
+cat > "$HOME/.config/autostart/plank.desktop" <<'EOF_DISABLE_PLANK'
+[Desktop Entry]
+Type=Application
+Name=Plank default autostart disabled by NOVA
+Hidden=true
+X-GNOME-Autostart-enabled=false
+EOF_DISABLE_PLANK
+mkdir -p "$HOME/.local/share/plank/themes/NOVA-Glass"
+if [[ -r /usr/share/plank/themes/NOVA-Glass/dock.theme ]]; then
+    cp -f /usr/share/plank/themes/NOVA-Glass/dock.theme "$HOME/.local/share/plank/themes/NOVA-Glass/dock.theme"
+fi
+
+declare -a items=()
+add_dock_item() {
+    local desktop_file="$1" target="$2"
+    if [[ -f "$desktop_file" ]]; then
+        cat > "$HOME/.config/plank/dock1/launchers/$target" <<EOF_DOCKITEM
+[PlankDockItemPreferences]
+Launcher=file://$desktop_file
+EOF_DOCKITEM
+        items+=("'$target'")
+    fi
+}
+add_dock_item /usr/share/applications/nova-finder.desktop nova-finder.dockitem
+add_dock_item /usr/share/applications/xfce4-terminal.desktop xfce4-terminal.dockitem
+add_dock_item /usr/share/applications/pavucontrol.desktop pavucontrol.dockitem
+add_dock_item /usr/share/applications/xfce4-settings-manager.desktop xfce4-settings-manager.dockitem
+add_dock_item /usr/share/applications/mousepad.desktop mousepad.dockitem
+add_dock_item /usr/share/applications/nova-launchpad.desktop nova-launchpad.dockitem
+add_dock_item /usr/share/applications/nova-settings.desktop nova-settings.dockitem
+add_dock_item /usr/share/applications/nova-about.desktop nova-about.dockitem
+add_dock_item /usr/share/applications/nova-update.desktop nova-update.dockitem
+add_dock_item /usr/share/applications/firefox-esr.desktop firefox-esr.dockitem
+
+
+if command -v dconf >/dev/null 2>&1 && command -v plank >/dev/null 2>&1; then
+    item_list="["
+    for item in "${items[@]}"; do
+        [[ "$item_list" == "[" ]] || item_list+=", "
+        item_list+="$item"
+    done
+    item_list+="]"
+    dconf load /net/launchpad/plank/docks/ <<EOF_DCONF
+[dock1]
+alignment='center'
+auto-pinning=true
+current-workspace-only=false
+dock-items=$item_list
+hide-delay=450
+hide-mode='auto'
+icon-size=44
+items-alignment='center'
+lock-items=false
+monitor=''
+offset=0
+pinned-only=false
+position='bottom'
+pressure-reveal=false
+show-dock-item=false
+theme='NOVA-Glass'
+tooltips-enabled=true
+unhide-delay=120
+zoom-enabled=true
+zoom-percent=160
+EOF_DCONF
+
+    cat > "$HOME/.config/autostart/nova-plank.desktop" <<'EOF_PLANK'
+[Desktop Entry]
+Type=Application
+Name=NOVA Dock
+Comment=Dock inferior de NOVA
+Exec=plank
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF_PLANK
+
+    cat > "$HOME/.config/autostart/nova-compositor.desktop" <<'EOF_COMPOSITOR'
+[Desktop Entry]
+Type=Application
+Name=NOVA Glass Compositor
+Comment=Transparencias y desenfoque de paneles NOVA
+Exec=/usr/lib/nova-aio/nova-compositor
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true
+EOF_COMPOSITOR
+else
+    echo "ERROR: dconf o Plank no está instalado; no se pudo configurar el dock." >&2
+    exit 4
+fi
+
+# Añade la barra de estado NOVA y no marca el perfil como completo si no se pudo configurar.
+if [[ -n "$KEEP_PANEL" && -x /usr/lib/nova-aio/configure-statusbar ]]; then
+    /usr/lib/nova-aio/configure-statusbar "$KEEP_PANEL"
+fi
+
+# Reinicia el panel para aplicar el nuevo array /panels y arranca un solo Plank.
+if command -v xfce4-panel >/dev/null 2>&1; then
+    xfce4-panel -r >/dev/null 2>&1 || true
+fi
+pkill -x plank >/dev/null 2>&1 || true
+sleep 1
+(plank >/dev/null 2>&1 &)
+# Picom produce desenfoque real del panel/dock; cambia a XRender si GLX no está disponible.
+pkill -x picom >/dev/null 2>&1 || true
+sleep 1
+(/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
+
+if [[ -n "$KEEP_PANEL" ]]; then
+    printf '%s\n' "9" > "$STATE_FILE"
+    echo "NOVAOS Desktop v9 aplicado: fondo NOVA persistente, Dock Glass compacto con auto-ocultado y ventanas WhiteSur."
+else
+    rm -f "$STATE_FILE"
+    echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
+fi
+ || true
+        )
+        if [[ "${#WALLPAPER_PROPERTIES[@]}" -eq 0 ]]; then
+            WALLPAPER_PROPERTIES=("/backdrop/screen0/monitor0/workspace0/last-image")
+        fi
+        for property in "${WALLPAPER_PROPERTIES[@]}"; do
+            set_xfconf xfce4-desktop "$property" string "$WALLPAPER" || true
+            style="${property%/last-image}/image-style"
+            set_xfconf xfce4-desktop "$style" int 5 || true
+        done
+        if command -v xfdesktop >/dev/null 2>&1; then
+            xfdesktop --reload >/dev/null 2>&1 || true
+        fi
+        sleep 0.4
+    done
 fi
 
 # ---------- CORRECCIÓN DEL DOCK DUPLICADO ----------
@@ -278,9 +502,9 @@ alignment='center'
 auto-pinning=true
 current-workspace-only=false
 dock-items=$item_list
-hide-delay=180
-hide-mode='intelligent'
-icon-size=50
+hide-delay=450
+hide-mode='auto'
+icon-size=44
 items-alignment='center'
 lock-items=false
 monitor=''
@@ -291,9 +515,9 @@ pressure-reveal=false
 show-dock-item=false
 theme='NOVA-Glass'
 tooltips-enabled=true
-unhide-delay=0
+unhide-delay=120
 zoom-enabled=true
-zoom-percent=175
+zoom-percent=160
 EOF_DCONF
 
     cat > "$HOME/.config/autostart/nova-plank.desktop" <<'EOF_PLANK'
@@ -340,8 +564,8 @@ sleep 1
 (/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "8" > "$STATE_FILE"
-    echo "NOVAOS Desktop v8 aplicado: GTK refinado, ventanas y sombras, barra superior translúcida, Finder, Launchpad y NOVA Glass Dock."
+    printf '%s\n' "9" > "$STATE_FILE"
+    echo "NOVAOS Desktop v9 aplicado: fondo NOVA persistente, Dock Glass compacto con auto-ocultado y ventanas WhiteSur."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
