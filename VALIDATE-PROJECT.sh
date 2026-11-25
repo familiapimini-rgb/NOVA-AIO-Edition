@@ -245,7 +245,8 @@ fi
 if ! grep -q "hide-mode='auto'" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q "icon-size=42" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q "animation:Magic Lamp" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q "minimize-effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+   ! grep -q "minimize-effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q "open-effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
   echo "ERROR: NOVA Dock auto-ocultable o Magic Lamp no está configurado."
   FAIL=1
 fi
