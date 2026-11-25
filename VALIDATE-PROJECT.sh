@@ -273,7 +273,7 @@ fi
 ICON_TEST_TMP="$(mktemp -d)"
 mkdir -p "$ICON_TEST_TMP/icons" "$ICON_TEST_TMP/apps" "$ICON_TEST_TMP/bin"
 for icon in nova-finder nova-about nova-menu nova-browser nova-terminal nova-launchpad nova-settings nova-update nova-audio nova-editor nova-photos nova-archive; do
-  : > "$ICON_TEST_TMP/icons/$icon.svg"
+  printf '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n' > "$ICON_TEST_TMP/icons/$icon.svg"
 done
 make_icon_test_entry() {
   local name="$1" command="$2" icon="$3"
