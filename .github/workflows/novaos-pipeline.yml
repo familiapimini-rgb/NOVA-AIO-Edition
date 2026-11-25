@@ -22,7 +22,7 @@ on:
 # Keep one pipeline per branch. A newer commit cancels an obsolete ISO build.
 # This group intentionally replaces the old Build NOVA AIO ISO concurrency group.
 concurrency:
-  group: novaos-Build NOVA AIO ISO-${{ github.ref }}
+  group: novaos-full-pipeline-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
