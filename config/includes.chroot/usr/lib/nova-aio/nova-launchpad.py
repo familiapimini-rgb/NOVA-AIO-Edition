@@ -13,7 +13,8 @@ from gi.repository import Gio, Gtk, Gdk, GLib, Pango  # noqa: E402
 
 CSS = b"""
 window.nova-launchpad {
-  background-color: rgba(12, 20, 36, 0.78);
+  background-color: rgba(10, 17, 32, 0.48);
+  border: 1px solid rgba(225, 240, 255, 0.20);
   color: #f4f7ff;
   border: 0;
   border-radius: 0;
@@ -22,7 +23,7 @@ window.nova-launchpad {
 .nova-subtitle { color: rgba(225, 237, 255, 0.65); font-size: 11px; }
 .nova-search {
   color: #f7faff;
-  background: rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.13);
   border: 1px solid rgba(255,255,255,0.18);
   border-radius: 16px;
   padding: 10px 14px;
@@ -31,14 +32,14 @@ window.nova-launchpad {
 .nova-search:focus { border-color: rgba(115,174,255,0.9); }
 .nova-category {
   color: rgba(236,244,255,0.78);
-  background: rgba(255,255,255,0.07);
+  background: rgba(255,255,255,0.09);
   border: 1px solid rgba(255,255,255,0.10);
   border-radius: 14px;
   padding: 7px 12px;
 }
 .nova-category:checked {
   color: white;
-  background: rgba(76,137,220,0.48);
+  background: rgba(76,137,220,0.56);
   border-color: rgba(164,203,255,0.55);
 }
 .nova-app-tile {

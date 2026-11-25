@@ -85,7 +85,16 @@ fonts-noto-core
 zram-tools
 xdg-utils
 
-# Permisos/instalador
+# Permisos/instalador y arranque instalado
+# Mantener disponibles los binarios GRUB en el sistema destino antes del paso final de Calamares.
+grub-common
+grub2-common
+grub-efi-amd64-bin
+grub-pc-bin
+efibootmgr
+os-prober
+util-linux
+util-linux-extra
 squashfs-tools
 polkitd
 pkexec
