@@ -270,9 +270,16 @@ fi
 if ! grep -q "hide-mode='auto'" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q "icon-size=42" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q "animation:Magic Lamp" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q "minimize-effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q "open-effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+   ! grep -q "s0_minimize_effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q "s0_open_effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || ! grep -q "s0_unminimize_effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
   echo "ERROR: NOVA Dock auto-ocultable o Magic Lamp no está configurado."
+  FAIL=1
+fi
+
+if ! grep -q 'set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_minimize_effects' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q 'set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_unminimize_effects' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q 'set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_open_effects' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: Compiz no está usando las claves reales del plugin Animation."
   FAIL=1
 fi
 if grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \

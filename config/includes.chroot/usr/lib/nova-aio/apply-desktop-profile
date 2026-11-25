@@ -337,28 +337,42 @@ if [[ -n "$KEEP_PANEL" && -x /usr/lib/nova-aio/configure-statusbar ]]; then
     /usr/lib/nova-aio/configure-statusbar "$KEEP_PANEL"
 fi
 
-# Configura Compiz Magic Lamp (minimizar hacia el icono del Dock).
-# Si el plugin o la GPU no lo soportan, nova-compositor restaura XFWM + Picom.
+# Configura Compiz Animation con los nombres reales de sus opciones CCS.
+# GSettings puede guardar listas como arrays (as) o listas CCS serializadas (s).
+# Solo se marca Magic Lamp como listo si se guardaron y verificaron las tres acciones.
 rm -f "$STATE_DIR/magic-lamp-ready"
 COMPIZ_CORE_SCHEMA='org.compiz.core:/org/compiz/profiles/Default/plugins/core/'
 COMPIZ_ANIMATION_SCHEMA='org.compiz.animation:/org/compiz/profiles/Default/plugins/animation/'
-COMPIZ_DECOR_SCHEMA='org.compiz.decor:/org/compiz/profiles/Default/plugins/decor/'
+
+set_compiz_list_option() {
+    local schema="$1" key="$2" array_value="$3" string_value="$4" expected="$5"
+    local range stored value
+    gsettings list-keys "$schema" 2>/dev/null | grep -Fxq "$key" || return 1
+    range="$(gsettings range "$schema" "$key" 2>/dev/null)" || return 1
+    case "$range" in
+        *as*) value="$array_value" ;;
+        *"type s"*|s) value="$string_value" ;;
+        *) echo "NOVA: tipo GSettings no compatible para $key: $range" >&2; return 1 ;;
+    esac
+    gsettings set "$schema" "$key" "$value" >/dev/null 2>&1 || return 1
+    stored="$(gsettings get "$schema" "$key" 2>/dev/null)" || return 1
+    grep -Fq "$expected" <<<"$stored"
+}
+
+COMPIZ_PLUGINS_ARRAY="['core', 'composite', 'opengl', 'compiztoolbox', 'decor', 'move', 'resize', 'place', 'animation', 'fade', 'workarounds', 'session', 'ccp']"
+COMPIZ_PLUGINS_STRING="core;composite;opengl;compiztoolbox;decor;move;resize;place;animation;fade;workarounds;session;ccp;"
+MAGIC_EFFECT_ARRAY="['animation:Magic Lamp']"
+MAGIC_EFFECT_STRING="animation:Magic Lamp;"
+
 if command -v gsettings >/dev/null 2>&1 &&
-   gsettings list-keys "$COMPIZ_CORE_SCHEMA" 2>/dev/null | grep -Fxq 'active-plugins' &&
-   gsettings list-keys "$COMPIZ_ANIMATION_SCHEMA" 2>/dev/null | grep -Fxq 'minimize-effects'; then
-    gsettings set "$COMPIZ_CORE_SCHEMA" active-plugins "['core', 'composite', 'opengl', 'compiztoolbox', 'decor', 'move', 'resize', 'place', 'animation', 'animationaddon', 'fade', 'workarounds', 'session', 'ccp']" >/dev/null 2>&1 || true
-    gsettings set "$COMPIZ_ANIMATION_SCHEMA" minimize-effects "['animation:Magic Lamp']" >/dev/null 2>&1 || true
-    # Magic Lamp also reverses when a minimized window is restored or a new app opens.
-    if gsettings list-keys "$COMPIZ_ANIMATION_SCHEMA" 2>/dev/null | grep -Fxq 'open-effects'; then
-        gsettings set "$COMPIZ_ANIMATION_SCHEMA" open-effects "['animation:Magic Lamp']" >/dev/null 2>&1 || true
+   set_compiz_list_option "$COMPIZ_CORE_SCHEMA" active-plugins "$COMPIZ_PLUGINS_ARRAY" "$COMPIZ_PLUGINS_STRING" animation &&
+   set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_minimize_effects "$MAGIC_EFFECT_ARRAY" "$MAGIC_EFFECT_STRING" "Magic Lamp" &&
+   set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_unminimize_effects "$MAGIC_EFFECT_ARRAY" "$MAGIC_EFFECT_STRING" "Magic Lamp" &&
+   set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_open_effects "$MAGIC_EFFECT_ARRAY" "$MAGIC_EFFECT_STRING" "Magic Lamp"; then
+    if gsettings list-keys "$COMPIZ_ANIMATION_SCHEMA" 2>/dev/null | grep -Fxq 's0_magic_lamp_moving_end'; then
+        gsettings set "$COMPIZ_ANIMATION_SCHEMA" s0_magic_lamp_moving_end true >/dev/null 2>&1 || true
     fi
-    if gsettings list-keys "$COMPIZ_DECOR_SCHEMA" 2>/dev/null | grep -Fxq 'command'; then
-        gsettings set "$COMPIZ_DECOR_SCHEMA" command 'gtk-window-decorator --replace' >/dev/null 2>&1 || true
-    fi
-    if gsettings get "$COMPIZ_ANIMATION_SCHEMA" minimize-effects 2>/dev/null | grep -q 'Magic Lamp' &&
-       gsettings get "$COMPIZ_CORE_SCHEMA" active-plugins 2>/dev/null | grep -q 'animation'; then
-        : > "$STATE_DIR/magic-lamp-ready"
-    fi
+    : > "$STATE_DIR/magic-lamp-ready"
 fi
 
 # Reinicia el panel para aplicar el nuevo array /panels y arranca un solo Plank.
