@@ -64,14 +64,18 @@ path.write_text(source)
 
 # WhiteSur's progress animation requires an interactive terminal. The live-build
 # chroot has no TTY, so disable only the cursor animation there.
-source = path.read_text()
 needle = "  setterm -cursor off"
-if source.count(needle) != 1:
-    raise SystemExit("WhiteSur start_animation changed; cannot safely patch setterm.")
+stop_needle = "  setterm -cursor on"
+if source.count(needle) != 1 or source.count(stop_needle) != 1:
+    raise SystemExit("WhiteSur animation changed; expected one cursor-off and one cursor-on command.")
 replacement = """  # NOVA: noninteractive-safe setterm
   [[ -t 1 && -n "${TERM:-}" ]] || return 0
   setterm -cursor off 2>/dev/null || true"""
-path.write_text(source.replace(needle, replacement, 1))
+source = source.replace(needle, replacement, 1)
+stop_replacement = """  # NOVA: restoring a cursor must never fail a headless live-build.
+  [[ -t 1 && -n "${TERM:-}" ]] && setterm -cursor on 2>/dev/null || true"""
+source = source.replace(stop_needle, stop_replacement, 1)
+path.write_text(source)
 PY
 
 # The upstream GNOME GTK4 switcher is not used by NOVA (XFCE + Nemo).
