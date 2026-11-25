@@ -297,7 +297,7 @@ for utility in gtk-update-icon-cache update-desktop-database; do
 done
 NOVA_ICON_DIR="$ICON_TEST_TMP/icons" NOVA_APP_DIR="$ICON_TEST_TMP/apps" \
   PATH="$ICON_TEST_TMP/bin:$PATH" \
-  "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons"
+  bash "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons"
 for pair in "nova-finder.desktop:nova-finder" "nova-about.desktop:nova-about" \
             "nova-launchpad.desktop:nova-launchpad" "nova-settings.desktop:nova-settings" \
             "nova-update.desktop:nova-update" "firefox-esr.desktop:nova-browser" \
