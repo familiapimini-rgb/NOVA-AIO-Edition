@@ -144,7 +144,7 @@ assert seat.get("Seat:*", "allow-guest") == "false"
 print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
 PY
 
-for pkg in firmware-amd-graphics squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
+for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin grub-pc-bin efibootmgr os-prober util-linux util-linux-extra squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
            accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
@@ -164,6 +164,10 @@ if ! grep -q 'xdg-mime default nova-finder.desktop inode/directory' "$ROOT/confi
 fi
 if ! grep -q 'window.fullscreen()' "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py"; then
   echo "ERROR: Launchpad no está configurado a pantalla completa."
+  FAIL=1
+fi
+if ! grep -Fq 'background-color: rgba(10, 17, 32, 0.48)' "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py"; then
+  echo "ERROR: Launchpad perdió su superficie Glass translúcida."
   FAIL=1
 fi
 WHITE_HOOK="$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"
