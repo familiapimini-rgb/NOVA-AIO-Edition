@@ -348,6 +348,10 @@ if command -v gsettings >/dev/null 2>&1 &&
    gsettings list-keys "$COMPIZ_ANIMATION_SCHEMA" 2>/dev/null | grep -Fxq 'minimize-effects'; then
     gsettings set "$COMPIZ_CORE_SCHEMA" active-plugins "['core', 'composite', 'opengl', 'compiztoolbox', 'decor', 'move', 'resize', 'place', 'animation', 'animationaddon', 'fade', 'workarounds', 'session', 'ccp']" >/dev/null 2>&1 || true
     gsettings set "$COMPIZ_ANIMATION_SCHEMA" minimize-effects "['animation:Magic Lamp']" >/dev/null 2>&1 || true
+    # Magic Lamp also reverses when a minimized window is restored or a new app opens.
+    if gsettings list-keys "$COMPIZ_ANIMATION_SCHEMA" 2>/dev/null | grep -Fxq 'open-effects'; then
+        gsettings set "$COMPIZ_ANIMATION_SCHEMA" open-effects "['animation:Magic Lamp']" >/dev/null 2>&1 || true
+    fi
     if gsettings list-keys "$COMPIZ_DECOR_SCHEMA" 2>/dev/null | grep -Fxq 'command'; then
         gsettings set "$COMPIZ_DECOR_SCHEMA" command 'gtk-window-decorator --replace' >/dev/null 2>&1 || true
     fi
