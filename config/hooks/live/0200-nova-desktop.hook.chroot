@@ -166,7 +166,9 @@ systemctl enable nova-disable-live-autologin.service 2>/dev/null || true
 printf '%s\n' 'Desktop profile: macOS-inspired NOVA Glass + WhiteSur + LightDM GTK Greeter' >> /usr/share/nova-aio/release
 exit 0
 ,
-    '  # NOVA: noninteractive-safe setterm\\n  [[ -t 1 && -n "${TERM:-}" ]] || return 0\\n  setterm -cursor off 2>/dev/null || true',
+    """  # NOVA: noninteractive-safe setterm
+  [[ -t 1 && -n "${TERM:-}" ]] || return 0
+  setterm -cursor off 2>/dev/null || true""",
     source, count=1
 )
 if terminal_count != 1:
