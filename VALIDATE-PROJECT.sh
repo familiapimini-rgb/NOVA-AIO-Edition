@@ -142,7 +142,7 @@ assert seat.get("Seat:*", "allow-guest") == "false"
 print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
 PY
 
-for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz lightdm lightdm-gtk-greeter \
+for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
            accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
@@ -206,6 +206,10 @@ if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.c
 fi
 if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no copia todos los componentes gráficos."
+  FAIL=1
+fi
+if ! grep -q 'wmctrl' "$ROOT/install-nova-desktop.sh"; then
+  echo "ERROR: el instalador manual no incluye wmctrl para comprobar el gestor Compiz."
   FAIL=1
 fi
 if ! grep -q 'compiz' "$ROOT/install-nova-desktop.sh"; then
