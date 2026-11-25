@@ -1,47 +1,124 @@
-/* NOVA Glass / WhiteSur: consistent surfaces, macOS-like spacing and readable contrast. */
+/* NOVA Glass UI — dark Monterey-inspired surfaces with legible contrast. */
 @define-color nova_ink #f4f8ff;
-@define-color nova_blue #78adf2;
-window, .background { background-color: #111c30; color: @nova_ink; }
+@define-color nova_muted #b6c7df;
+@define-color nova_blue #83c7ff;
+@define-color nova_surface #14243d;
+@define-color nova_surface_deep #0c172a;
+@define-color nova_line rgba(219,237,255,.16);
+window, .background { background-color: #101b30; color: @nova_ink; }
+window:backdrop { color: #d4deed; }
+decoration { box-shadow: 0 18px 54px rgba(0,0,0,.42), 0 2px 9px rgba(0,0,0,.25); }
 headerbar, .titlebar {
-  background-image: linear-gradient(to bottom, rgba(49,69,99,.96), rgba(18,30,51,.93));
   color: @nova_ink;
-  border-bottom: 1px solid rgba(230,244,255,.18);
-  box-shadow: 0 2px 18px rgba(0,0,0,.22);
+  background-image: linear-gradient(to bottom, rgba(47,67,98,.97), rgba(17,29,50,.96));
+  border: 0;
+  border-bottom: 1px solid rgba(225,241,255,.20);
+  box-shadow: 0 2px 16px rgba(0,0,0,.22);
+  min-height: 38px;
 }
+headerbar:backdrop, .titlebar:backdrop {
+  background-image: linear-gradient(to bottom, rgba(35,49,72,.96), rgba(15,25,43,.96));
+}
+headerbar button, .titlebar button { border-radius: 9px; min-height: 26px; padding: 3px 9px; }
+headerbar button.titlebutton { border-radius: 999px; min-width: 24px; min-height: 24px; padding: 0; }
 button {
-  border-radius: 11px;
-  border: 1px solid rgba(220,240,255,.17);
-  background-image: linear-gradient(to bottom, rgba(110,155,213,.20), rgba(44,68,106,.26));
   color: @nova_ink;
-  padding: 5px 11px;
-}
-button:hover { background-image: linear-gradient(to bottom, rgba(140,190,255,.34), rgba(64,103,159,.34)); }
-button:active, button:checked { background-color: rgba(65,130,220,.34); }
-entry, searchentry, spinbutton, combobox, textview, treeview, notebook, .sidebar { border-radius: 9px; }
-entry, searchentry {
-  background-color: rgba(10,20,36,.70);
-  color: @nova_ink;
+  background-image: linear-gradient(to bottom, rgba(113,160,220,.22), rgba(45,71,112,.29));
   border: 1px solid rgba(220,240,255,.18);
+  border-radius: 10px;
+  padding: 6px 12px;
+  box-shadow: inset 0 1px rgba(255,255,255,.08);
 }
-selection { background-color: rgba(77,142,226,.55); color: white; }
+button:hover {
+  background-image: linear-gradient(to bottom, rgba(150,195,250,.34), rgba(62,101,157,.38));
+  border-color: rgba(220,240,255,.32);
+}
+button:active, button:checked { background-color: rgba(67,132,221,.42); background-image: none; }
+button:disabled { color: rgba(226,237,250,.42); }
+button.suggested-action {
+  background-image: linear-gradient(to bottom, #4b91db, #2867ae);
+  border-color: rgba(192,225,255,.48);
+  color: #fff;
+}
+button.destructive-action { background-image: linear-gradient(to bottom, #bd5367, #8f344c); color: #fff; }
+button.flat { background: transparent; border-color: transparent; box-shadow: none; }
+entry, searchentry, spinbutton, combobox, dropdown, textview {
+  color: @nova_ink;
+  background-color: rgba(8,17,31,.78);
+  border: 1px solid rgba(213,234,255,.20);
+  border-radius: 10px;
+  padding: 6px 9px;
+  caret-color: @nova_blue;
+}
+entry:focus, searchentry:focus, spinbutton:focus, textview:focus {
+  border-color: rgba(131,199,255,.8);
+  box-shadow: 0 0 0 2px rgba(76,151,228,.18);
+}
+textview text { color: @nova_ink; background-color: transparent; }
+selection { background-color: rgba(67,133,224,.62); color: #fff; }
+.view, treeview, list, .sidebar, .navigation-sidebar {
+  color: @nova_ink;
+  background-color: rgba(16,28,48,.82);
+}
+.view:selected, treeview.view:selected, row:selected, list row:selected {
+  background-color: rgba(62,125,207,.56);
+  color: #fff;
+}
+toolbar, .toolbar {
+  color: @nova_ink;
+  background-image: linear-gradient(to bottom, rgba(41,59,86,.94), rgba(22,36,59,.94));
+  border: 0;
+  border-bottom: 1px solid rgba(221,238,255,.12);
+  padding: 4px;
+}
+notebook > header { background-color: rgba(13,24,42,.86); border-color: rgba(220,240,255,.13); }
+notebook > header tab { color: @nova_muted; padding: 8px 13px; }
+notebook > header tab:checked {
+  color: #fff;
+  background-color: rgba(74,137,216,.30);
+  border-bottom: 2px solid @nova_blue;
+}
+progressbar trough { min-height: 8px; border-radius: 999px; background-color: rgba(220,237,255,.12); }
+progressbar progress {
+  min-height: 8px;
+  border-radius: 999px;
+  background-image: linear-gradient(to right, #55a8ef, #91d5ff);
+}
+switch { background-color: rgba(220,237,255,.20); border: 1px solid rgba(220,237,255,.22); border-radius: 999px; }
+switch:checked { background-color: #287bd0; border-color: #79bbfa; }
+scale trough { background-color: rgba(220,237,255,.15); border-radius: 999px; min-height: 5px; }
+scale highlight { background-color: #65b5f5; border-radius: 999px; }
+scale slider {
+  background-image: linear-gradient(to bottom, #fff, #c9dcf1);
+  border: 1px solid rgba(24,55,88,.45);
+  border-radius: 999px;
+  min-width: 16px;
+  min-height: 16px;
+}
+scrollbar slider { background-color: rgba(195,220,248,.32); border-radius: 999px; min-width: 6px; min-height: 6px; }
+scrollbar slider:hover { background-color: rgba(195,220,248,.52); }
 popover, menu {
-  background-color: rgba(19,31,52,.97);
   color: @nova_ink;
-  border: 1px solid rgba(220,240,255,.18);
+  background-color: rgba(16,29,50,.97);
+  border: 1px solid rgba(221,239,255,.20);
   border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0,0,0,.34);
 }
+menuitem { padding: 6px 12px; }
+menuitem:hover { background-color: rgba(95,156,226,.28); }
 tooltip {
-  background-color: rgba(13,23,40,.96);
   color: @nova_ink;
-  border: 1px solid rgba(220,240,255,.18);
+  background-color: rgba(10,19,34,.97);
+  border: 1px solid rgba(221,239,255,.18);
   border-radius: 8px;
 }
 
-/* Translucent top menu bar; Picom supplies actual background blur where GLX works. */
+/* Translucent macOS-style menu bar. Picom adds background blur on GLX. */
 #XfcePanelWindow, .xfce4-panel {
-  background-color: rgba(13,22,39,.42);
   color: #f7faff;
-  border-bottom: 1px solid rgba(225,240,255,.22);
+  background-color: rgba(13,22,39,.44);
+  border: 0;
+  border-bottom: 1px solid rgba(225,240,255,.23);
 }
 #XfcePanelWindow button, .xfce4-panel button {
   color: #f7faff;
@@ -52,15 +129,14 @@ tooltip {
   padding: 2px 7px;
   box-shadow: none;
 }
-#XfcePanelWindow button:hover, .xfce4-panel button:hover {
-  background-color: rgba(230,242,255,.13);
-}
+#XfcePanelWindow button:hover, .xfce4-panel button:hover { background-color: rgba(230,242,255,.14); }
+#XfcePanelWindow label, .xfce4-panel label { color: #f7faff; }
 
-/* Finder surfaces. */
-NemoWindow .sidebar, NemoWindow .view {
-  background-color: rgba(18,29,48,.94);
+/* Finder / Nemo surfaces and navigation pane. */
+NemoWindow .sidebar, NemoWindow .view, .nemo-window .sidebar, .nemo-window .view {
+  background-color: rgba(17,29,49,.96);
   color: @nova_ink;
 }
-NemoWindow toolbar, NemoWindow headerbar {
-  background-image: linear-gradient(to bottom, rgba(48,67,96,.95), rgba(19,31,52,.94));
+NemoWindow toolbar, NemoWindow headerbar, .nemo-window toolbar {
+  background-image: linear-gradient(to bottom, rgba(48,67,96,.96), rgba(19,31,52,.96));
 }
