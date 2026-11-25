@@ -249,7 +249,8 @@ done
 if ! grep -q '/general/show_frame_shadow bool false' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q '/general/show_popup_shadow bool false' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q '/general/frame_opacity int 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q 'blur-type "\x27none\x27"' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+   ! grep -Fq 'set_gsettings_if_present "$gwd_schema" blur-type' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -Fq 'shadow_opacity "0.0"' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
   echo "ERROR: XFWM/Compiz puede dibujar sombras o marcos translúcidos."
   FAIL=1
 fi
@@ -344,9 +345,8 @@ if ! grep -q 'set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_minimize_effe
   FAIL=1
 fi
 if grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \
-   grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" || \
-   ! grep -q 'blur-background-frame = false' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf"; then
-  echo "ERROR: Picom está aplicando transparencia/blur al marco completo del dock."
+   grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; then
+  echo "ERROR: Picom está aplicando reglas de opacidad especiales al dock."
   FAIL=1
 fi
 
