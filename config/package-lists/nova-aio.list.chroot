@@ -86,6 +86,7 @@ zram-tools
 xdg-utils
 
 # Permisos/instalador
+squashfs-tools
 polkitd
 pkexec
 mate-polkit
