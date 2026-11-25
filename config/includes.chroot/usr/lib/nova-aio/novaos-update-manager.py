@@ -112,7 +112,7 @@ def save_github_token():
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            stream.write(value + "\\n")
+            stream.write(value + chr(10))
         os.chmod(temporary, 0o600)
         os.replace(temporary, path)
     except Exception:
@@ -370,7 +370,7 @@ class UpdateWindow:
                                       stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,
                                       encoding="utf-8",errors="replace",bufsize=1)
                 if stdin_data is not None:
-                    proc.stdin.write(stdin_data + "\\n")
+                    proc.stdin.write(stdin_data + chr(10))
                     proc.stdin.close()
                 for line in proc.stdout: self.events.put(("line",line.rstrip()))
                 self.events.put(("done",proc.wait()))

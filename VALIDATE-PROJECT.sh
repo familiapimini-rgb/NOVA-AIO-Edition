@@ -238,6 +238,13 @@ if ! grep -q 'def save_github_token' "$ROOT/config/includes.chroot/usr/lib/nova-
   FAIL=1
 fi
 
+
+UPDATER="$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py"
+if ! grep -q 'stream.write(value + chr(10))' "$UPDATER" || ! grep -q 'proc.stdin.write(stdin_data + chr(10))' "$UPDATER"; then
+  echo "ERROR: el token GitHub no se transmite/escribe con terminación de línea segura."
+  FAIL=1
+fi
+
 if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
   exit 1
