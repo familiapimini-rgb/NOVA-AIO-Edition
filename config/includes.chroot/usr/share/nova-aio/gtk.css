@@ -113,10 +113,10 @@ tooltip {
   border-radius: 8px;
 }
 
-/* Translucent macOS-style menu bar. Picom adds background blur on GLX. */
+/* Opaque NOVA menu bar; Glass transparency belongs only to the Dock. */
 #XfcePanelWindow, .xfce4-panel {
   color: #f7faff;
-  background-color: rgba(13,22,39,.44);
+  background-color: #0d1627;
   border: 0;
   border-bottom: 1px solid rgba(225,240,255,.23);
 }

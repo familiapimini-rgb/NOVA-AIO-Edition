@@ -266,6 +266,11 @@ if grep -q "class_g = 'Xfce4-panel'" "$ROOT/config/includes.chroot/usr/share/nov
   echo "ERROR: hay transparencia fuera de la superficie del NOVA Glass Dock."
   FAIL=1
 fi
+
+if ! grep -Fq 'background-color: #0d1627;' "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"; then
+  echo "ERROR: el panel superior sigue usando un fondo semitransparente."
+  FAIL=1
+fi
 if ! grep -q 'TopPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" || \
    ! grep -q 'BottomPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
   echo "ERROR: NOVA Glass Dock no está usando perfil compacto."
