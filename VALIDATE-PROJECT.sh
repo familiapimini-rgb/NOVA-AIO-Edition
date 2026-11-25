@@ -130,7 +130,7 @@ greeter = configparser.RawConfigParser()
 greeter.read(greeter_path)
 indicators = greeter.get("greeter", "indicators")
 assert "~spacer;~clock;~spacer" in indicators
-assert greeter.get("greeter", "position") == "50% 50%"
+assert greeter.get("greeter", "position") == "50% 76%"
 assert not greeter.getboolean("greeter", "hide-user-image")
 assert greeter.getboolean("greeter", "round-user-image")
 
@@ -140,7 +140,7 @@ seat.read(seat_path)
 assert seat.get("Seat:*", "greeter-session") == "lightdm-gtk-greeter"
 assert seat.get("Seat:*", "greeter-hide-users") == "false"
 assert seat.get("Seat:*", "allow-guest") == "false"
-print("LIGHTDM CONFIG OK: centered clock and visible account selection")
+print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
 PY
 
 for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom lightdm lightdm-gtk-greeter \
@@ -168,7 +168,8 @@ fi
 WHITE_HOOK="$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"
 if ! grep -q 'id -un' "$WHITE_HOOK" || ! grep -q 'GNOME-only GTK4 theme switcher' "$WHITE_HOOK" || \
    ! grep -q 'source.count(old) != 1' "$WHITE_HOOK" || \
-   ! grep -q 'nova-whitesur-error-log.txt' "$WHITE_HOOK" || ! grep -q 'clear 2>/dev/null || true' "$WHITE_HOOK"; then
+   ! grep -q 'nova-whitesur-error-log.txt' "$WHITE_HOOK" || ! grep -q 'clear 2>/dev/null || true' "$WHITE_HOOK" || \
+   ! grep -q 'NOVA: noninteractive-safe setterm' "$WHITE_HOOK"; then
   echo "ERROR: la compatibilidad y el diagnóstico WhiteSur dentro del chroot están incompletos."
   FAIL=1
 fi
