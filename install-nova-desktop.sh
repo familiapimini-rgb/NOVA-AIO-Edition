@@ -26,7 +26,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
     ca-certificates curl tar locales \
-    lightdm lightdm-gtk-greeter accountsservice picom python3-gi gir1.2-gtk-3.0 \
+    lightdm lightdm-gtk-greeter accountsservice picom compiz python3-gi gir1.2-gtk-3.0 \
     xfce4 xfce4-panel xfce4-settings xfce4-session xfce4-power-manager xfwm4 xfce4-terminal thunar \
     nemo xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
     xfce4-genmon-plugin xfce4-battery-plugin xfce4-appmenu-plugin xfce4-windowck-plugin \

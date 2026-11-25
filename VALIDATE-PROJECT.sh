@@ -208,6 +208,10 @@ if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'n
   echo "ERROR: el instalador manual no copia todos los componentes gráficos."
   FAIL=1
 fi
+if ! grep -q 'compiz' "$ROOT/install-nova-desktop.sh"; then
+  echo "ERROR: el instalador manual no incluye Compiz para Magic Lamp."
+  FAIL=1
+fi
 if ! grep -q 'nova-disable-live-autologin.service' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no incluye la política de inicio de sesión."
   FAIL=1
