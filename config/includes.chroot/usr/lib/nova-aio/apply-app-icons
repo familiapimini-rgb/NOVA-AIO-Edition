@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-ICON_DIR="/usr/share/icons/hicolor/scalable/apps"
-APP_DIR="/usr/share/applications"
+ICON_DIR="${NOVA_ICON_DIR:-/usr/share/icons/hicolor/scalable/apps}"
+APP_DIR="${NOVA_APP_DIR:-/usr/share/applications}"
 mkdir -p "$ICON_DIR" "$APP_DIR"
 required_icons=(nova-finder nova-about nova-menu nova-browser nova-terminal nova-launchpad nova-settings nova-update nova-audio nova-editor nova-photos nova-archive)
 for icon in "${required_icons[@]}"; do
   [[ -s "$ICON_DIR/$icon.svg" ]] || { echo "ERROR: falta icono NOVA $ICON_DIR/$icon.svg" >&2; exit 1; }
 done
 set_desktop_icon() {
-  local desktop="$1" icon="$2" file="$APP_DIR/$desktop"
+  local desktop="$1" icon="$2"
+  local file="$APP_DIR/$desktop"
   [[ -f "$file" ]] || { echo "NOVA: no existe $file; se omite $icon." >&2; return 0; }
   if grep -q '^Icon=' "$file"; then sed -i "s|^Icon=.*|Icon=$icon|" "$file"; else printf '\nIcon=%s\n' "$icon" >> "$file"; fi
 }
