@@ -169,7 +169,9 @@ WHITE_HOOK="$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"
 if ! grep -q 'id -un' "$WHITE_HOOK" || ! grep -q 'GNOME-only GTK4 theme switcher' "$WHITE_HOOK" || \
    ! grep -q 'source.count(old) != 1' "$WHITE_HOOK" || \
    ! grep -q 'nova-whitesur-error-log.txt' "$WHITE_HOOK" || ! grep -q 'clear 2>/dev/null || true' "$WHITE_HOOK" || \
-   ! grep -q 'NOVA: noninteractive-safe setterm' "$WHITE_HOOK"; then
+   ! grep -q 'NOVA: noninteractive-safe setterm' "$WHITE_HOOK" || \
+   ! grep -q 'restoring a cursor must never fail' "$WHITE_HOOK" || \
+   ! grep -q 'setterm -cursor on 2>/dev/null || true' "$WHITE_HOOK"; then
   echo "ERROR: la compatibilidad y el diagnóstico WhiteSur dentro del chroot están incompletos."
   FAIL=1
 fi
