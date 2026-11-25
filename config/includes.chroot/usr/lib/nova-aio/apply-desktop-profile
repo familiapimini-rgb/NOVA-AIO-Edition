@@ -354,3 +354,5 @@ else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
 fi
+
+# NOVAOS v9 desktop-profile revision; keep the block above idempotent on future logins.
