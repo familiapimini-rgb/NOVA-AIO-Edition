@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '7' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '8' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -114,7 +114,7 @@ set_xfconf xfwm4 /general/button_layout string 'CHM|'
 set_xfconf xfwm4 /general/use_compositing bool false
 set_xfconf xfwm4 /general/show_frame_shadow bool true
 set_xfconf xfwm4 /general/show_popup_shadow bool true
-set_xfconf xfwm4 /general/frame_opacity int 95
+set_xfconf xfwm4 /general/frame_opacity int 98
 set_xfconf xfwm4 /general/workspace_count int 4
 
 # Fondo para todos los monitores y escritorios actualmente registrados.
@@ -210,13 +210,13 @@ if [[ -n "$KEEP_PANEL" ]]; then
     # Convierte el panel restante en una barra superior oscura, ligera y fina.
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position" string "p=6;x=0;y=0"
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/length" uint 100
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/size" uint 32
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/size" uint 34
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/position-locked" bool true
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/autohide-behavior" uint 0
     set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-style" uint 1
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 48
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/enter-opacity" uint 92
-    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/leave-opacity" uint 82
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/background-alpha" uint 42
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/enter-opacity" uint 96
+    set_xfconf xfce4-panel "/panels/panel-$KEEP_PANEL/leave-opacity" uint 88
     printf '%s\n' "$KEEP_PANEL" > "$STATE_DIR/top-panel-id"
 else
     echo "AVISO: XFCE todavía no tiene panel configurado; no se han borrado ajustes." >&2
@@ -293,7 +293,7 @@ theme='NOVA-Glass'
 tooltips-enabled=true
 unhide-delay=0
 zoom-enabled=true
-zoom-percent=165
+zoom-percent=175
 EOF_DCONF
 
     cat > "$HOME/.config/autostart/nova-plank.desktop" <<'EOF_PLANK'
@@ -340,8 +340,8 @@ sleep 1
 (/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "7" > "$STATE_FILE"
-    echo "NOVAOS Desktop v7 aplicado: barra con hora centrada, Finder, Launchpad y dock de cristal. WhiteSur, Finder, Launchpad, barra superior y NOVA Glass Dock."
+    printf '%s\n' "8" > "$STATE_FILE"
+    echo "NOVAOS Desktop v8 aplicado: GTK refinado, ventanas y sombras, barra superior translúcida, Finder, Launchpad y NOVA Glass Dock."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2

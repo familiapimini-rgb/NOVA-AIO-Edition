@@ -188,8 +188,8 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
-if ! grep -q 'NOVAOS Desktop v7 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: no está instalado el perfil de escritorio v7."
+if ! grep -q 'NOVAOS Desktop v8 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: no está instalado el perfil de escritorio v8."
   FAIL=1
 fi
 if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q -- '-m' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
@@ -214,6 +214,27 @@ if ! grep -q 'nova-disable-live-autologin.service' "$ROOT/install-nova-desktop.s
 fi
 if grep -q '50-nova-live.conf' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual está copiando el autologin de la sesión Live."
+  FAIL=1
+fi
+
+
+GTK_STYLE="$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"
+for selector in 'headerbar' 'progressbar progress' '#XfcePanelWindow' 'NemoWindow' 'notebook > header tab:checked'; do
+  if ! grep -Fq "$selector" "$GTK_STYLE"; then
+    echo "ERROR: falta el estilo visual GTK: $selector"
+    FAIL=1
+  fi
+done
+if ! grep -q 'blur-method = "dual_kawase"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || ! grep -q 'backend = "xrender"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; then
+  echo "ERROR: faltan perfiles GLX/XRender para el compositor NOVA Glass."
+  FAIL=1
+fi
+if ! grep -q 'FillStartColor=245;;250;;255;;152' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
+  echo "ERROR: el tema NOVA Glass Dock no contiene la superficie translúcida refinada."
+  FAIL=1
+fi
+if ! grep -q 'def save_github_token' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" || ! grep -q -- '--set-token' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py"; then
+  echo "ERROR: NOVA Update no permite configurar acceso de solo lectura al repositorio privado."
   FAIL=1
 fi
 
