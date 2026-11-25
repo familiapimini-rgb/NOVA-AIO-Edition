@@ -14,6 +14,19 @@ Architecture: amd64
 Desktop: XFCE + Plank
 Live installer: Calamares
 EOF
+# Calamares' unpackfs module needs the extractor inside the Live system itself.
+# Installing squashfs-tools on the ISO builder host alone is not sufficient.
+for tool in unsquashfs mksquashfs; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "ERROR: falta $tool (paquete squashfs-tools); Calamares no puede desplegar el sistema Live." >&2
+        exit 1
+    fi
+    if ! "$tool" -version >/dev/null 2>&1; then
+        echo "ERROR: $tool está instalado pero no se puede ejecutar dentro del sistema Live." >&2
+        exit 1
+    fi
+done
+
 # APT lists and downloaded .deb files are not useful in the final read-only Live image.
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 exit 0
