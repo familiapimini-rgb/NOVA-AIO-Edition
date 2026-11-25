@@ -50,6 +50,7 @@ done
 
 for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile \
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-app-icons \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/configure-statusbar \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
@@ -266,6 +267,52 @@ if ! grep -q 'set_exec_icon firefox-esr nova-browser' "$ROOT/config/includes.chr
   echo "ERROR: los iconos de las aplicaciones no se aplican en ambos instaladores."
   FAIL=1
 fi
+
+# Ejecuta el aplicador real en un sandbox: detecta errores de expansión con set -u
+# y comprueba los enlaces de icono sin modificar /usr/share del entorno de CI.
+ICON_TEST_TMP="$(mktemp -d)"
+mkdir -p "$ICON_TEST_TMP/icons" "$ICON_TEST_TMP/apps" "$ICON_TEST_TMP/bin"
+for icon in nova-finder nova-about nova-menu nova-browser nova-terminal nova-launchpad nova-settings nova-update nova-audio nova-editor nova-photos nova-archive; do
+  : > "$ICON_TEST_TMP/icons/$icon.svg"
+done
+make_icon_test_entry() {
+  local name="$1" command="$2" icon="$3"
+  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\n' \
+    "$name" "$command" "$icon" > "$ICON_TEST_TMP/apps/$name.desktop"
+}
+make_icon_test_entry nova-finder nemo nova-finder
+make_icon_test_entry nova-about nova-about nova-about
+make_icon_test_entry nova-launchpad nova-launchpad nova-launchpad
+make_icon_test_entry nova-settings nova-settings nova-settings
+make_icon_test_entry nova-update nova-update nova-update
+make_icon_test_entry firefox-esr 'firefox-esr %u' hicolor
+make_icon_test_entry xfce4-terminal xfce4-terminal hicolor
+make_icon_test_entry pavucontrol pavucontrol hicolor
+make_icon_test_entry mousepad mousepad hicolor
+make_icon_test_entry ristretto ristretto hicolor
+make_icon_test_entry file-roller file-roller hicolor
+for utility in gtk-update-icon-cache update-desktop-database; do
+  printf '#!/bin/sh\nexit 0\n' > "$ICON_TEST_TMP/bin/$utility"
+  chmod 0755 "$ICON_TEST_TMP/bin/$utility"
+done
+NOVA_ICON_DIR="$ICON_TEST_TMP/icons" NOVA_APP_DIR="$ICON_TEST_TMP/apps" \
+  PATH="$ICON_TEST_TMP/bin:$PATH" \
+  "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons"
+for pair in "nova-finder.desktop:nova-finder" "nova-about.desktop:nova-about" \
+            "nova-launchpad.desktop:nova-launchpad" "nova-settings.desktop:nova-settings" \
+            "nova-update.desktop:nova-update" "firefox-esr.desktop:nova-browser" \
+            "xfce4-terminal.desktop:nova-terminal" "pavucontrol.desktop:nova-audio" \
+            "mousepad.desktop:nova-editor" "ristretto.desktop:nova-photos" \
+            "file-roller.desktop:nova-archive"; do
+  desktop="${pair%%:*}"
+  icon="${pair##*:}"
+  grep -qx "Icon=$icon" "$ICON_TEST_TMP/apps/$desktop" || {
+    echo "ERROR: prueba de icono fallida: $desktop no usa $icon." >&2
+    exit 1
+  }
+done
+rm -rf "$ICON_TEST_TMP"
+echo "NOVA APP ICONS RUNTIME TEST OK: strict mode and all desktop-entry mappings."
 
 if ! grep -q "hide-mode='auto'" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q "icon-size=42" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
