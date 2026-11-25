@@ -38,8 +38,7 @@ required=(
   config/includes.chroot/usr/share/nova-aio/picom.conf
   config/includes.chroot/usr/share/nova-aio/picom-fallback.conf
   config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme
-  .github/workflows/build-iso.yml
-  .github/workflows/validate.yml
+  .github/workflows/novaos-pipeline.yml
 )
 for item in "${required[@]}"; do
   if [[ ! -e "$ROOT/$item" ]]; then
