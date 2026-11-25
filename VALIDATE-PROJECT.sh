@@ -144,7 +144,7 @@ assert seat.get("Seat:*", "allow-guest") == "false"
 print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
 PY
 
-for pkg in firmware-amd-graphics calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
+for pkg in firmware-amd-graphics squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
            accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
@@ -190,7 +190,7 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
-if ! grep -q 'NOVAOS Desktop v10 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+if ! grep -q 'NOVAOS Desktop v11 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
   echo "ERROR: no está instalado el perfil de escritorio v8."
   FAIL=1
 fi
@@ -235,8 +235,22 @@ for selector in 'headerbar' 'progressbar progress' '#XfcePanelWindow' 'NemoWindo
     FAIL=1
   fi
 done
-if ! grep -q 'blur-method = "dual_kawase"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || ! grep -q 'backend = "xrender"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; then
+if ! grep -q 'backend = "glx"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || ! grep -q 'backend = "xrender"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; then
   echo "ERROR: faltan perfiles GLX/XRender para el compositor NOVA Glass."
+  FAIL=1
+fi
+for compositor_config in "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; do
+  if ! grep -q '^shadow = false;' "$compositor_config" || ! grep -q '^fading = false;' "$compositor_config" || \
+     grep -Eq '^[[:space:]]*blur-' "$compositor_config" || grep -Eq '^[[:space:]]*shadow = true;' "$compositor_config"; then
+    echo "ERROR: el compositor tiene sombras, blur o desvanecimiento global activado: $compositor_config"
+    FAIL=1
+  fi
+done
+if ! grep -q '/general/show_frame_shadow bool false' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q '/general/show_popup_shadow bool false' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q '/general/frame_opacity int 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
+   ! grep -q 'blur-type "\x27none\x27"' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: XFWM/Compiz puede dibujar sombras o marcos translúcidos."
   FAIL=1
 fi
 if ! grep -q 'FillStartColor=245;;250;;255;;168' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
