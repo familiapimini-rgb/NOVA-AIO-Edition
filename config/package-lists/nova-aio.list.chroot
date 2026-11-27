@@ -185,3 +185,8 @@ acpi
 # Audio ALSA/PipeWire y perfiles de audio para diferentes equipos.
 alsa-utils
 alsa-ucm-conf
+
+# Additional devices and media firmware
+firmware-linux
+firmware-ivtv
+firmware-samsung
