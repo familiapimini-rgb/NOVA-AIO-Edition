@@ -1,0 +1,9 @@
+# NOVA prioriza el kernel amd64 y el firmware de Trixie Backports
+# para ofrecer soporte a hardware más reciente. El resto permanece en Trixie estable.
+Package: linux-image-amd64 linux-image-* linux-base-amd64
+Pin: release n=trixie-backports
+Pin-Priority: 990
+
+Package: firmware-* intel-microcode amd64-microcode
+Pin: release n=trixie-backports
+Pin-Priority: 990

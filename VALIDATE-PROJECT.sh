@@ -7,6 +7,10 @@ required=(
   build.sh install-nova-desktop.sh nova-debug.sh
   README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md
   config/package-lists/nova-aio.list.chroot
+  config/archives/nova-backports.list.chroot
+  config/archives/nova-backports.pref.chroot
+  config/includes.chroot/usr/lib/nova-aio/nova-hardware-report
+  config/includes.chroot/usr/share/applications/nova-hardware-report.desktop
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
   config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile
@@ -55,7 +59,8 @@ for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin; do
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \\
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report; do
   [[ -f "$script" ]] || continue
   if bash -n "$script"; then
     echo "BASH OK: ${script#$ROOT/}"
@@ -153,6 +158,42 @@ for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin gru
     FAIL=1
   fi
 done
+
+
+# Hardware enablement: exigir el kernel backports, firmware multimarca,
+# drivers gráficos de respaldo, audio y herramientas para identificar el chip real.
+for pkg in firmware-linux-nonfree firmware-bnx2 firmware-bnx2x firmware-cavium \
+           firmware-cirrus firmware-intel-graphics firmware-intel-misc firmware-intel-sound \
+           firmware-ipw2x00 firmware-libertas firmware-mediatek firmware-misc-nonfree \
+           firmware-myricom firmware-netronome firmware-netxen firmware-nvidia-graphics \
+           firmware-qcom-media firmware-qcom-soc firmware-qlogic firmware-siano \
+           firmware-ti-connectivity firmware-sof-signed intel-microcode amd64-microcode \
+           xserver-xorg-video-all xserver-xorg-input-all mesa-vdpau-drivers vulkan-tools vainfo \
+           bluez blueman modemmanager rfkill iw wireless-regdb wireless-tools ethtool \
+           pciutils usbutils lshw inxi dmidecode lm-sensors acpi alsa-utils alsa-ucm-conf; do
+  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
+    echo "FALTA PAQUETE DE COMPATIBILIDAD: $pkg"
+    FAIL=1
+  fi
+done
+
+if ! grep -q 'trixie-backports' "$ROOT/config/archives/nova-backports.list.chroot" || \
+   ! grep -q 'Pin: release n=trixie-backports' "$ROOT/config/archives/nova-backports.pref.chroot" || \
+   ! grep -q 'linux-image-amd64' "$ROOT/config/archives/nova-backports.pref.chroot"; then
+  echo "ERROR: no está configurado el kernel Debian Trixie Backports."
+  FAIL=1
+fi
+
+HW_REPORT="$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report"
+if ! grep -q 'lspci -nnk' "$HW_REPORT" || ! grep -q 'lsusb' "$HW_REPORT" || \
+   ! grep -q 'rfkill' "$HW_REPORT" || ! grep -q 'journalctl' "$HW_REPORT"; then
+  echo "ERROR: el informe de hardware no recopila IDs PCI/USB, radio y errores de firmware."
+  FAIL=1
+fi
+if ! grep -q '^Exec=xfce4-terminal' "$ROOT/config/includes.chroot/usr/share/applications/nova-hardware-report.desktop"; then
+  echo "ERROR: falta el acceso gráfico al informe de hardware."
+  FAIL=1
+fi
 
 if ! grep -Eq '^Exec=nemo([[:space:]]|$)' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" || ! grep -qx 'Icon=nova-finder' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
   echo "ERROR: Finder no usa Nemo o no tiene su icono dedicado."
@@ -404,5 +445,5 @@ if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
   exit 1
 fi
-echo "ESTRUCTURA, SINTAXIS, SVG, PLYMOUTH, LOGIN, LAUNCHPAD Y PAQUETES: OK."
+echo "ESTRUCTURA, HARDWARE, FIRMWARE, KERNEL, SINTAXIS, SVG, PLYMOUTH, LOGIN Y LANZADOR: OK."
 echo "Esta comprobación no sustituye el arranque ni la prueba de hardware físico."

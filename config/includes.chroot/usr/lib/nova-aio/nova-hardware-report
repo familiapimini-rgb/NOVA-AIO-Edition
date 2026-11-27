@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+
+STAMP="$(date +%Y%m%d-%H%M%S)"
+OUT="${1:-"$HOME/NOVA-hardware-report-$STAMP.txt"}"
+case "$OUT" in
+  /*) ;;
+  *) OUT="$PWD/$OUT" ;;
+esac
+mkdir -p "$(dirname "$OUT")"
+
+run() {
+  local label="$1"
+  shift
+  printf '\n===== %s =====\n' "$label"
+  if command -v "$1" >/dev/null 2>&1; then
+    "$@" 2>&1 || true
+  else
+    printf 'No disponible: %s\n' "$1"
+  fi
+}
+
+{
+  printf 'NOVAOS HARDWARE REPORT\nFecha: %s\n' "$(date -Is)"
+  printf 'Privacidad: inxi usa -z para ocultar identificadores de red sensibles.\n'
+  run "Sistema operativo" cat /etc/os-release
+  run "Kernel" uname -a
+  run "CPU" lscpu
+  run "Resumen de hardware (datos sensibles ocultos)" inxi -Fxxxz
+  run "Dispositivos PCI y controladores activos" lspci -nnk
+  run "Dispositivos USB" lsusb
+  run "Estado de radio Wi-Fi/Bluetooth" rfkill list all
+  run "Interfaces Wi-Fi" iw dev
+  run "Estado de NetworkManager" nmcli --fields DEVICE,TYPE,STATE device status
+  run "Dispositivos de audio ALSA" aplay -l
+  run "Salidas de audio PipeWire/PulseAudio" pactl list short sinks
+  run "Pantallas y resoluciones" xrandr --current
+  run "Aceleración OpenGL" glxinfo -B
+  run "Aceleración Vulkan" vulkaninfo --summary
+  run "Resumen de hardware (lshw)" lshw -short
+  run "Sensores disponibles" sensors
+  printf '\n===== ERRORES RECIENTES DE FIRMWARE / RED / GRÁFICOS / AUDIO =====\n'
+  if command -v journalctl >/dev/null 2>&1; then
+    journalctl -k -b --no-pager 2>/dev/null | \
+      grep -Ei 'firmware|wifi|wlan|iwl|rtl|mtk|ath|brcm|bluetooth|snd|audio|drm|amdgpu|i915|xe|nouveau|nvidia' | \
+      tail -n 240 || true
+  else
+    echo "journalctl no está disponible."
+  fi
+} > "$OUT" 2>&1
+
+printf 'Informe guardado en: %s\n' "$OUT"
+printf 'Antes de compartirlo, revisa que no contenga información personal que no quieras publicar.\n'

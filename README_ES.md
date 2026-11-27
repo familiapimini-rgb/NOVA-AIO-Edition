@@ -29,3 +29,11 @@ La guía completa de USB, arranque HP, prueba Live y Calamares está en [GRABAR_
 
 ## Límites
 El menú global depende de AppMenu en cada aplicación. XFCE/Plank no implementan Genie exacto de macOS. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado.
+
+ 
+## Compatibilidad de hardware (PC x86_64)
+La ISO incluye el kernel amd64 de Debian Trixie Backports y firmware para familias Intel, AMD, NVIDIA/Nouveau, Realtek, MediaTek/Ralink, Qualcomm/Atheros, Broadcom/Cypress, Marvell y otros controladores incluidos en Debian. También incorpora microcódigo Intel/AMD, drivers Xorg de respaldo, Mesa/Vulkan, perfiles ALSA/PipeWire y soporte Bluetooth/NetworkManager.
+
+Para diagnosticar un equipo, abre **NOVA Hardware Report** desde el menú o ejecuta `nova-hardware-report` en una terminal. El informe se guarda en tu carpeta personal e incluye IDs PCI/USB, módulos activos, estado de radio, audio, gráficos y mensajes relevantes de firmware.
+
+**Alcance real:** esta edición ISO es amd64 para PCs Intel/AMD de 64 bits, incluyendo portátiles, sobremesas y equipos armados; no es una ISO ARM64. La cobertura mejora sustancialmente, pero no existe compatibilidad universal garantizada: algunos adaptadores Wi-Fi Broadcom/Realtek recientes, GPUs NVIDIA que requieren el controlador propietario, lectores biométricos, teclas especiales o dispositivos OEM pueden necesitar firmware/controlador adicional o un kernel posterior. El controlador NVIDIA propietario no se instala por defecto. Comprueba el informe de hardware antes de declarar un equipo incompatible.
