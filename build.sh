@@ -8,6 +8,7 @@ MAX_ISO_BYTES="${NOVA_MAX_ISO_BYTES:-3500000000}"
 LOG_FILE="$OUTPUT_DIR/build.log"
 
 mkdir -p "$OUTPUT_DIR"
+: > "$LOG_FILE"
 
 if [[ "${EUID}" -ne 0 ]]; then
     if ! command -v sudo >/dev/null 2>&1; then
@@ -19,10 +20,33 @@ fi
 
 command -v apt-get >/dev/null || { echo 'ERROR: este script requiere Debian/Ubuntu con apt.' >&2; exit 11; }
 
+ARCH="$(dpkg --print-architecture 2>/dev/null || true)"
+if [[ "$ARCH" != "amd64" ]]; then
+    echo "ERROR: esta compilación está preparada para amd64; arquitectura detectada: ${ARCH:-desconocida}." | tee -a "$LOG_FILE" >&2
+    exit 13
+fi
+
+AVAILABLE_KB="$(df -Pk "$PROJECT_DIR" | awk 'NR==2 {print $4}')"
+if [[ ! "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || (( AVAILABLE_KB < 10485760 )); then
+    echo "ERROR: se necesitan al menos 10 GiB libres para compilar NOVAOS." | tee -a "$LOG_FILE" >&2
+    exit 14
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 export NEEDRESTART_MODE=a
 
 log() { printf '\n[%s] %s\n' "$(date -Is)" "$*" | tee -a "$LOG_FILE"; }
+
+on_exit() {
+    local status=$?
+    if (( status != 0 )); then
+        printf "\n[%s] ERROR: build detenido con código %s.\n" "$(date -Is)" "$status" | tee -a "$LOG_FILE" >&2
+        if [[ -d "$WORK_DIR" && -f "$WORK_DIR/.nova-aio-workdir" ]]; then
+            echo "El directorio temporal se conserva para diagnóstico: $WORK_DIR" | tee -a "$LOG_FILE" >&2
+        fi
+    fi
+}
+trap on_exit EXIT
 
 log 'Instalando herramientas del constructor desde los repositorios del sistema.'
 apt-get update 2>&1 | tee -a "$LOG_FILE"
@@ -31,6 +55,13 @@ apt-get install -y --no-install-recommends \
     grub-pc-bin grub-efi-amd64-bin grub2-common \
     isolinux syslinux-common mtools dosfstools rsync \
     ca-certificates curl gpg file 2>&1 | tee -a "$LOG_FILE"
+
+for tool in lb xorriso mksquashfs unsquashfs grub-mkstandalone; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "ERROR: falta la herramienta requerida para generar la ISO híbrida: $tool." | tee -a "$LOG_FILE" >&2
+        exit 15
+    fi
+done
 
 if [[ -e "$WORK_DIR" ]]; then
     if [[ ! -f "$WORK_DIR/.nova-aio-workdir" ]]; then
@@ -92,6 +123,16 @@ ISO_BYTES="$(stat -c '%s' "$SOURCE_ISO")"
 ISO_GB="$(awk -v n="$ISO_BYTES" 'BEGIN { printf "%.2f", n/1000000000 }')"
 log "ISO creada: $SOURCE_ISO ($ISO_BYTES bytes; ${ISO_GB} GB decimales)."
 
+# Asegura que la imagen sea legible por las herramientas ISO, no solo un archivo con extension .iso.
+if ! file "$SOURCE_ISO" | grep -q "ISO 9660"; then
+    echo "ERROR: el resultado no se reconoce como una imagen ISO 9660 válida." | tee -a "$LOG_FILE" >&2
+    exit 22
+fi
+if ! xorriso -indev "$SOURCE_ISO" -toc >/dev/null 2>>"$LOG_FILE"; then
+    echo "ERROR: xorriso no puede leer la tabla de contenido de la ISO generada." | tee -a "$LOG_FILE" >&2
+    exit 23
+fi
+
 if (( ISO_BYTES > MAX_ISO_BYTES )); then
     echo "ERROR: la ISO ocupa $ISO_BYTES bytes y supera el límite de $MAX_ISO_BYTES." | tee -a "$LOG_FILE" >&2
     echo 'No se exportó una ISO que no cabe en el Kingston. Reduce paquetes y vuelve a compilar.' | tee -a "$LOG_FILE" >&2
@@ -99,10 +140,12 @@ if (( ISO_BYTES > MAX_ISO_BYTES )); then
 fi
 
 FINAL_ISO="$OUTPUT_DIR/NOVA-AIO-Edition.iso"
-install -m 0644 "$SOURCE_ISO" "$FINAL_ISO"
+install -m 0644 "$SOURCE_ISO" "${FINAL_ISO}.tmp"
+mv -f -- "${FINAL_ISO}.tmp" "$FINAL_ISO"
 (
     cd "$OUTPUT_DIR"
     sha256sum 'NOVA-AIO-Edition.iso' > 'NOVA-AIO-Edition.iso.sha256'
+    sha256sum --check 'NOVA-AIO-Edition.iso.sha256'
 )
 
 log "LISTO: $FINAL_ISO"

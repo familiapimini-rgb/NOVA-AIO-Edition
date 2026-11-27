@@ -17,7 +17,7 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, simpledialog
 
 STATE_DIR=Path("/var/lib/novaos-updater")
 STATE_FILE=STATE_DIR/"status.json"
@@ -97,6 +97,32 @@ def settings():
 def token_from(path):
     try: return Path(path).read_text(encoding="utf-8").strip()
     except OSError: return ""
+
+def save_github_token():
+    """Store a GitHub read-only token as a root-only file, without logging it."""
+    require_root()
+    value = sys.stdin.readline(4097).strip()
+    if not value or len(value) > 4096 or any(char.isspace() for char in value):
+        raise SystemExit("El token está vacío, es demasiado largo o contiene espacios.")
+    path = Path(settings()["TOKEN_FILE"])
+    if not path.is_absolute() or path.is_symlink():
+        raise SystemExit("La ruta del token debe ser absoluta y no puede ser un enlace simbólico.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + f".tmp-{os.getpid()}")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(value + chr(10))
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        raise
+    log("Token de lectura GitHub guardado con permisos de administrador.")
+    print("Acceso privado a GitHub configurado.")
 
 def github_json(url,token=""):
     headers={"Accept":"application/vnd.github+json","User-Agent":"NOVAOS-Update/1.0",
@@ -272,7 +298,8 @@ def display_state(data):
       f"Linux: {data.get('os_name','No disponible')} · kernel {data.get('kernel','?')}",
       f"NOVAOS: {data.get('nova_version','?')}",
       f"Paquetes Debian pendientes: {len(packages)}",
-      f"Paquetes de kernel/drivers/firmware/Mesa: {len(drivers)}",""
+      f"Paquetes de kernel/drivers/firmware/Mesa: {len(drivers)}",
+      "Acceso al repositorio privado: " + ("configurado" if Path(settings()["TOKEN_FILE"]).is_file() else "pendiente (botón Acceso GitHub)"), ""
     ]
     for item in packages:
         tag="DRIVER" if item.get("driver") else "SISTEMA"
@@ -287,7 +314,7 @@ def display_state(data):
 class UpdateWindow:
     def __init__(self,root):
         self.root=root; self.events=queue.Queue(); self.busy=False
-        root.title("NOVA Update"); root.geometry("850x690"); root.minsize(720,580); root.configure(bg="#0b1224")
+        root.title("NOVA Update"); root.geometry("900x720"); root.minsize(760,620); root.configure(bg="#0b1224")
         style=ttk.Style(); style.theme_use("clam")
         style.configure("TButton",background="#294a78",foreground="#f4f8ff",borderwidth=0,padding=(12,9))
         style.map("TButton",background=[("active","#41689e"),("disabled","#28364b")])
@@ -315,6 +342,7 @@ class UpdateWindow:
         self.apply_btn=ttk.Button(bar,text="Instalar paquetes",command=self.apply); self.apply_btn.pack(side="left",padx=7)
         self.fw_btn=ttk.Button(bar,text="Actualizar firmware",command=self.firmware); self.fw_btn.pack(side="left")
         self.nova_btn=ttk.Button(bar,text="Actualizar NOVAOS",command=self.update_nova); self.nova_btn.pack(side="left",padx=7)
+        self.github_btn=ttk.Button(bar,text="Acceso GitHub",command=self.configure_github); self.github_btn.pack(side="left",padx=7)
         ttk.Button(bar,text="Ver registro",command=self.show_log).pack(side="right")
         self.refresh(); root.after(250,self.poll)
 
@@ -325,20 +353,27 @@ class UpdateWindow:
             "Aún no hay una comprobación guardada.\n\nNOVAOS busca paquetes Debian, kernel y drivers cada día. Pulsa Buscar ahora para consultar de inmediato.")
         self.out.configure(state="disabled")
         self.status.configure(text=f"Última búsqueda: {data.get('checked_at','pendiente')} · {len(data.get('updates',[]))} paquetes")
+        self.check_btn.configure(state="normal")
+        self.github_btn.configure(state="normal")
         self.apply_btn.configure(state="normal" if data.get("updates") else "disabled")
         fw=data.get("firmware",{})
         self.fw_btn.configure(state="normal" if fw.get("available") and fw.get("updates") else "disabled")
         self.nova_btn.configure(state="normal" if data.get("nova_source",{}).get("status")=="update_available" else "disabled")
 
-    def task(self,args):
+    def task(self,args,stdin_data=None):
         if self.busy: return
         self.busy=True
-        for b in (self.check_btn,self.apply_btn,self.fw_btn,self.nova_btn): b.configure(state="disabled")
+        for b in (self.check_btn,self.apply_btn,self.fw_btn,self.nova_btn,self.github_btn): b.configure(state="disabled")
         self.status.configure(text="Procesando… autoriza la operación en la ventana del sistema.")
         def worker():
             try:
                 cmd=["pkexec",sys.executable,str(Path(__file__).resolve()),*args]
-                proc=subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors="replace",bufsize=1)
+                proc=subprocess.Popen(cmd,stdin=subprocess.PIPE if stdin_data is not None else None,
+                                      stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,
+                                      encoding="utf-8",errors="replace",bufsize=1)
+                if stdin_data is not None:
+                    proc.stdin.write(stdin_data + chr(10))
+                    proc.stdin.close()
                 for line in proc.stdout: self.events.put(("line",line.rstrip()))
                 self.events.put(("done",proc.wait()))
             except Exception as e: self.events.put(("error",str(e)))
@@ -355,6 +390,23 @@ class UpdateWindow:
     def update_nova(self):
         if messagebox.askyesno("Actualizar NOVAOS","Se descargará la rama configurada de GitHub y se ejecutará el instalador NOVA. No se particiona ni formatea el disco. ¿Continuar?"):
             self.task(["--update-nova","--user",getpass.getuser()])
+    def configure_github(self):
+        messagebox.showinfo(
+            "Acceso privado a GitHub",
+            "NOVAOS usa un repositorio privado. Crea un Fine-grained personal access token en GitHub, "
+            "limítalo a familiapimini-rgb/NOVA-AIO-Edition y concede solo Metadata: Read-only y "
+            "Contents: Read-only. Luego pega el token en la siguiente ventana. NOVA lo guardará "
+            "en /etc con permisos 600; no se mostrará ni se escribirá en el registro."
+        )
+        value = simpledialog.askstring("Token de lectura GitHub", "Pega el token:",
+                                       parent=self.root, show="•")
+        if not value:
+            return
+        value = value.strip()
+        if len(value) > 4096 or any(char.isspace() for char in value):
+            messagebox.showerror("Token no válido", "El token contiene espacios o supera el límite permitido.")
+            return
+        self.task(["--set-token"], stdin_data=value)
     def show_log(self):
         self.out.configure(state="normal"); self.out.delete("1.0","end")
         self.out.insert("end",read(LOG_FILE,"Todavía no hay registro.")[-30000:])
@@ -377,11 +429,13 @@ def main():
     p=argparse.ArgumentParser(description="NOVAOS update manager")
     p.add_argument("--check",action="store_true"); p.add_argument("--scheduled",action="store_true")
     p.add_argument("--apply",action="store_true"); p.add_argument("--firmware-apply",action="store_true")
-    p.add_argument("--update-nova",action="store_true"); p.add_argument("--user",default="")
+    p.add_argument("--update-nova",action="store_true"); p.add_argument("--set-token",action="store_true")
+    p.add_argument("--user",default="")
     a=p.parse_args()
     if a.check: return do_check(a.scheduled)
     if a.apply: return do_apply()
     if a.firmware_apply: return do_fw_apply()
+    if a.set_token: return save_github_token()
     if a.update_nova:
         if not a.user: raise SystemExit("--update-nova requiere --user.")
         return update_nova(a.user)

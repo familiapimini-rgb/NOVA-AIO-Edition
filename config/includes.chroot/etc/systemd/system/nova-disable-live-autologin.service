@@ -1,0 +1,13 @@
+[Unit]
+Description=Disable NOVA live autologin on installed systems
+After=local-fs.target
+Before=lightdm.service
+ConditionPathExists=/etc/lightdm/lightdm.conf.d/50-nova-live.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nova-aio/disable-live-autologin
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

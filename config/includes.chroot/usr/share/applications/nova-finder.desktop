@@ -1,10 +1,10 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=NOVA Finder
+Name=Finder
 GenericName=Gestor de archivos
-Comment=Explora tus archivos con Thunar
-Exec=thunar %U
+Comment=File manager
+Exec=nemo %U
 Icon=nova-finder
 Terminal=false
 Categories=System;FileTools;FileManager;

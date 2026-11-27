@@ -1,6 +1,6 @@
 [Plymouth Theme]
-Name=NOVAOS Golden
-Description=Original NOVAOS logo, orbit animation and progress splash
+Name=NOVAOS
+Description=Centered boot mark with a real animated loading bar
 ModuleName=two-step
 
 [two-step]
@@ -8,33 +8,32 @@ ImageDir=/usr/share/plymouth/themes/novaos
 Font=Inter 10
 TitleFont=Inter Light 24
 HorizontalAlignment=.5
-VerticalAlignment=.65
+VerticalAlignment=.76
 WatermarkHorizontalAlignment=.5
 WatermarkVerticalAlignment=.40
-ThrobberHorizontalAlignment=.5
-ThrobberVerticalAlignment=.59
-DialogHorizontalAlignment=.5
-DialogVerticalAlignment=.55
-TitleHorizontalAlignment=.5
-TitleVerticalAlignment=.28
 Transition=fade
 TransitionDuration=0.30
 BackgroundStartColor=0x071226
 BackgroundEndColor=0x111d38
-ProgressBarBackgroundColor=0x31415f
-ProgressBarForegroundColor=0x75baff
-ProgressBarHeight=3
-ProgressBarPadding=2
-MessageBelowAnimation=true
-MessageBelowAnimationDistance=22
+MessageBelowAnimation=false
+ProgressFunction=linear
 
 [boot-up]
+SuppressMessages=true
+UseProgressBar=true
+ProgressBarShowPercentComplete=false
 UseEndAnimation=false
 
 [shutdown]
+SuppressMessages=true
+UseProgressBar=true
+ProgressBarShowPercentComplete=false
 UseEndAnimation=false
 
 [reboot]
+SuppressMessages=true
+UseProgressBar=true
+ProgressBarShowPercentComplete=false
 UseEndAnimation=false
 
 [updates]

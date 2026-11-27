@@ -1,9 +1,9 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Ajustes del sistema NOVA
-Comment=Configura el escritorio y dispositivos
+Name=Configuración del Sistema
+Comment=Configura el sistema
 Exec=xfce4-settings-manager
-Icon=preferences-system
+Icon=nova-settings
 Terminal=false
 Categories=Settings;

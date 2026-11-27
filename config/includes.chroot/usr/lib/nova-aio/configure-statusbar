@@ -38,8 +38,14 @@ done < <(xfconf-query -c xfce4-panel -l 2>/dev/null || true)
 
 PLUGIN_RESULT=""
 find_or_add() {
-    local wanted="$1" id type
+    local wanted="$1"; shift
+    local id blocked skip type
     for id in "${old_ids[@]}"; do
+        skip=0
+        for blocked in "$@"; do
+            [[ "$id" == "$blocked" ]] && skip=1
+        done
+        (( skip == 1 )) && continue
         type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
         if [[ "$type" == "$wanted" ]]; then
             PLUGIN_RESULT="$id"
@@ -54,10 +60,13 @@ find_or_add() {
 
 find_or_add whiskermenu; MENU="$PLUGIN_RESULT"
 find_or_add appmenu; APPMENU="$PLUGIN_RESULT"
+find_or_add separator; LEFT_SPACER="$PLUGIN_RESULT"
+find_or_add clock; CLOCK="$PLUGIN_RESULT"
+find_or_add separator "$LEFT_SPACER"; RIGHT_SPACER="$PLUGIN_RESULT"
 find_or_add systray; TRAY="$PLUGIN_RESULT"
 find_or_add pulseaudio; PULSE="$PLUGIN_RESULT"
-find_or_add clock; CLOCK="$PLUGIN_RESULT"
 find_or_add genmon; GENMON="$PLUGIN_RESULT"
+
 BATTERY=""
 if compgen -G "/sys/class/power_supply/*/type" >/dev/null &&
    grep -lqx 'Battery' /sys/class/power_supply/*/type 2>/dev/null | grep -q .; then
@@ -65,18 +74,19 @@ if compgen -G "/sys/class/power_supply/*/type" >/dev/null &&
     BATTERY="$PLUGIN_RESULT"
 fi
 
-declare -a ordered=("$MENU" "$APPMENU" "$SEPARATOR")
+# Three-zone menu bar: NOVA/app menu | centered clock | system indicators.
+declare -a ordered=("$MENU" "$APPMENU" "$LEFT_SPACER" "$CLOCK" "$RIGHT_SPACER")
 for id in "${old_ids[@]}"; do
-    [[ "$id" == "$MENU" || "$id" == "$APPMENU" || "$id" == "$SEPARATOR" || "$id" == "$TRAY" || "$id" == "$PULSE" || "$id" == "$CLOCK" || "$id" == "$GENMON" || "$id" == "$BATTERY" ]] && continue
+    [[ "$id" == "$MENU" || "$id" == "$APPMENU" || "$id" == "$LEFT_SPACER" || "$id" == "$CLOCK" || "$id" == "$RIGHT_SPACER" || "$id" == "$TRAY" || "$id" == "$PULSE" || "$id" == "$GENMON" || "$id" == "$BATTERY" ]] && continue
     type="$(xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" 2>/dev/null | tail -n 1 | tr -d '[:space:]' || true)"
     case "$type" in
-        launcher|tasklist|windowmenu|pager|systray|battery|pulseaudio|clock|genmon|appmenu|whiskermenu) ;;
+        launcher|tasklist|windowmenu|pager|separator|systray|battery|pulseaudio|clock|genmon|appmenu|whiskermenu) ;;
         *) ordered+=("$id") ;;
     esac
 done
 ordered+=("$TRAY")
 [[ -n "$BATTERY" ]] && ordered+=("$BATTERY")
-ordered+=("$PULSE" "$CLOCK" "$GENMON")
+ordered+=("$PULSE" "$GENMON")
 
 xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" -r >/dev/null 2>&1 || true
 args=()
@@ -85,11 +95,13 @@ xfconf-query -c xfce4-panel -p "/panels/panel-$PANEL/plugin-ids" --create --forc
 
 set_value "/plugins/plugin-$MENU/button-icon" string nova-menu
 set_value "/plugins/plugin-$MENU/button-title" string ""
-set_value "/plugins/plugin-$SEPARATOR/style" uint 0
-set_value "/plugins/plugin-$SEPARATOR/expand" bool true
+set_value "/plugins/plugin-$LEFT_SPACER/style" uint 0
+set_value "/plugins/plugin-$LEFT_SPACER/expand" bool true
+set_value "/plugins/plugin-$RIGHT_SPACER/style" uint 0
+set_value "/plugins/plugin-$RIGHT_SPACER/expand" bool true
 set_value "/plugins/plugin-$CLOCK/mode" uint 2
-set_value "/plugins/plugin-$CLOCK/digital-format" string "%a %d %b  %H:%M"
-set_value "/plugins/plugin-$CLOCK/tooltip-format" string "%A %d %B %Y"
+set_value "/plugins/plugin-$CLOCK/digital-format" string "%H:%M"
+set_value "/plugins/plugin-$CLOCK/tooltip-format" string "%A %d de %B de %Y"
 set_value "/plugins/plugin-$GENMON/command" string /usr/lib/nova-aio/panel-status
 set_value "/plugins/plugin-$GENMON/update-period" int 15000
 set_value "/plugins/plugin-$GENMON/use-label" bool false
@@ -100,7 +112,6 @@ xfconf-query -c xsettings -p /Gtk/ShellShowsAppmenu --create -t bool -s true >/d
 xfconf-query -c xsettings -p /Gtk/Modules --create -t string -s appmenu-gtk-module >/dev/null 2>&1 || true
 
 mkdir -p "$HOME/.config/autostart"
-# Enmascara el autostart de nm-applet suministrado por Debian para evitar dos iconos.
 cat > "$HOME/.config/autostart/nm-applet.desktop" <<'EOF_MASK_NM'
 [Desktop Entry]
 Type=Application
@@ -125,4 +136,4 @@ if ! pgrep -x xfce4-power-manager >/dev/null 2>&1; then
     (xfce4-power-manager >/dev/null 2>&1 &)
 fi
 
-echo "Barra NOVA configurada: NOVA, menú global compatible, bandeja, Wi-Fi, audio, reloj, RAM."
+echo "Barra NOVA: menú a la izquierda, hora centrada, Wi-Fi/audio/estado a la derecha."

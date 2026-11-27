@@ -10,7 +10,8 @@ console-setup
 sudo
 user-setup
 
-# Escritorio XFCE ligero y utilidades
+nemo
+# Escritorio XFCE y utilidades
 xfce4
 xfce4-terminal
 xfce4-panel
@@ -37,6 +38,7 @@ xserver-xorg
 xserver-xorg-video-amdgpu
 lightdm
 lightdm-gtk-greeter
+accountsservice
 network-manager
 network-manager-gnome
 wpasupplicant
@@ -63,6 +65,8 @@ pavucontrol
 
 # Aceleración, temas, dock y mantenimiento
 plank
+picom
+compiz
 dconf-cli
 git
 curl
@@ -70,6 +74,7 @@ ca-certificates
 tar
 sassc
 libglib2.0-dev-bin
+libglib2.0-bin
 libxml2-utils
 gtk2-engines-murrine
 gtk2-engines-pixbuf
@@ -80,12 +85,24 @@ fonts-noto-core
 zram-tools
 xdg-utils
 
-# Permisos/instalador
+# Permisos/instalador y arranque instalado
+# Mantener disponibles los binarios GRUB en el sistema destino antes del paso final de Calamares.
+grub-common
+grub2-common
+grub-efi-amd64-bin
+grub-pc-bin
+efibootmgr
+os-prober
+util-linux
+util-linux-extra
+squashfs-tools
 polkitd
 pkexec
 mate-polkit
 calamares
 calamares-settings-debian
+cracklib-runtime
+wamerican
 
 firefox-esr
 xfce4-genmon-plugin
@@ -96,6 +113,8 @@ plymouth
 plymouth-themes
 fwupd
 python3
+python3-gi
+gir1.2-gtk-3.0
 python3-tk
 python3-pil
 appmenu-registrar
@@ -108,3 +127,66 @@ parted
 dosfstools
 ntfs-3g
 btrfs-progs
+
+ 
+# Compatibilidad amplia de hardware (PCs Intel/AMD x86_64)
+# Firmware de red, gráficos, sonido y dispositivos de distintos fabricantes.
+firmware-linux-nonfree
+firmware-bnx2
+firmware-bnx2x
+firmware-cavium
+firmware-cirrus
+firmware-intel-graphics
+firmware-intel-misc
+firmware-intel-sound
+firmware-ipw2x00
+firmware-libertas
+firmware-mediatek
+firmware-misc-nonfree
+firmware-myricom
+firmware-netronome
+firmware-netxen
+firmware-nvidia-graphics
+firmware-qcom-media
+firmware-qcom-soc
+firmware-qlogic
+firmware-siano
+firmware-ti-connectivity
+firmware-sof-signed
+
+# Microcódigo actualizado para procesadores Intel y AMD.
+intel-microcode
+amd64-microcode
+
+# Drivers Xorg de respaldo y entrada; Mesa para Intel/AMD y ruta Nouveau para NVIDIA.
+xserver-xorg-video-all
+xserver-xorg-input-all
+mesa-vdpau-drivers
+vulkan-tools
+vainfo
+
+# Conectividad, Bluetooth y diagnóstico de dispositivos.
+bluez
+blueman
+modemmanager
+rfkill
+iw
+wireless-regdb
+wireless-tools
+ethtool
+pciutils
+usbutils
+lshw
+inxi
+dmidecode
+lm-sensors
+acpi
+
+# Audio ALSA/PipeWire y perfiles de audio para diferentes equipos.
+alsa-utils
+alsa-ucm-conf
+
+# Additional devices and media firmware
+firmware-linux
+firmware-ivtv
+firmware-samsung

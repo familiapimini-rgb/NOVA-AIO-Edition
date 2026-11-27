@@ -94,6 +94,19 @@ def network_info():
 def machine_model():
     return read("/sys/class/dmi/id/product_name", socket.gethostname())
 
+def board_info():
+    vendor = read("/sys/class/dmi/id/board_vendor", "")
+    name = read("/sys/class/dmi/id/board_name", "")
+    value = " · ".join(x for x in (vendor, name) if x and x != "No disponible")
+    return value or "No identificada"
+
+def firmware_info():
+    vendor = read("/sys/class/dmi/id/bios_vendor", "")
+    version = read("/sys/class/dmi/id/bios_version", "")
+    date = read("/sys/class/dmi/id/bios_date", "")
+    value = " · ".join(x for x in (vendor, version, date) if x and x != "No disponible")
+    return value or "No identificado"
+
 def form_factor():
     model = machine_model().lower()
     chassis = read("/sys/class/dmi/id/chassis_type", "")
@@ -116,6 +129,9 @@ def report():
         ("Versión NOVAOS", read("/etc/novaos-release", "NOVAOS versión no registrada")),
         ("Kernel", command("uname", "-r")),
         ("Equipo", machine_model()),
+        ("Placa base", board_info()),
+        ("Firmware BIOS/UEFI", firmware_info()),
+        ("Arquitectura", command("uname", "-m") or "No disponible"),
         ("Formato físico", form_factor()),
         ("Procesador", cpu),
         ("Núcleos/hilos visibles", cores),
@@ -211,18 +227,22 @@ class NovaAbout:
         tk.Label(self.compare, text="Referencia de formato Mac", font=("Inter", 18, "bold"), bg=BG, fg=TEXT).pack(anchor="w", padx=12, pady=(14, 8))
         tk.Label(self.compare, text=d["Formato físico"], font=("Inter", 12, "bold"), bg=CARD, fg=ACCENT, padx=14, pady=12).pack(fill="x", padx=10, pady=4)
         entries = [
-            ("Formato", d["Equipo"], "La familia de formato más parecida se estima por el diseño físico, no por potencia."),
-            ("CPU", d["Procesador"], "NOVA usa arquitectura x86-64 AMD; los Mac modernos usan Apple Silicon ARM. No son equivalentes directos."),
-            ("GPU", d["Gráficos"], "La arquitectura y los controladores son diferentes; no se infiere una equivalencia de FPS."),
-            ("Memoria", d["Memoria RAM"], "NOVA informa RAM disponible del sistema; la memoria unificada de Apple tiene otro diseño."),
-            ("SO", d["Sistema operativo"], "NOVAOS se basa en Debian GNU/Linux, no ejecuta macOS ni sus servicios propietarios."),
+            ("Formato", d["Equipo"], f"Familia Mac de referencia: {d['Formato físico']}. Se compara el formato físico, no la potencia."),
+            ("Procesador", d["Procesador"], "Apple Silicon de la familia M como referencia arquitectónica. No existe equivalencia 1:1 entre x86-64 y ARM64; comparar benchmarks."),
+            ("Gráficos", d["Gráficos"], "GPU integrada de Apple Silicon o GPU dedicada de un Mac, según la clase detectada. No implica el mismo rendimiento ni controladores."),
+            ("Memoria", d["Memoria RAM"], "Memoria unificada de Apple Silicon como referencia de diseño; la RAM del PC no es idéntica."),
+            ("Almacenamiento", d["Almacenamiento"], "SSD interno de Mac como referencia de tipo de unidad; la interfaz y velocidad dependen del disco real."),
+            ("Placa base", d["Placa base"], "Placa lógica Apple con SoC integrado; no es una equivalencia eléctrica ni de reemplazo."),
+            ("Firmware", d["Firmware BIOS/UEFI"], "Firmware EFI de Apple como referencia funcional; NOVA informa el BIOS/UEFI real del PC."),
+            ("Red", d["Red"], "Wi-Fi/Bluetooth integrado en la plataforma Mac como referencia; se muestran los dispositivos Linux detectados."),
+            ("Sistema", d["Sistema operativo"], "macOS es la referencia visual; NOVAOS sigue siendo Debian GNU/Linux y no ejecuta servicios propietarios de Apple."),
         ]
         for label, ours, note in entries:
             card = tk.Frame(self.compare, bg=CARD, padx=13, pady=10)
             card.pack(fill="x", padx=10, pady=4)
             tk.Label(card, text=label, bg=CARD, fg=ACCENT, font=("Inter", 9, "bold")).pack(anchor="w")
             tk.Label(card, text=ours, bg=CARD, fg=TEXT, font=("Inter", 10, "bold"), wraplength=700, justify="left").pack(anchor="w", pady=(4, 2))
-            tk.Label(card, text=note, bg=CARD, fg=MUTED, font=("Inter", 8), wraplength=700, justify="left").pack(anchor="w")
+            tk.Label(card, text=f"Referencia Mac: {note}", bg=CARD, fg=MUTED, font=("Inter", 8), wraplength=700, justify="left").pack(anchor="w")
 
     def refresh(self):
         self.populate()

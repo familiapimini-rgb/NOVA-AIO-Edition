@@ -25,11 +25,12 @@ trap 'rm -rf "$TMP"' EXIT
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
-    ca-certificates curl tar locales \
+    ca-certificates curl tar locales squashfs-tools \
+    lightdm lightdm-gtk-greeter accountsservice picom compiz python3-gi gir1.2-gtk-3.0 \
     xfce4 xfce4-panel xfce4-settings xfce4-session xfce4-power-manager xfwm4 xfce4-terminal thunar \
-    xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
+    nemo mousepad ristretto file-roller xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
     xfce4-genmon-plugin xfce4-battery-plugin xfce4-appmenu-plugin xfce4-windowck-plugin \
-    plank dconf-cli arc-theme papirus-icon-theme fonts-inter fonts-noto-core \
+    plank dconf-cli libglib2.0-bin arc-theme papirus-icon-theme fonts-inter fonts-noto-core \
     sassc libglib2.0-dev-bin libxml2-utils gtk2-engines-murrine gtk2-engines-pixbuf \
     pavucontrol pipewire-audio pipewire-bin pipewire-pulse wireplumber \
     network-manager network-manager-gnome nm-connection-editor wpasupplicant \
@@ -45,7 +46,7 @@ install -d -m 0755 \
     /usr/share/doc/nova-aio-theme-licenses \
     /usr/share/plymouth/themes/novaos /usr/share/sounds/novaos \
     /usr/share/nova-aio /etc/xdg/autostart /etc/plymouth \
-    /etc/systemd/system /etc/lightdm/lightdm-gtk-greeter.conf.d
+    /etc/systemd/system /etc/lightdm/lightdm.conf.d
 
 download_extract() {
     local repository="$1" revision="$2" target="$3"
@@ -56,7 +57,7 @@ download_extract() {
     tar -xzf "$TMP/$target.tar.gz" --strip-components=1 -C "$TMP/$target"
 }
 download_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4c6995 gtk
-bash "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal
+bash "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m
 cp -f "$TMP/gtk/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-gtk-theme-COPYING 2>/dev/null || true
 download_extract WhiteSur-icon-theme 73d8040da51a9ed74e47c7366e7e9ff437601a5c icons
 bash "$TMP/icons/install.sh" -d /usr/share/icons -t default
@@ -65,6 +66,7 @@ download_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b curso
 bash "$TMP/cursors/install.sh"
 cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
 
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" /usr/lib/nova-aio/apply-app-icons
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" /usr/lib/nova-aio/apply-desktop-profile
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/configure-statusbar" /usr/lib/nova-aio/configure-statusbar
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/generate-assets.py" /usr/lib/nova-aio/generate-assets.py
@@ -72,30 +74,36 @@ install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-about.py" /u
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/panel-status" /usr/lib/nova-aio/panel-status
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/startup-chime" /usr/lib/nova-aio/startup-chime
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" /usr/lib/nova-aio/novaos-update-manager.py
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py" /usr/lib/nova-aio/nova-launchpad.py
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-compositor" /usr/lib/nova-aio/nova-compositor
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin" /usr/lib/nova-aio/disable-live-autologin
 
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg" /usr/share/backgrounds/nova/nova-wallpaper.svg
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg" /usr/share/icons/hicolor/scalable/apps/nova-finder.svg
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-about.svg" /usr/share/icons/hicolor/scalable/apps/nova-about.svg
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-menu.svg" /usr/share/icons/hicolor/scalable/apps/nova-menu.svg
+install -m 0644 "$ROOT"/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/*.svg /usr/share/icons/hicolor/scalable/apps/
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" /usr/share/applications/nova-finder.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-about.desktop" /usr/share/applications/nova-about.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-update.desktop" /usr/share/applications/nova-update.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop" /usr/share/applications/nova-launchpad.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-settings.desktop" /usr/share/applications/nova-settings.desktop
+/usr/lib/nova-aio/apply-app-icons
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" /usr/share/plank/themes/NOVA-Glass/dock.theme
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth" /usr/share/plymouth/themes/novaos/novaos.plymouth
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css" /usr/share/nova-aio/gtk.css
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" /usr/share/nova-aio/picom.conf
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" /usr/share/nova-aio/picom-fallback.conf
+install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf" /etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
+install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf" /etc/lightdm/lightdm-gtk-greeter.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-release" /etc/novaos-release
 install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-updater.conf" /etc/novaos-updater.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.service" /etc/systemd/system/novaos-update-check.service
 install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.timer" /etc/systemd/system/novaos-update-check.timer
+install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/nova-disable-live-autologin.service" /etc/systemd/system/nova-disable-live-autologin.service
 if [[ -f "$ROOT/config/includes.chroot/etc/novaos-build-commit" ]]; then
     install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-build-commit" /etc/novaos-build-commit
 elif command -v git >/dev/null 2>&1; then
     git -C "$ROOT" rev-parse HEAD > /etc/novaos-build-commit 2>/dev/null || true
 fi
 install -m 0644 "$ROOT/config/includes.chroot/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
-install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf" /etc/lightdm/lightdm-gtk-greeter.conf.d/99-nova-desktop.conf
 
 for file in nova-desktop-first-run.desktop nova-network.desktop nova-startup-sound.desktop; do
     install -m 0644 "$ROOT/config/includes.chroot/etc/xdg/autostart/$file" "/etc/xdg/autostart/$file"
@@ -123,6 +131,7 @@ EOF_ZRAM
 systemctl enable --now zramswap.service 2>/dev/null || true
 systemctl daemon-reload
 systemctl enable --now novaos-update-check.timer
+systemctl enable nova-disable-live-autologin.service
 systemctl enable fwupd.service 2>/dev/null || true
 systemctl enable NetworkManager 2>/dev/null || true
 
@@ -163,6 +172,6 @@ if [[ -S "/run/user/$USER_ID/bus" && -n "${DISPLAY:-}" ]]; then
 fi
 
 echo
-echo "NOVAOS instalado: barra superior, dock, menú global compatible, Wi-Fi, reloj, RAM y centro de componentes."
+echo "NOVAOS instalado: macOS-inspired menu bar, Finder, Launchpad, glass dock and login screen."
 echo "Plymouth y el sonido NOVA originales están instalados; reinicia para comprobar el splash y la sesión."
 echo "El menú global solo funciona en aplicaciones compatibles con AppMenu/GTK."
