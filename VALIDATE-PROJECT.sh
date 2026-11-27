@@ -59,7 +59,7 @@ for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \\
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report; do
   [[ -f "$script" ]] || continue
   if bash -n "$script"; then
