@@ -91,12 +91,29 @@ jobs:
       # Always publish diagnostics, even when live-build fails in a chroot hook.
       - name: Upload build diagnostics
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: NOVAOS-Build-Diagnostics-${{ github.run_number }}
           path: output/build.log
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Show build failure tail in job summary
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f output/build.log ]]; then
+            {
+              echo "## NOVAOS build diagnostics"
+              echo 'Last 120 log lines (artifact upload may be unavailable if quota is full):'
+              echo '~~~text'
+              tail -n 120 output/build.log
+              echo '~~~'
+            } >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "No output/build.log was generated." >> "${GITHUB_STEP_SUMMARY}"
+          fi
 
       - name: Upload ISO and checksum
         if: success()
