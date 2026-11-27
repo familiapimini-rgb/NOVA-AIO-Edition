@@ -72,6 +72,8 @@ jobs:
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    permissions:
+      contents: write
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -115,11 +117,76 @@ jobs:
             echo "No output/build.log was generated." >> "${GITHUB_STEP_SUMMARY}"
           fi
 
-      - name: Upload ISO and checksum
+      - name: Publish ISO and SHA-256 as a GitHub Release
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ISO="output/NOVA-AIO-Edition.iso"
+          CHECKSUM="output/NOVA-AIO-Edition.iso.sha256"
+          test -s "$ISO"
+          test -s "$CHECKSUM"
+          (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
+          LOCAL_SIZE="$(stat -c '%s' "$ISO")"
+          TAG="novaos-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
+
+          # Release assets live outside Actions artifact storage, so a full
+          # Actions quota cannot prevent users from downloading the ISO.
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ISO" "$CHECKSUM" --repo "$GH_REPO" --clobber
+          else
+            gh release create "$TAG" "$ISO" "$CHECKSUM" \
+              --repo "$GH_REPO" \
+              --target "$SOURCE_SHA" \
+              --title "NOVAOS ISO #${RUN_NUMBER} (intento ${RUN_ATTEMPT})" \
+              --notes "ISO compilada por GitHub Actions.\nCommit: ${SOURCE_SHA}\nEjecución: ${RUN_URL}\nSHA-256 incluido como archivo separado." \
+              --prerelease
+          fi
+
+          RELEASE_JSON="$(gh api "repos/${GH_REPO}/releases/tags/${TAG}")"
+          export NOVA_RELEASE_JSON="$RELEASE_JSON"
+          python3 - "$LOCAL_SIZE" <<'PY'
+          import json
+          import os
+          import sys
+
+          local_size = int(sys.argv[1])
+          release = json.loads(os.environ["NOVA_RELEASE_JSON"])
+          assets = {item["name"]: item for item in release.get("assets", [])}
+          iso_name = "NOVA-AIO-Edition.iso"
+          sha_name = iso_name + ".sha256"
+          if iso_name not in assets or sha_name not in assets:
+              raise SystemExit("ERROR: GitHub Release no contiene la ISO y su SHA-256.")
+          remote_size = int(assets[iso_name]["size"])
+          if remote_size != local_size:
+              raise SystemExit(
+                  f"ERROR: tamaño remoto {remote_size} != tamaño local {local_size}."
+              )
+          print("RELEASE VERIFIED:", release["html_url"])
+          print("ISO BYTES:", remote_size)
+          print("ISO DOWNLOAD:", assets[iso_name]["browser_download_url"])
+          PY
+          {
+            echo "## NOVAOS ISO publicada"
+            echo "- Release: `$(gh api "repos/${GH_REPO}/releases/tags/${TAG}" --jq .html_url)`"
+            echo "- Archivo: `NOVA-AIO-Edition.iso` (${LOCAL_SIZE} bytes)"
+            echo "- Commit: `${SOURCE_SHA}`"
+            echo "- Integridad local: SHA-256 verificado antes de publicar."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ISO and checksum (optional Actions artifact)
         if: success()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-AIO-ISO
+          name: NOVA-AIO-ISO-${{ github.run_number }}-${{ github.run_attempt }}
           path: |
             output/NOVA-AIO-Edition.iso
             output/NOVA-AIO-Edition.iso.sha256
