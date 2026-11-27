@@ -41,6 +41,39 @@ fi
 rm -rf "$squash_test_dir"
 trap - EXIT
 
+# Validate the exact helper that Calamares executes at the final GRUB stage.
+# Catch missing files or commands while producing the ISO, before deployment.
+CALAMARES_BOOT_HELPER="/usr/share/calamares/helpers/calamares-bootloader-config"
+if [ ! -x "$CALAMARES_BOOT_HELPER" ]; then
+    echo "ERROR: falta el helper ejecutable $CALAMARES_BOOT_HELPER (calamares-settings-debian)." >&2
+    exit 1
+fi
+if ! bash -n "$CALAMARES_BOOT_HELPER"; then
+    echo "ERROR: el helper de GRUB de Calamares tiene sintaxis inválida." >&2
+    exit 1
+fi
+for tool in chroot mount grep awk sed apt-get update-grub; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "ERROR: Calamares necesita la herramienta $tool para instalar GRUB." >&2
+        exit 1
+    fi
+done
+for pkg in calamares calamares-settings-debian grub-common grub2-common \
+           grub-efi-amd64-bin grub-pc-bin efibootmgr squashfs-tools; do
+    pkg_status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
+    if [ "$pkg_status" != "install ok installed" ]; then
+        echo "ERROR: el paquete requerido para Calamares/GRUB no está instalado: $pkg." >&2
+        exit 1
+    fi
+done
+for pkg in grub-efi grub-pc; do
+    if ! apt-cache show "$pkg" 2>/dev/null | grep -q "^Package: $pkg$"; then
+        echo "ERROR: APT no encuentra el paquete $pkg que usa el helper de Calamares." >&2
+        exit 1
+    fi
+done
+echo "CALAMARES BOOTLOADER PREFLIGHT OK: helper, sintaxis, GRUB BIOS/UEFI y dependencias."
+
 # APT lists and downloaded .deb files are not useful in the final read-only Live image.
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 exit 0
