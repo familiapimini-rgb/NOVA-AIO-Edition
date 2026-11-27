@@ -5,7 +5,7 @@ FAIL=0
 
 required=(
   build.sh install-nova-desktop.sh nova-debug.sh
-  README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md
+  README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md NOVAOS-ULTIMATE.md
   config/package-lists/nova-aio.list.chroot
   config/archives/nova-backports.list.chroot
   config/archives/nova-backports.pref.chroot
@@ -78,6 +78,45 @@ for script in "$ROOT"/config/includes.chroot/usr/lib/nova-aio/*.py; do
   fi
 done
 find "$ROOT" -type d -name __pycache__ -prune -exec rm -rf {} +
+
+# ShellCheck: gate fatal/parser errors; style-level warnings remain advisory.
+if ! command -v shellcheck >/dev/null 2>&1; then
+  echo "FALTA HERRAMIENTA: shellcheck"
+  FAIL=1
+else
+  while IFS= read -r -d '' script; do
+    if shellcheck --severity=error "$script"; then
+      echo "SHELLCHECK OK: ${script#$ROOT/}"
+    else
+      FAIL=1
+    fi
+  done < <(find "$ROOT" -type f \( -name '*.sh' -o -name '*.hook.chroot' \) -print0)
+fi
+
+# Validate launchers with the freedesktop desktop-entry parser.
+if ! command -v desktop-file-validate >/dev/null 2>&1; then
+  echo "FALTA HERRAMIENTA: desktop-file-validate"
+  FAIL=1
+else
+  while IFS= read -r -d '' desktop; do
+    if desktop-file-validate "$desktop"; then
+      echo "DESKTOP OK: ${desktop#$ROOT/}"
+    else
+      FAIL=1
+    fi
+  done < <(find "$ROOT/config" -type f -name "*.desktop" -print0)
+fi
+
+# Duplicate package names are usually accidental and make the image harder to audit.
+PKG_LIST="$ROOT/config/package-lists/nova-aio.list.chroot"
+DUPLICATE_PACKAGES="$(awk 'NF && $1 !~ /^#/ {print $1}' "$PKG_LIST" | sort | uniq -d)"
+if [[ -n "$DUPLICATE_PACKAGES" ]]; then
+  echo "PAQUETES DUPLICADOS:"
+  printf '%s\n' "$DUPLICATE_PACKAGES"
+  FAIL=1
+else
+  echo "PACKAGE LIST OK: sin paquetes duplicados."
+fi
 
 # Run the real asset generator in an isolated temporary directory and verify
 # the 101 progress frames, centered bar geometry and startup sound output.
