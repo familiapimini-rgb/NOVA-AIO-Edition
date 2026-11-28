@@ -4,12 +4,12 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "$0")/.." && pwd)"
-ISO="$1"
+ISO=""
+if (( $# > 0 )); then ISO="$1"; fi
 if [[ -z "$ISO" ]]; then ISO="$ROOT/output/NOVA-AIO-Edition.iso"; fi
-REPORT="$NOVA_LIVE_REPORT"
-if [[ -z "$REPORT" ]]; then REPORT="$ROOT/output/live-parity-report.txt"; fi
+if [[ -v NOVA_LIVE_REPORT ]]; then REPORT="$NOVA_LIVE_REPORT"; else REPORT="$ROOT/output/live-parity-report.txt"; fi
 TMP_BASE=/tmp
-if [[ -n "$TMPDIR" ]]; then TMP_BASE="$TMPDIR"; fi
+if [[ -v TMPDIR && -n "$TMPDIR" ]]; then TMP_BASE="$TMPDIR"; fi
 TMP="$(mktemp -d "$TMP_BASE/nova-live-test.XXXXXX")"
 ROOTFS="$TMP/rootfs"
 mkdir -p "$(dirname "$REPORT")"
@@ -28,7 +28,9 @@ echo "ISO: $ISO"
 [[ -s "$ISO" ]] || fail "No existe una ISO no vacía: $ISO"
 
 for tool in file xorriso unsquashfs sha256sum python3; do need "$tool"; done
-file "$ISO" | tee -a "$REPORT" | grep -q 'ISO 9660' || fail "El archivo no es una ISO 9660."
+file "$ISO" > "$TMP/fileinfo.txt"
+cat "$TMP/fileinfo.txt" | tee -a "$REPORT"
+grep -q 'ISO 9660' "$TMP/fileinfo.txt" || fail "El archivo no es una ISO 9660."
 pass "Imagen ISO 9660 reconocida"
 
 CHECKSUM="$ISO.sha256"
