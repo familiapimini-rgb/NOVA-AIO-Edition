@@ -181,26 +181,34 @@ if icons and all((built_icons / icon.name).is_file() for icon in icons):
 # Calamares must unpack this exact Live SquashFS into the installed root.
 settings = rootfs / "etc/calamares/settings.conf"
 unpackfs = rootfs / "etc/calamares/modules/unpackfs.conf"
+packages = rootfs / "etc/calamares/modules/packages.conf"
 if not settings.is_file():
     fail("Falta /etc/calamares/settings.conf.")
 elif not unpackfs.is_file():
     fail("Falta /etc/calamares/modules/unpackfs.conf.")
+elif not packages.is_file():
+    fail("Falta /etc/calamares/modules/packages.conf.")
 else:
     settings_lines = [
         line.split("#", 1)[0].strip()
         for line in settings.read_text(errors="replace").splitlines()
     ]
     settings_enabled = any(line == "- unpackfs" for line in settings_lines)
+    packages_enabled = any(line == "- packages" for line in settings_lines)
     unpack_text = unpackfs.read_text(errors="replace")
     source_ok = 'source: "/run/live/medium/live/filesystem.squashfs"' in unpack_text
     type_ok = 'sourcefs: "squashfs"' in unpack_text
     destination_ok = 'destination: ""' in unpack_text
-    if not settings_enabled:
-        fail("Calamares settings.conf no ejecuta el módulo unpackfs.")
+    packages_text = packages.read_text(errors="replace")
+    cleanup_ok = all(token in packages_text for token in ("live-boot", "live-config", "calamares-settings-debian"))
+    if not settings_enabled or not packages_enabled:
+        fail("Calamares no programa los módulos unpackfs y packages.")
     elif not source_ok or not type_ok or not destination_ok:
         fail("Calamares unpackfs no instala el filesystem.squashfs Live completo en la raíz destino.")
+    elif not cleanup_ok:
+        fail("Calamares no contiene la limpieza de paquetes específicos de la sesión Live.")
     else:
-        passed("Calamares unpackfs despliega el mismo /run/live/medium/live/filesystem.squashfs en /")
+        passed("Calamares despliega la misma raíz Live con unpackfs y retira componentes exclusivos de Live")
 
 helper = rootfs / "usr/share/calamares/helpers/calamares-bootloader-config"
 if not helper.is_file() or not helper.stat().st_mode & 0o111:
