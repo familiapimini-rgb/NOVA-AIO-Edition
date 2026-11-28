@@ -167,6 +167,7 @@ jobs:
         shell: bash
         env:
           NOVA_LIVE_REPORT: output/live-parity-report.txt
+          NOVA_EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -Eeuo pipefail
           chmod +x scripts/test-live-image.sh
