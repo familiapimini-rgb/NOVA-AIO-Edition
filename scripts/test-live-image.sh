@@ -232,8 +232,6 @@ else:
     actual_commit = commit_file.read_text(errors="replace").strip()
     if expected_commit and actual_commit != expected_commit:
         fail("La ISO fue creada desde otro commit: " + actual_commit)
-    elif expected_commit and actual_commit != expected_commit:
-        fail("El commit incluido en la ISO no coincide con el commit verificado.")
     elif not actual_commit:
         fail("El identificador de commit incluido en la ISO está vacío.")
     else:
