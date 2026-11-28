@@ -123,7 +123,18 @@ chmod 0755 /usr/lib/nova-aio/apply-app-icons
 /usr/lib/nova-aio/apply-app-icons
 
 if download_and_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b cursors; then
-    bash "$TMP/cursors/install.sh" || true
+    # The upstream installer copies its relative ./dist directory. Run it
+    # from the extracted repository, not from live-build's chroot working dir.
+    if [[ -d "$TMP/cursors/dist/cursors" ]]; then
+        if (cd "$TMP/cursors" && bash ./install.sh) && \
+           [[ -d /usr/share/icons/WhiteSur-cursors/cursors ]]; then
+            echo "NOVA: WhiteSur cursor theme installed successfully."
+        else
+            echo "NOVA: optional WhiteSur cursor install failed; the desktop profile will use its safe fallback." >&2
+        fi
+    else
+        echo "NOVA: WhiteSur cursor archive has no dist/cursors; the desktop profile will use its safe fallback." >&2
+    fi
     mkdir -p /usr/share/doc/nova-aio-theme-licenses
     cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
 fi
