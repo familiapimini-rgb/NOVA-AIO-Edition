@@ -502,12 +502,12 @@ if grep -q "class_g = 'Xfce4-panel'" "$ROOT/config/includes.chroot/usr/share/nov
    ! grep -q 'background-alpha" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q 'enter-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q 'leave-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: hay transparencia fuera de la superficie del NOVA Glass Dock."
+  echo "ERROR: Picom no debe forzar opacidad independiente para el Dock o la barra Glass."
   FAIL=1
 fi
 
-if ! grep -Fq 'background-color: #0d1627;' "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"; then
-  echo "ERROR: el panel superior sigue usando un fondo semitransparente."
+if ! grep -Fq 'background-color: rgba(13,22,39,.56);' "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"; then
+  echo "ERROR: falta la superficie Glass translúcida de la barra superior."
   FAIL=1
 fi
 if ! grep -q 'TopPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" || \
