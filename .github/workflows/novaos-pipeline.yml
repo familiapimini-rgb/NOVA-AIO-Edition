@@ -1,4 +1,4 @@
-name: NOVAOS — Validate, Build, and Verify Live ISO
+name: NOVAOS — Validate, Build, Verify, and Publish Live ISO
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ on:
       - '.github/workflows/**'
       - '*.md'
 
-# Do not cancel a running ISO build: later commits queue behind the current run.
+# Keep each complete ISO test intact; do not cancel a running build.
 concurrency:
   group: novaos-live-pipeline-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
@@ -63,24 +63,24 @@ jobs:
         run: |
           sudo update-cracklib
           test -s /var/cache/cracklib/cracklib_dict.pwd
-          printf 'nova-password-dictionary-check\n' | cracklib-check
+          printf 'nova-password-dictionary-check\\n' | cracklib-check
 
       - name: Validate workflow YAML syntax
         run: |
           ruby -e 'require "yaml"; YAML.load_file(".github/workflows/novaos-pipeline.yml", aliases: true); puts "Workflow YAML syntax OK"'
 
-  build:
-    name: Build Debian 13 hybrid Live ISO
+  build-and-verify:
+    name: Build ISO, verify Live filesystem, and publish test candidate
     needs: validate
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 240
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout exact source revision
         uses: actions/checkout@v4
 
-      - name: Build and run build-time checks inside Debian 13
+      - name: Build Debian 13 ISO and verify build checksum
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -105,63 +105,12 @@ jobs:
               (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
             '
 
-      - name: Upload diagnostics even if the build fails
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVAOS-Build-Diagnostics-${{ github.run_number }}-${{ github.run_attempt }}
-          path: output/build.log
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Add build log tail to job summary
-        if: always()
-        shell: bash
-        run: |
-          {
-            echo "## NOVAOS build diagnostics"
-            if [[ -s output/build.log ]]; then
-              echo "---- build log ----"
-              tail -n 160 output/build.log
-            else
-              echo "No output/build.log was created."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload candidate ISO for independent Live verification
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVAOS-Live-Candidate-${{ github.run_number }}-${{ github.run_attempt }}
-          path: |
-            output/NOVA-AIO-Edition.iso
-            output/NOVA-AIO-Edition.iso.sha256
-            output/build.log
-          if-no-files-found: error
-          retention-days: 14
-
-  verify-live:
-    name: Inspect ISO, extract Live root, and verify installed parity
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - name: Checkout the exact source revision used by the build
-        uses: actions/checkout@v4
-
-      - name: Download candidate built by this same workflow run
-        uses: actions/download-artifact@v4
-        with:
-          name: NOVAOS-Live-Candidate-${{ github.run_number }}-${{ github.run_attempt }}
-          path: output
-
-      - name: Install ISO and SquashFS inspection tools
+      - name: Install tools for independent ISO and SquashFS inspection
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xorriso squashfs-tools file
 
-      - name: Verify BIOS/UEFI boot entries, checksum, packages, Calamares, and desktop parity
+      - name: Verify BIOS, UEFI, Live root, packages, Calamares, and desktop parity
         shell: bash
         env:
           NOVA_LIVE_REPORT: output/live-parity-report.txt
@@ -171,52 +120,28 @@ jobs:
           chmod +x scripts/test-live-image.sh
           ./scripts/test-live-image.sh output/NOVA-AIO-Edition.iso
 
-      - name: Publish Live parity report even on failure
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVAOS-Live-Parity-Report-${{ github.run_number }}-${{ github.run_attempt }}
-          path: output/live-parity-report.txt
-          if-no-files-found: ignore
-          retention-days: 30
-
-      - name: Add Live parity report to job summary
+      - name: Add build and Live verification results to job summary
         if: always()
         shell: bash
         run: |
           {
-            echo "## NOVAOS Live / installed parity"
+            echo "## NOVAOS ISO build and Live verification"
+            if [[ -s output/build.log ]]; then
+              echo "### Build log (last 120 lines)"
+              tail -n 120 output/build.log
+            else
+              echo "No output/build.log was created."
+            fi
             if [[ -s output/live-parity-report.txt ]]; then
+              echo "### Live / installed parity report"
               cat output/live-parity-report.txt
             else
-              echo "The parity script did not produce a report."
+              echo "Live parity report was not produced."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-  publish-release:
-    name: Publish verified ISO release
-    needs: verify-live
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - name: Download the candidate already verified by the previous job
-        uses: actions/download-artifact@v4
-        with:
-          name: NOVAOS-Live-Candidate-${{ github.run_number }}-${{ github.run_attempt }}
-          path: output
-
-      - name: Verify checksum again before publishing
-        run: |
-          set -Eeuo pipefail
-          test -s output/NOVA-AIO-Edition.iso
-          test -s output/NOVA-AIO-Edition.iso.sha256
-          (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
-
-      - name: Publish prerelease ISO only after Live parity passes
+      - name: Publish prerelease ISO after automated Live verification
+        if: success() && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -224,25 +149,38 @@ jobs:
           RUN_NUMBER: ${{ github.run_number }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         shell: bash
         run: |
           set -Eeuo pipefail
           ISO="output/NOVA-AIO-Edition.iso"
           CHECKSUM="output/NOVA-AIO-Edition.iso.sha256"
-          TAG="novaos-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
-          LOCAL_SIZE="$(stat -c '%s' "$ISO")"
+          REPORT="output/live-parity-report.txt"
+          test -s "$ISO"
+          test -s "$CHECKSUM"
+          test -s "$REPORT"
+          (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
 
-          gh release create "$TAG" "$ISO" "$CHECKSUM" \
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            TAG="novaos-pr-${PR_NUMBER}-run-${RUN_NUMBER}-${RUN_ATTEMPT}"
+            TITLE="NOVAOS test ISO — PR #${PR_NUMBER}, build #${RUN_NUMBER}"
+          else
+            TAG="novaos-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
+            TITLE="NOVAOS verified Live ISO #${RUN_NUMBER}"
+          fi
+
+          gh release create "$TAG" "$ISO" "$CHECKSUM" "$REPORT" \
             --repo "$GH_REPO" \
             --target "$SOURCE_SHA" \
-            --title "NOVAOS verified Live ISO #${RUN_NUMBER}" \
-            --notes "NOVAOS Debian 13 Live ISO. Source commit: ${SOURCE_SHA}. Actions run: ${RUN_URL}. ISO/Calamares parity checks passed. Physical hardware certification remains a separate step." \
+            --title "$TITLE" \
+            --notes "NOVAOS Debian 13 amd64 test candidate. Source commit: $SOURCE_SHA. Automated ISO, BIOS/UEFI, Live filesystem, package, Calamares, and desktop-parity checks passed. Physical boot, peripheral, performance, and compatibility tests on real computers are still required; this is not universal hardware certification. Actions run: $RUN_URL" \
             --prerelease
 
-          echo "## NOVAOS ISO publicada tras superar la validación Live" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Release: https://github.com/${GH_REPO}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- ISO: ${LOCAL_SIZE} bytes" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Commit: ${SOURCE_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          echo "## NOVAOS test ISO published" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Release: https://github.com/$GH_REPO/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ISO size: $(stat -c '%s bytes' "$ISO")" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Source commit: $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
-# Failed/cancelled runs are intentionally retained: their logs are required
-# to diagnose build and hardware-compatibility regressions.
+# No Actions artifacts are uploaded: the ISO stays in the same runner workspace
+# from build through Live verification and is published only after all checks pass.
