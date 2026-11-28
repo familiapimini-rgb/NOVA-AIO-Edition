@@ -19,6 +19,7 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
   config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py
+  scripts/install-nova-magic-lamp.sh
   config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
   config/includes.chroot/usr/lib/nova-aio/generate-assets.py
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
@@ -62,6 +63,7 @@ for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor \
+              "$ROOT"/scripts/install-nova-magic-lamp.sh \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report; do
   [[ -f "$script" ]] || continue
@@ -191,7 +193,7 @@ assert seat.get("Seat:*", "allow-guest") == "false"
 print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
 PY
 
-for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin grub-pc-bin efibootmgr os-prober util-linux util-linux-extra squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
+for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin grub-pc-bin efibootmgr os-prober util-linux util-linux-extra squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom wmctrl lightdm lightdm-gtk-greeter \
            accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
            plymouth python3-tk python3-pil xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
