@@ -124,16 +124,36 @@ else
   echo "PACKAGE LIST OK: sin paquetes duplicados."
 fi
 
-# The ISO may only be published after the independent Live acceptance job succeeds.
+# Keep build, Live inspection, and publication in one runner workspace.
+# This avoids Actions artifact storage quotas while preserving strict gate order.
 WORKFLOW="$ROOT/.github/workflows/novaos-pipeline.yml"
-for job in "validate:" "build:" "verify-live:" "publish-release:"; do
+for job in "validate:" "build-and-verify:"; do
   if ! grep -Fq "  $job" "$WORKFLOW"; then
     echo "ERROR: falta la etapa CI $job"
     FAIL=1
   fi
 done
-if ! grep -q "needs: verify-live" "$WORKFLOW" || ! grep -q "NOVAOS-Live-Parity-Report-" "$WORKFLOW" || ! grep -q "NOVA_EXPECTED_COMMIT" "$WORKFLOW"; then
-  echo "ERROR: la publicación no está vinculada a la verificación del Live y al commit fuente."
+
+BUILD_STEP="$(grep -nF 'name: Build Debian 13 ISO and verify build checksum' "$WORKFLOW" | head -n1 | cut -d: -f1)"
+VERIFY_STEP="$(grep -nF 'name: Verify BIOS, UEFI, Live root, packages, Calamares, and desktop parity' "$WORKFLOW" | head -n1 | cut -d: -f1)"
+PUBLISH_STEP="$(grep -nF 'name: Publish prerelease ISO after automated Live verification' "$WORKFLOW" | head -n1 | cut -d: -f1)"
+if [[ -z "$BUILD_STEP" || -z "$VERIFY_STEP" || -z "$PUBLISH_STEP" ]] ||
+   (( BUILD_STEP >= VERIFY_STEP || VERIFY_STEP >= PUBLISH_STEP )); then
+  echo "ERROR: el pipeline debe compilar, verificar el Live y publicar en ese orden."
+  FAIL=1
+fi
+
+if ! grep -q "NOVA_EXPECTED_COMMIT" "$WORKFLOW" ||
+   ! grep -q "scripts/test-live-image.sh" "$WORKFLOW" ||
+   ! grep -q "gh release create" "$WORKFLOW" ||
+   ! grep -q "if: success()" "$WORKFLOW" ||
+   ! grep -q -- "--prerelease" "$WORKFLOW"; then
+  echo "ERROR: la publicación no está protegida por pruebas Live, commit fuente y éxito del trabajo."
+  FAIL=1
+fi
+
+if grep -Eq "actions/(upload|download)-artifact@" "$WORKFLOW"; then
+  echo "ERROR: el ISO no debe depender de Actions artifacts y su cuota de almacenamiento."
   FAIL=1
 fi
 if grep -Eqi "delete_workflow_run|delete.*workflow.*run|cleanup-history" "$WORKFLOW"; then
