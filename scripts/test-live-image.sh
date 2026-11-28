@@ -111,7 +111,7 @@ required_packages = {
     "lightdm", "lightdm-gtk-greeter", "network-manager", "pipewire-pulse",
     "nemo", "firefox-esr", "calamares", "calamares-settings-debian",
     "squashfs-tools", "grub-pc-bin", "grub-efi-amd64-bin",
-    "cracklib-runtime", "zram-tools",
+    "cracklib-runtime", "zram-tools", "librsvg2-common",
 }
 missing_required = sorted(required_packages - installed)
 if missing_required:
@@ -128,6 +128,7 @@ parity_files = [
     "usr/lib/nova-aio/nova-compositor",
     "usr/lib/nova-aio/nova-effects-center.py",
     "usr/lib/nova-aio/nova-launchpad.py",
+    "usr/lib/nova-aio/nova-wallpaper-chooser.py",
     "usr/lib/nova-aio/nova-about.py",
     "usr/lib/nova-aio/nova-hardware-report",
     "usr/share/nova-aio/gtk.css",
@@ -145,6 +146,13 @@ parity_files = [
     "etc/lightdm/lightdm.conf.d/50-nova-live.conf",
     "etc/lightdm/lightdm.conf.d/60-nova-greeter.conf",
     "etc/lightdm/lightdm-gtk-greeter.conf",
+    "var/lib/lightdm/.config/gtk-3.0/gtk.css",
+    "usr/share/applications/nova-wallpaper-chooser.desktop",
+    "usr/share/backgrounds/nova/nova-river.svg",
+    "usr/share/backgrounds/nova/nova-coast.svg",
+    "usr/share/backgrounds/nova/nova-waterfall.svg",
+    "usr/share/backgrounds/nova/nova-lake.svg",
+    "usr/share/backgrounds/nova/nova-dunes.svg",
     "etc/systemd/system/nova-disable-live-autologin.service",
     "etc/xdg/autostart/nova-desktop-first-run.desktop",
     "etc/skel/Desktop/Instalar-NOVA.desktop",

@@ -19,6 +19,14 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
   config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py
+  config/includes.chroot/usr/lib/nova-aio/nova-wallpaper-chooser.py
+  config/includes.chroot/usr/share/applications/nova-wallpaper-chooser.desktop
+  config/includes.chroot/var/lib/lightdm/.config/gtk-3.0/gtk.css
+  config/includes.chroot/usr/share/backgrounds/nova/nova-river.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-coast.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-waterfall.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-lake.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-dunes.svg
   scripts/install-nova-magic-lamp.sh
   scripts/nova-idle-snapshot.sh scripts/test-live-image.sh
   config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
@@ -218,7 +226,9 @@ greeter = configparser.RawConfigParser()
 greeter.read(greeter_path)
 indicators = greeter.get("greeter", "indicators")
 assert "~spacer;~clock;~spacer" in indicators
-assert greeter.get("greeter", "position") == "50% 76%"
+assert greeter.get("greeter", "position") == "50% 78%"
+assert greeter.get("greeter", "background") == "/usr/share/backgrounds/nova/nova-river.svg"
+assert greeter.get("greeter", "clock-format") == "%H:%M"
 assert not greeter.getboolean("greeter", "hide-user-image")
 assert greeter.getboolean("greeter", "round-user-image")
 
@@ -228,12 +238,16 @@ seat.read(seat_path)
 assert seat.get("Seat:*", "greeter-session") == "lightdm-gtk-greeter"
 assert seat.get("Seat:*", "greeter-hide-users") == "false"
 assert seat.get("Seat:*", "allow-guest") == "false"
-print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
+print("LIGHTDM CONFIG OK: large centered clock, scenic background and lower login")
+greeter_css = root / "config/includes.chroot/var/lib/lightdm/.config/gtk-3.0/gtk.css"
+for selector in ("#panel_window", "#clock_menuitem", "#login_window", "#user_image_border", "#login_window .entry"):
+    assert selector in greeter_css.read_text(), f"greeter CSS missing {selector}"
+print("LIGHTDM GLASS CSS OK: transparent panel, large clock, circular avatar and password styling")
 PY
 
 for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin grub-pc-bin efibootmgr os-prober util-linux util-linux-extra squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom wmctrl lightdm lightdm-gtk-greeter \
            accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
-           plymouth python3-tk python3-pil xfce4-appmenu-plugin \
+           plymouth python3-tk python3-pil librsvg2-common xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
     echo "FALTA PAQUETE: $pkg"
@@ -317,8 +331,12 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
-if ! grep -q 'NOVAOS Desktop v12 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: no está instalado el perfil de escritorio v12."
+if ! grep -q 'NOVAOS Desktop v13 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: no está instalado el perfil de escritorio v13."
+  FAIL=1
+fi
+if ! grep -q 'nova-river.svg' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || ! grep -q 'nova-coast.svg' "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-wallpaper-chooser.py"; then
+  echo "ERROR: falta la persistencia de fondos seleccionables."
   FAIL=1
 fi
 if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q -- '-m' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
@@ -333,7 +351,7 @@ if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.c
   echo "ERROR: no se regenera/verifica la base de diccionario del instalador."
   FAIL=1
 fi
-if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-effects-center.py' "$ROOT/install-nova-desktop.sh"; then
+if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-effects-center.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-wallpaper-chooser.py' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no copia todos los componentes gráficos."
   FAIL=1
 fi

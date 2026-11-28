@@ -172,11 +172,13 @@ chmod 0755 /usr/lib/nova-aio/panel-status
 chmod 0755 /usr/lib/nova-aio/startup-chime
 chmod 0755 /usr/lib/nova-aio/novaos-update-manager.py
 chmod 0755 /usr/lib/nova-aio/nova-launchpad.py
+chmod 0755 /usr/lib/nova-aio/nova-wallpaper-chooser.py
 chmod 0755 /usr/lib/nova-aio/nova-compositor
 chmod 0755 /usr/lib/nova-aio/disable-live-autologin
 systemctl enable novaos-update-check.timer 2>/dev/null || true
 chmod 0755 /etc/xdg/autostart/nova-desktop-first-run.desktop 2>/dev/null || true
-mkdir -p /usr/share/nova-aio /etc/lightdm
+mkdir -p /usr/share/nova-aio /etc/lightdm /var/lib/lightdm/.config/gtk-3.0
+chown lightdm:lightdm /var/lib/lightdm/.config/gtk-3.0/gtk.css 2>/dev/null || true
 systemctl enable nova-disable-live-autologin.service 2>/dev/null || true
 printf '%s\n' 'Desktop profile: macOS-inspired NOVA Glass + WhiteSur + LightDM GTK Greeter' >> /usr/share/nova-aio/release
 exit 0

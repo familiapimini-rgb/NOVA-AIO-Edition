@@ -113,7 +113,7 @@ jobs:
       - name: Verify BIOS, UEFI, Live root, packages, Calamares, and desktop parity
         shell: bash
         env:
-          NOVA_LIVE_REPORT: output/live-parity-report.txt
+          NOVA_LIVE_REPORT: ${{ runner.temp }}/nova-live-parity-report.txt
           NOVA_EXPECTED_COMMIT: ${{ github.sha }}
         run: |
           set -Eeuo pipefail
@@ -132,9 +132,9 @@ jobs:
             else
               echo "No output/build.log was created."
             fi
-            if [[ -s output/live-parity-report.txt ]]; then
+            if [[ -s "$RUNNER_TEMP/nova-live-parity-report.txt" ]]; then
               echo "### Live / installed parity report"
-              cat output/live-parity-report.txt
+              cat "$RUNNER_TEMP/nova-live-parity-report.txt"
             else
               echo "Live parity report was not produced."
             fi
@@ -156,7 +156,7 @@ jobs:
           set -Eeuo pipefail
           ISO="output/NOVA-AIO-Edition.iso"
           CHECKSUM="output/NOVA-AIO-Edition.iso.sha256"
-          REPORT="output/live-parity-report.txt"
+          REPORT="${RUNNER_TEMP}/nova-live-parity-report.txt"
           test -s "$ISO"
           test -s "$CHECKSUM"
           test -s "$REPORT"

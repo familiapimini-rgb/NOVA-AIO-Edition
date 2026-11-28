@@ -36,14 +36,14 @@ apt-get install -y --no-install-recommends \
     network-manager network-manager-gnome nm-connection-editor wpasupplicant \
     python3 python3-tk python3-pil plymouth plymouth-themes \
     appmenu-registrar appmenu-gtk3-module wmctrl xdotool firefox-esr mesa-utils \
-    zram-tools xdg-utils pciutils usbutils vulkan-tools fwupd
+    librsvg2-common zram-tools xdg-utils pciutils usbutils vulkan-tools fwupd
 
 install -d -m 0755 \
     /usr/share/backgrounds/nova \
     /usr/share/icons/hicolor/scalable/apps \
     /usr/lib/nova-aio /usr/share/applications \
     /usr/share/plank/themes/NOVA-Glass \
-    /usr/share/doc/nova-aio-theme-licenses \
+    /usr/share/doc/nova-aio-theme-licenses /var/lib/lightdm/.config/gtk-3.0 \
     /usr/share/plymouth/themes/novaos /usr/share/sounds/novaos \
     /usr/share/nova-aio /etc/xdg/autostart /etc/plymouth \
     /etc/systemd/system /etc/lightdm/lightdm.conf.d
@@ -77,9 +77,10 @@ install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-man
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py" /usr/lib/nova-aio/nova-launchpad.py
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-compositor" /usr/lib/nova-aio/nova-compositor
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py" /usr/lib/nova-aio/nova-effects-center.py
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-wallpaper-chooser.py" /usr/lib/nova-aio/nova-wallpaper-chooser.py
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin" /usr/lib/nova-aio/disable-live-autologin
 
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg" /usr/share/backgrounds/nova/nova-wallpaper.svg
+install -m 0644 "$ROOT"/config/includes.chroot/usr/share/backgrounds/nova/nova-*.svg /usr/share/backgrounds/nova/
 install -m 0644 "$ROOT"/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/*.svg /usr/share/icons/hicolor/scalable/apps/
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" /usr/share/applications/nova-finder.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-about.desktop" /usr/share/applications/nova-about.desktop
@@ -87,6 +88,9 @@ install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-update
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop" /usr/share/applications/nova-launchpad.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-settings.desktop" /usr/share/applications/nova-settings.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-effects.desktop" /usr/share/applications/nova-effects.desktop
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-wallpaper-chooser.desktop" /usr/share/applications/nova-wallpaper-chooser.desktop
+install -m 0644 "$ROOT/config/includes.chroot/var/lib/lightdm/.config/gtk-3.0/gtk.css" /var/lib/lightdm/.config/gtk-3.0/gtk.css
+chown lightdm:lightdm /var/lib/lightdm/.config/gtk-3.0/gtk.css 2>/dev/null || true
 /usr/lib/nova-aio/apply-app-icons
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" /usr/share/plank/themes/NOVA-Glass/dock.theme
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth" /usr/share/plymouth/themes/novaos/novaos.plymouth

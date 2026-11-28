@@ -77,6 +77,7 @@ libglib2.0-bin
 libxml2-utils
 gtk2-engines-murrine
 gtk2-engines-pixbuf
+librsvg2-common
 arc-theme
 papirus-icon-theme
 fonts-inter
