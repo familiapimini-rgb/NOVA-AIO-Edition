@@ -20,7 +20,7 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
   config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py
   scripts/install-nova-magic-lamp.sh
-  scripts/nova-idle-snapshot.sh
+  scripts/nova-idle-snapshot.sh scripts/test-live-image.sh
   config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
   config/includes.chroot/usr/lib/nova-aio/generate-assets.py
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
