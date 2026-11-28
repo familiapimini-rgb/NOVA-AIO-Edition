@@ -303,8 +303,8 @@ if ! grep -q 'wmctrl' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no incluye wmctrl para comprobar el gestor Compiz."
   FAIL=1
 fi
-if ! grep -q 'compiz' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual no incluye Compiz para Magic Lamp."
+if [[ ! -x "$ROOT/scripts/install-nova-magic-lamp.sh" ]] || ! grep -q 'compiz' "$ROOT/scripts/install-nova-magic-lamp.sh"; then
+  echo "ERROR: no existe el instalador opcional de Magic Lamp/Compiz."
   FAIL=1
 fi
 if ! grep -q 'nova-disable-live-autologin.service' "$ROOT/install-nova-desktop.sh"; then
