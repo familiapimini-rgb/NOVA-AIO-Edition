@@ -5,9 +5,16 @@ NOVAOS es un sistema independiente basado en Debian 13 Trixie amd64, XFCE y Plan
 ## Escritorio
 - Barra superior NOVA con menú AppMenu/GTK compatible, bandeja, Wi-Fi, audio, reloj y memoria disponible.
 - Dock Plank horizontal, centrado, translúcido, con ampliación de iconos, rebote y ocultación inteligente.
-- NOVA Finder (Thunar), Launchpad, Terminal, Firefox, ajustes y centro de componentes.
+- NOVA Finder (Nemo), Launchpad, Terminal, Firefox, ajustes, NOVA Effects y centro de componentes.
 - WhiteSur, Inter, wallpaper NOVA original, LightDM y Plymouth con logo y animación propios.
 - Atajos Super+E Finder, Super+Enter Terminal, Super+Espacio Launchpad, Super+L bloqueo, Super+Q cerrar y Super+Shift+3/4 capturas.
+
+## NOVA Effects: apariencia y rendimiento adaptativos
+NOVA Effects añade perfiles Automático, Cristal, Equilibrado y Compatibilidad. Automático selecciona desenfoque dual-kawase con GLX acelerado y al menos 8 GiB de RAM; usa Equilibrado entre 4 y 8 GiB si hay aceleración; y recurre a XRender/XFWM en equipos modestos o sin aceleración directa. El perfil Cristal se puede solicitar manualmente, pero vuelve a un modo seguro si Picom/GLX no arranca. Magic Lamp de Compiz sigue disponible como opción avanzada cuando sus componentes y configuración existen.
+
+El perfil Cristal limita el desenfoque a superficies translúcidas; no añade una banda borrosa fija al borde inferior ni difumina el escritorio completo. Los controladores, firmware, NetworkManager, audio, instalación y diagnóstico de hardware no se eliminan para reducir consumo.
+
+La documentación técnica, los criterios de detección y el protocolo de medición están en [NOVA-PERFORMANCE-AND-GLASS.md](NOVA-PERFORMANCE-AND-GLASS.md). Los umbrales son reglas iniciales conservadoras, no resultados de benchmark; deben validarse en equipos reales.
 
 ## NOVA Update
 Centro gráfico que muestra versiones NOVAOS, Debian y kernel, busca paquetes del sistema, kernel, firmware, Mesa y drivers, comprueba firmware compatible mediante fwupd y consulta la revisión de NOVAOS en GitHub.
@@ -28,7 +35,7 @@ La guía completa de USB, arranque HP, prueba Live y Calamares está en [GRABAR_
     sudo ./install-nova-desktop.sh
 
 ## Límites
-El menú global depende de AppMenu en cada aplicación. XFCE/Plank no implementan Genie exacto de macOS. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado.
+La edición actual conserva XFCE/X11 para favorecer la compatibilidad con equipos antiguos y controladores heredados. Picom aplica efectos adaptativos; esto no es todavía un compositor Wayland propio como Cutefish y no implementa Genie exacto de macOS. El menú global depende de AppMenu en cada aplicación. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado.
 
  
 ## Compatibilidad de hardware (PC x86_64)
