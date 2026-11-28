@@ -72,7 +72,7 @@ class Gallery(Gtk.Window):
             self.status.set_text("No se encontró ese fondo en NOVA."); return
         try:
             STATE.parent.mkdir(parents=True,exist_ok=True)
-            tmp=STATE.with_suffix(".tmp"); tmp.write_text(name+"\\n",encoding="ascii"); tmp.chmod(0o600); tmp.replace(STATE)
+            tmp=STATE.with_suffix(".tmp"); tmp.write_text(name+chr(10),encoding="ascii"); tmp.chmod(0o600); tmp.replace(STATE)
             listing=run(["xfconf-query","-c","xfce4-desktop","-l"])
             if listing.returncode:raise RuntimeError((listing.stderr or "No se pudo consultar XFCE").strip())
             props=[p.strip() for p in listing.stdout.splitlines() if p.strip().startswith("/backdrop/") and p.strip().endswith("/last-image")]
