@@ -82,7 +82,15 @@ fi
 [[ -s "$ROOTFS/var/lib/dpkg/status" ]] || fail "La raíz Live no contiene la base dpkg."
 pass "Raíz Debian extraída"
 
-python3 - "$ROOT" "$ROOTFS" <<'PY'
+# The extracted Live root contains root-only LightDM state (0600 files and
+# 0700 parent directories). Inspect it as root rather than weakening permissions.
+PYTHON=(python3)
+if (( EUID != 0 )); then
+  command -v sudo >/dev/null 2>&1 || fail "La inspección de permisos del filesystem Live requiere sudo."
+  sudo -n true >/dev/null 2>&1 || fail "Se requiere sudo no interactivo para inspeccionar el filesystem Live."
+  PYTHON=(sudo -n python3)
+fi
+"${PYTHON[@]}" - "$ROOT" "$ROOTFS" <<'PY'
 from pathlib import Path
 import hashlib
 import os
