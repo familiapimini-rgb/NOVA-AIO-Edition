@@ -8,6 +8,7 @@ Por diseño, las dos sesiones solo pueden diferir en elementos propios de la ses
 - Live crea/usa el usuario temporal `nova` y permite autologin para facilitar la prueba.
 - Calamares crea el usuario definitivo que elige la persona.
 - En el primer arranque instalado, `nova-disable-live-autologin.service` elimina `/etc/lightdm/lightdm.conf.d/50-nova-live.conf` antes de iniciar LightDM.
+- La fase `packages` de Calamares retira componentes exclusivos de Live (como `live-boot`, `live-config` y `calamares-settings-debian`) después de desplegar la raíz. No reinstala ni sustituye el escritorio.
 - El resto de paquetes, temas, iconos, aplicaciones, dock, barra, compositor y perfil de escritorio procede del mismo sistema de archivos de la ISO.
 
 ## Validación automática
