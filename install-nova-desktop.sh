@@ -35,7 +35,7 @@ apt-get install -y --no-install-recommends \
     pavucontrol pipewire-audio pipewire-bin pipewire-pulse wireplumber \
     network-manager network-manager-gnome nm-connection-editor wpasupplicant \
     python3 python3-tk python3-pil plymouth plymouth-themes \
-    appmenu-registrar appmenu-gtk3-module wmctrl xdotool firefox-esr \
+    appmenu-registrar appmenu-gtk3-module wmctrl xdotool firefox-esr mesa-utils \
     zram-tools xdg-utils pciutils usbutils vulkan-tools fwupd
 
 install -d -m 0755 \
@@ -76,6 +76,7 @@ install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/startup-chime" /u
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" /usr/lib/nova-aio/novaos-update-manager.py
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py" /usr/lib/nova-aio/nova-launchpad.py
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-compositor" /usr/lib/nova-aio/nova-compositor
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py" /usr/lib/nova-aio/nova-effects-center.py
 install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin" /usr/lib/nova-aio/disable-live-autologin
 
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg" /usr/share/backgrounds/nova/nova-wallpaper.svg
@@ -85,11 +86,13 @@ install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-about.
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-update.desktop" /usr/share/applications/nova-update.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop" /usr/share/applications/nova-launchpad.desktop
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-settings.desktop" /usr/share/applications/nova-settings.desktop
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-effects.desktop" /usr/share/applications/nova-effects.desktop
 /usr/lib/nova-aio/apply-app-icons
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" /usr/share/plank/themes/NOVA-Glass/dock.theme
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth" /usr/share/plymouth/themes/novaos/novaos.plymouth
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css" /usr/share/nova-aio/gtk.css
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" /usr/share/nova-aio/picom.conf
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-glass.conf" /usr/share/nova-aio/picom-glass.conf
 install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" /usr/share/nova-aio/picom-fallback.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf" /etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
 install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf" /etc/lightdm/lightdm-gtk-greeter.conf
