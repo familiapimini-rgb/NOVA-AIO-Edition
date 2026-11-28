@@ -10,6 +10,8 @@ NOVAOS es un sistema independiente basado en Debian 13 Trixie amd64, XFCE y Plan
 - Atajos Super+E Finder, Super+Enter Terminal, Super+Espacio Launchpad, Super+L bloqueo, Super+Q cerrar y Super+Shift+3/4 capturas.
 
 ## NOVA Effects: apariencia y rendimiento adaptativos
+
+La instalación base ahora mantiene Magic Lamp como complemento opcional: ejecuta `bash scripts/install-nova-magic-lamp.sh` para instalar Compiz cuando quieras. Así el sistema base no carga esos paquetes si no los necesitas. Para registrar consumo sin modificar nada: `bash scripts/nova-idle-snapshot.sh`.
 NOVA Effects añade perfiles Automático, Cristal, Equilibrado y Compatibilidad. Automático selecciona desenfoque dual-kawase con GLX acelerado y al menos 8 GiB de RAM; usa Equilibrado entre 4 y 8 GiB si hay aceleración; y recurre a XRender/XFWM en equipos modestos o sin aceleración directa. El perfil Cristal se puede solicitar manualmente, pero vuelve a un modo seguro si Picom/GLX no arranca. Magic Lamp de Compiz sigue disponible como opción avanzada cuando sus componentes y configuración existen.
 
 El perfil Cristal limita el desenfoque a superficies translúcidas; no añade una banda borrosa fija al borde inferior ni difumina el escritorio completo. Los controladores, firmware, NetworkManager, audio, instalación y diagnóstico de hardware no se eliminan para reducir consumo.
