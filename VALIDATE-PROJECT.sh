@@ -63,8 +63,7 @@ for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report \
-  "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor; do
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report; do
   [[ -f "$script" ]] || continue
   if bash -n "$script"; then
     echo "BASH OK: ${script#$ROOT/}"
