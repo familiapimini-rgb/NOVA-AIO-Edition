@@ -5,8 +5,6 @@ on:
   push:
     branches:
       - main
-      - redesign/macos-inspired-desktop
-      - optimization/adaptive-glass-performance-v1
     paths:
       - 'build.sh'
       - 'install-nova-desktop.sh'
@@ -199,7 +197,7 @@ jobs:
   publish-release:
     name: Publish verified ISO release
     needs: verify-live
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/redesign/macos-inspired-desktop'
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
