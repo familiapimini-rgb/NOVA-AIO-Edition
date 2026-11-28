@@ -195,10 +195,8 @@ chown lightdm:lightdm /var/lib/lightdm/.config/gtk-3.0/gtk.css 2>/dev/null || tr
 # Create and verify the enablement symlink explicitly so the installed system
 # removes the Live-only autologin before LightDM starts.
 install -d -m 0755 /etc/systemd/system/multi-user.target.wants
-ln -sfn ../nova-disable-live-autologin.service \\
-    /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service
-if [[ ! -L /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service ]] || \\
-   [[ "$(readlink /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service)" != "../nova-disable-live-autologin.service" ]]; then
+ln -sfn ../nova-disable-live-autologin.service /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service
+if [[ ! -L /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service ]] || [[ "$(readlink /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service)" != "../nova-disable-live-autologin.service" ]]; then
     echo "ERROR: no se pudo habilitar nova-disable-live-autologin.service." >&2
     exit 1
 fi
