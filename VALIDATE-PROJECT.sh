@@ -20,6 +20,7 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
   config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py
   scripts/install-nova-magic-lamp.sh
+  scripts/nova-idle-snapshot.sh
   config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
   config/includes.chroot/usr/lib/nova-aio/generate-assets.py
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
@@ -56,7 +57,7 @@ for item in "${required[@]}"; do
   fi
 done
 
-for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
+for script in "$ROOT"/*.sh "$ROOT"/scripts/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-app-icons \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/configure-statusbar \
@@ -303,7 +304,7 @@ if ! grep -q 'wmctrl' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no incluye wmctrl para comprobar el gestor Compiz."
   FAIL=1
 fi
-if [[ ! -x "$ROOT/scripts/install-nova-magic-lamp.sh" ]] || ! grep -q 'compiz' "$ROOT/scripts/install-nova-magic-lamp.sh"; then
+if [[ ! -f "$ROOT/scripts/install-nova-magic-lamp.sh" ]] || ! grep -q 'compiz' "$ROOT/scripts/install-nova-magic-lamp.sh"; then
   echo "ERROR: no existe el instalador opcional de Magic Lamp/Compiz."
   FAIL=1
 fi
