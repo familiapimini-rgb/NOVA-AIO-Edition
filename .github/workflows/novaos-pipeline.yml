@@ -28,10 +28,10 @@ on:
       - '.github/workflows/**'
       - '*.md'
 
-# Keep each complete ISO test intact; do not cancel a running build.
+# A newer commit on the same PR supersedes the old ISO; free the runner for the latest source.
 concurrency:
   group: novaos-live-pipeline-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
