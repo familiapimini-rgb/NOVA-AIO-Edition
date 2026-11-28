@@ -18,6 +18,7 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/configure-statusbar
   config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
+  config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py
   config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
   config/includes.chroot/usr/lib/nova-aio/generate-assets.py
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
@@ -26,6 +27,7 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
   config/includes.chroot/usr/share/applications/nova-finder.desktop
   config/includes.chroot/usr/share/applications/nova-launchpad.desktop
+  config/includes.chroot/usr/share/applications/nova-effects.desktop
   config/includes.chroot/usr/share/applications/nova-settings.desktop
   config/includes.chroot/usr/share/applications/nova-about.desktop
   config/includes.chroot/usr/share/applications/nova-update.desktop
@@ -41,6 +43,7 @@ required=(
   config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg
   config/includes.chroot/usr/share/nova-aio/gtk.css
   config/includes.chroot/usr/share/nova-aio/picom.conf
+  config/includes.chroot/usr/share/nova-aio/picom-glass.conf
   config/includes.chroot/usr/share/nova-aio/picom-fallback.conf
   config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme
   .github/workflows/novaos-pipeline.yml
@@ -60,7 +63,8 @@ for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report; do
+              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report \
+  "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor; do
   [[ -f "$script" ]] || continue
   if bash -n "$script"; then
     echo "BASH OK: ${script#$ROOT/}"
@@ -90,7 +94,7 @@ else
     else
       FAIL=1
     fi
-  done < <(find "$ROOT" -type f \( -name '*.sh' -o -name '*.hook.chroot' \) -print0)
+  done < <(find "$ROOT" -type f \( -name '*.sh' -o -name '*.hook.chroot' -o -name 'nova-compositor' \) -print0)
 fi
 
 # Validate launchers with the freedesktop desktop-entry parser.
