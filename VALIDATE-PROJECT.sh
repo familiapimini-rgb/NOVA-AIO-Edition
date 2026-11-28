@@ -277,8 +277,8 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
-if ! grep -q 'NOVAOS Desktop v11 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: no está instalado el perfil de escritorio v8."
+if ! grep -q 'NOVAOS Desktop v12 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: no está instalado el perfil de escritorio v12."
   FAIL=1
 fi
 if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q -- '-m' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
