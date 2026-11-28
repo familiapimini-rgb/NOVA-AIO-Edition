@@ -90,10 +90,9 @@ if (( EUID != 0 )); then
   sudo -n true >/dev/null 2>&1 || fail "Se requiere sudo no interactivo para inspeccionar el filesystem Live."
   PYTHON=(sudo -n python3)
 fi
-"${PYTHON[@]}" - "$ROOT" "$ROOTFS" <<'PY'
+"${PYTHON[@]}" - "$ROOT" "$ROOTFS" "${NOVA_EXPECTED_COMMIT:-}" <<'PY'
 from pathlib import Path
 import hashlib
-import os
 import sys
 
 repo = Path(sys.argv[1])
@@ -280,7 +279,7 @@ else:
         passed("Autologin Live separado; instalación normal lo elimina antes de LightDM")
 
 # The ISO must carry the exact source SHA whose workflow run is checking it.
-expected_commit = os.environ.get("NOVA_EXPECTED_COMMIT", "").strip()
+expected_commit = (sys.argv[3] if len(sys.argv) > 3 else "").strip()
 commit_file = rootfs / "etc/novaos-build-commit"
 if not commit_file.is_file():
     fail("La ISO no registra /etc/novaos-build-commit.")
