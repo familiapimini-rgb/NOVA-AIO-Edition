@@ -11,7 +11,7 @@ on:
       - 'VALIDATE-PROJECT.sh'
       - '.github/workflows/**'
   pull_request:
-    branches: [main]
+    branches: [main, redesign/macos-inspired-desktop]
     paths:
       - 'build.sh'
       - 'config/**'
