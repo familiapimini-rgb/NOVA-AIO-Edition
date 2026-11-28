@@ -294,7 +294,7 @@ if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.c
   echo "ERROR: no se regenera/verifica la base de diccionario del instalador."
   FAIL=1
 fi
-if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh"; then
+if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-effects-center.py' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no copia todos los componentes gráficos."
   FAIL=1
 fi
