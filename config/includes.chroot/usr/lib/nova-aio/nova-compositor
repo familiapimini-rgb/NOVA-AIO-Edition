@@ -38,9 +38,9 @@ memory_kib() {
 
 if [[ "$PROFILE" == "auto" ]]; then
     RAM_KIB="$(memory_kib)"
-    if hardware_glx_ok && [[ "$RAM_KIB" =~ ^[0-9]+$ ]] && (( RAM_KIB >= 8192000 )); then
+    if hardware_glx_ok && [[ "$RAM_KIB" =~ ^[0-9]+$ ]] && (( RAM_KIB >= 4194304 )); then
         PROFILE="glass"
-    elif hardware_glx_ok && [[ "$RAM_KIB" =~ ^[0-9]+$ ]] && (( RAM_KIB >= 4096000 )); then
+    elif hardware_glx_ok && [[ "$RAM_KIB" =~ ^[0-9]+$ ]] && (( RAM_KIB >= 3145728 )); then
         PROFILE="balanced"
     else
         PROFILE="legacy"

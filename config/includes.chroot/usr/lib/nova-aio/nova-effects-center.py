@@ -14,8 +14,8 @@ PROFILE_FILE = CONFIG_DIR / "effects-profile"
 COMPOSITOR = "/usr/lib/nova-aio/nova-compositor"
 
 PROFILES = [
-    ("auto", "Automático", "NOVA elige Cristal, Equilibrado o Legacy según RAM y aceleración gráfica."),
-    ("glass", "Cristal", "Dock y superficies translúcidas con desenfoque sutil. Requiere GLX acelerado."),
+    ("auto", "Automático", "Cristal ligero con GLX acelerado desde 4 GiB; Equilibrado entre 3 y 4 GiB; Compatibilidad en equipos modestos."),
+    ("glass", "Cristal", "Dock y superficies translúcidas con desenfoque sutil de bajo coste. Requiere GLX acelerado y al menos 4 GiB."),
     ("balanced", "Equilibrado", "Transparencia NOVA sin desenfoque; reduce el trabajo de la GPU."),
     ("legacy", "Compatibilidad", "XRender o composición nativa XFWM, sin desenfoque de fondo."),
 ]
@@ -102,7 +102,7 @@ class EffectsWindow(Gtk.Window):
             frame.add(row)
             root.pack_start(frame, False, False, 0)
 
-        note = Gtk.Label(label="El perfil Cristal puede exigir más a la GPU. Automático lo desactiva en equipos modestos o con renderizado por software. Los controladores y servicios de hardware no se eliminan.")
+        note = Gtk.Label(label="Automático activa Cristal ligero solo con GLX acelerado y al menos 4 GiB de RAM; en equipos más modestos reduce los efectos. Los controladores y servicios de hardware no se eliminan.")
         note.set_xalign(0)
         note.set_line_wrap(True)
         note.get_style_context().add_class("dim-label")
