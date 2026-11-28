@@ -75,6 +75,7 @@ start_compiz() {
     done
     kill "$compiz_pid" >/dev/null 2>&1 || true
     pkill -x compiz >/dev/null 2>&1 || true
+    if command -v xfwm4 >/dev/null 2>&1; then xfwm4 --replace >/dev/null 2>&1 & fi
     return 1
 }
 
