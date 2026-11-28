@@ -2,6 +2,8 @@
 
 ## Objetivo
 
+Objetivo de ingeniería adicional: reducir el uso de RAM en reposo a una meta inicial de **550 MB o menos** y mantener la ISO alrededor de **2 GB o menos**. Son metas, no mediciones certificadas; XFCE completo, firmware, hardware y live-session pueden superar estas cifras. Comparar `MemAvailable` y procesos RSS en condiciones idénticas, no solo `MemFree`.
+
 Mantener la sesión actual Debian 13 + XFCE/X11 + Plank, pero adaptar la composición al hardware. La prioridad es que las máquinas modernas puedan mostrar superficies NOVA Glass con desenfoque moderado, mientras que equipos con GPU antigua, renderizado por software o poca memoria conserven una sesión fluida y legible.
 
 Esta fase no reemplaza XFCE, no cambia Xorg, no elimina el firmware, no desinstala controladores y no altera los servicios de batería, audio, red, Bluetooth ni el instalador.
@@ -49,11 +51,15 @@ El constructor mantiene:
 - Microcódigos Intel/AMD, firmware y paquetes de red/audio/gráficos.
 - Mesa, Vulkan, Xorg y herramientas de diagnóstico.
 - `--apt-recommends false` para evitar dependencias recomendadas innecesarias.
+- Compiz se mueve fuera de la instalación base; Magic Lamp se instala optativamente con `bash scripts/install-nova-magic-lamp.sh`.
+- El perfil Equilibrado usa damage tracking de Picom para evitar repintados completos cuando sea posible.
 - SquashFS con compresión XZ para reducir el tamaño de la ISO.
 
 No se quitan controladores ni firmware para mejorar una cifra de RAM. La compresión XZ afecta principalmente al tamaño de la imagen y al almacenamiento; no significa que todo el contenido se mantenga comprimido en RAM durante la sesión.
 
 ## Cómo medir de forma comparable
+
+Usa `bash scripts/nova-idle-snapshot.sh` para obtener una captura sin modificar servicios: memoria, principales procesos, compositor/dock y tamaño instalado de paquetes.
 
 No comparar una cifra de Cutefish con otra de NOVA tomada en distinto equipo. Para una comparación válida:
 
