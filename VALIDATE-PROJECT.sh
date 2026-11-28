@@ -124,6 +124,23 @@ else
   echo "PACKAGE LIST OK: sin paquetes duplicados."
 fi
 
+# The ISO may only be published after the independent Live acceptance job succeeds.
+WORKFLOW="$ROOT/.github/workflows/novaos-pipeline.yml"
+for job in "validate:" "build:" "verify-live:" "publish-release:"; do
+  if ! grep -Fq "  $job" "$WORKFLOW"; then
+    echo "ERROR: falta la etapa CI $job"
+    FAIL=1
+  fi
+done
+if ! grep -q "needs: verify-live" "$WORKFLOW" || ! grep -q "NOVAOS-Live-Parity-Report-" "$WORKFLOW" || ! grep -q "NOVA_EXPECTED_COMMIT" "$WORKFLOW"; then
+  echo "ERROR: la publicación no está vinculada a la verificación del Live y al commit fuente."
+  FAIL=1
+fi
+if grep -Eqi "delete_workflow_run|delete.*workflow.*run|cleanup-history" "$WORKFLOW"; then
+  echo "ERROR: el pipeline no debe borrar automáticamente ejecuciones de diagnóstico."
+  FAIL=1
+fi
+
 # Run the real asset generator in an isolated temporary directory and verify
 # the 101 progress frames, centered bar geometry and startup sound output.
 ASSET_TMP="$(mktemp -d)"
