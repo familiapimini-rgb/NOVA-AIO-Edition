@@ -40,7 +40,7 @@ Artefactos por ejecución:
 - `NOVAOS-Live-Candidate-…`: ISO y SHA-256 candidatos.
 - `NOVAOS-Live-Parity-Report-…`: informe de inspección y paridad.
 
-La instalación de Calamares despliega la raíz Live mediante `unpackfs`; así el escritorio instalado procede del mismo SquashFS que se probó en Live. Las diferencias intencionales son el usuario creado durante la instalación y el autologin exclusivo de Live, que se elimina antes de iniciar LightDM en el primer arranque instalado.
+La instalación de Calamares despliega la raíz Live mediante `unpackfs`; así el escritorio instalado procede del mismo SquashFS que se probó en Live. Las diferencias intencionales son el usuario creado durante la instalación, el autologin exclusivo de Live (eliminado antes de LightDM en el primer arranque instalado) y la retirada de paquetes que solo necesita la sesión Live (`live-boot`, `live-config` y ajustes del instalador). Estas limpiezas no sustituyen ni reconstruyen el escritorio NOVA.
 
 La prueba CI valida la estructura de la imagen y la igualdad de archivos, pero no sustituye el arranque físico en cada equipo. Sigue [PRUEBAS-LIVE-Y-PARIDAD.md](PRUEBAS-LIVE-Y-PARIDAD.md) para la validación de pantalla, gráficos, Wi-Fi, audio, cámara, suspensión y Calamares real.
 
