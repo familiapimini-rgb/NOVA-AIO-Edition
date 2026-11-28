@@ -67,6 +67,7 @@ pass "Raíz Debian extraída"
 python3 - "$ROOT" "$ROOTFS" <<'PY'
 from pathlib import Path
 import hashlib
+import os
 import sys
 
 repo = Path(sys.argv[1])
@@ -221,6 +222,22 @@ else:
         fail("La política de retirada del autologin no se ejecutará antes de LightDM o no borra la configuración Live.")
     else:
         passed("Autologin Live separado; instalación normal lo elimina antes de LightDM")
+
+# The ISO must carry the exact source SHA whose workflow run is checking it.
+expected_commit = os.environ.get("NOVA_EXPECTED_COMMIT", "").strip()
+commit_file = rootfs / "etc/novaos-build-commit"
+if not commit_file.is_file():
+    fail("La ISO no registra /etc/novaos-build-commit.")
+else:
+    actual_commit = commit_file.read_text(errors="replace").strip()
+    if expected_commit and actual_commit != expected_commit:
+        fail("La ISO fue creada desde otro commit: " + actual_commit)
+    elif expected_commit and actual_commit != expected_commit:
+        fail("El commit incluido en la ISO no coincide con el commit verificado.")
+    elif not actual_commit:
+        fail("El identificador de commit incluido en la ISO está vacío.")
+    else:
+        passed("La ISO registra el commit fuente: " + actual_commit)
 
 if failures:
     print("\nLIVE PARITY FAILED: " + str(len(failures)) + " problema(s).")
