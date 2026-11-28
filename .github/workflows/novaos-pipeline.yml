@@ -3,7 +3,7 @@ name: Build NOVA AIO ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main, redesign/macos-inspired-desktop]
+    branches: [main, redesign/macos-inspired-desktop, optimization/adaptive-glass-performance-v1]
     paths:
       - 'build.sh'
       - 'config/**'
@@ -118,7 +118,7 @@ jobs:
           fi
 
       - name: Publish ISO and SHA-256 as a GitHub Release
-        if: success() && github.event_name != 'pull_request'
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/redesign/macos-inspired-desktop'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
