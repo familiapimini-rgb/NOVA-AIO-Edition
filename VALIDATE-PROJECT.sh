@@ -18,6 +18,17 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/configure-statusbar
   config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py
   config/includes.chroot/usr/lib/nova-aio/nova-compositor
+  config/includes.chroot/usr/lib/nova-aio/nova-effects-center.py
+  config/includes.chroot/usr/lib/nova-aio/nova-wallpaper-chooser.py
+  config/includes.chroot/usr/share/applications/nova-wallpaper-chooser.desktop
+  config/includes.chroot/var/lib/lightdm/.config/gtk-3.0/gtk.css
+  config/includes.chroot/usr/share/backgrounds/nova/nova-river.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-coast.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-waterfall.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-lake.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-dunes.svg
+  scripts/install-nova-magic-lamp.sh
+  scripts/nova-idle-snapshot.sh scripts/test-live-image.sh
   config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
   config/includes.chroot/usr/lib/nova-aio/generate-assets.py
   config/includes.chroot/usr/lib/nova-aio/nova-about.py
@@ -26,6 +37,7 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
   config/includes.chroot/usr/share/applications/nova-finder.desktop
   config/includes.chroot/usr/share/applications/nova-launchpad.desktop
+  config/includes.chroot/usr/share/applications/nova-effects.desktop
   config/includes.chroot/usr/share/applications/nova-settings.desktop
   config/includes.chroot/usr/share/applications/nova-about.desktop
   config/includes.chroot/usr/share/applications/nova-update.desktop
@@ -41,6 +53,7 @@ required=(
   config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg
   config/includes.chroot/usr/share/nova-aio/gtk.css
   config/includes.chroot/usr/share/nova-aio/picom.conf
+  config/includes.chroot/usr/share/nova-aio/picom-glass.conf
   config/includes.chroot/usr/share/nova-aio/picom-fallback.conf
   config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme
   .github/workflows/novaos-pipeline.yml
@@ -52,13 +65,14 @@ for item in "${required[@]}"; do
   fi
 done
 
-for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
+for script in "$ROOT"/*.sh "$ROOT"/scripts/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-app-icons \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/configure-statusbar \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor \
+              "$ROOT"/scripts/install-nova-magic-lamp.sh \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report; do
   [[ -f "$script" ]] || continue
@@ -90,7 +104,7 @@ else
     else
       FAIL=1
     fi
-  done < <(find "$ROOT" -type f \( -name '*.sh' -o -name '*.hook.chroot' \) -print0)
+  done < <(find "$ROOT" -type f \( -name '*.sh' -o -name '*.hook.chroot' -o -name 'nova-compositor' \) -print0)
 fi
 
 # Validate launchers with the freedesktop desktop-entry parser.
@@ -116,6 +130,43 @@ if [[ -n "$DUPLICATE_PACKAGES" ]]; then
   FAIL=1
 else
   echo "PACKAGE LIST OK: sin paquetes duplicados."
+fi
+
+# Keep build, Live inspection, and publication in one runner workspace.
+# This avoids Actions artifact storage quotas while preserving strict gate order.
+WORKFLOW="$ROOT/.github/workflows/novaos-pipeline.yml"
+for job in "validate:" "build-and-verify:"; do
+  if ! grep -Fq "  $job" "$WORKFLOW"; then
+    echo "ERROR: falta la etapa CI $job"
+    FAIL=1
+  fi
+done
+
+BUILD_STEP="$(grep -nF 'name: Build Debian 13 ISO and verify build checksum' "$WORKFLOW" | head -n1 | cut -d: -f1)"
+VERIFY_STEP="$(grep -nF 'name: Verify BIOS, UEFI, Live root, packages, Calamares, and desktop parity' "$WORKFLOW" | head -n1 | cut -d: -f1)"
+PUBLISH_STEP="$(grep -nF 'name: Publish prerelease ISO after automated Live verification' "$WORKFLOW" | head -n1 | cut -d: -f1)"
+if [[ -z "$BUILD_STEP" || -z "$VERIFY_STEP" || -z "$PUBLISH_STEP" ]] ||
+   (( BUILD_STEP >= VERIFY_STEP || VERIFY_STEP >= PUBLISH_STEP )); then
+  echo "ERROR: el pipeline debe compilar, verificar el Live y publicar en ese orden."
+  FAIL=1
+fi
+
+if ! grep -q "NOVA_EXPECTED_COMMIT" "$WORKFLOW" ||
+   ! grep -q "scripts/test-live-image.sh" "$WORKFLOW" ||
+   ! grep -q "gh release create" "$WORKFLOW" ||
+   ! grep -q "if: success()" "$WORKFLOW" ||
+   ! grep -q -- "--prerelease" "$WORKFLOW"; then
+  echo "ERROR: la publicación no está protegida por pruebas Live, commit fuente y éxito del trabajo."
+  FAIL=1
+fi
+
+if grep -Eq "actions/(upload|download)-artifact@" "$WORKFLOW"; then
+  echo "ERROR: el ISO no debe depender de Actions artifacts y su cuota de almacenamiento."
+  FAIL=1
+fi
+if grep -Eqi "delete_workflow_run|delete.*workflow.*run|cleanup-history" "$WORKFLOW"; then
+  echo "ERROR: el pipeline no debe borrar automáticamente ejecuciones de diagnóstico."
+  FAIL=1
 fi
 
 # Run the real asset generator in an isolated temporary directory and verify
@@ -175,7 +226,9 @@ greeter = configparser.RawConfigParser()
 greeter.read(greeter_path)
 indicators = greeter.get("greeter", "indicators")
 assert "~spacer;~clock;~spacer" in indicators
-assert greeter.get("greeter", "position") == "50% 76%"
+assert greeter.get("greeter", "position") == "50% 78%"
+assert greeter.get("greeter", "background") == "/usr/share/backgrounds/nova/nova-river.svg"
+assert greeter.get("greeter", "clock-format") == "%H:%M"
 assert not greeter.getboolean("greeter", "hide-user-image")
 assert greeter.getboolean("greeter", "round-user-image")
 
@@ -185,12 +238,16 @@ seat.read(seat_path)
 assert seat.get("Seat:*", "greeter-session") == "lightdm-gtk-greeter"
 assert seat.get("Seat:*", "greeter-hide-users") == "false"
 assert seat.get("Seat:*", "allow-guest") == "false"
-print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
+print("LIGHTDM CONFIG OK: large centered clock, scenic background and lower login")
+greeter_css = root / "config/includes.chroot/var/lib/lightdm/.config/gtk-3.0/gtk.css"
+for selector in ("#panel_window", "#clock_menuitem", "#login_window", "#user_image_border", "#login_window .entry"):
+    assert selector in greeter_css.read_text(), f"greeter CSS missing {selector}"
+print("LIGHTDM GLASS CSS OK: transparent panel, large clock, circular avatar and password styling")
 PY
 
-for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin grub-pc-bin efibootmgr os-prober util-linux util-linux-extra squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
+for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin grub-pc-bin efibootmgr os-prober util-linux util-linux-extra squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom wmctrl lightdm lightdm-gtk-greeter \
            accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
-           plymouth python3-tk python3-pil xfce4-appmenu-plugin \
+           plymouth python3-tk python3-pil librsvg2-common xfce4-appmenu-plugin \
            xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
     echo "FALTA PAQUETE: $pkg"
@@ -274,8 +331,12 @@ if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! g
   echo "ERROR: la hora superior no está centrada entre dos separadores."
   FAIL=1
 fi
-if ! grep -q 'NOVAOS Desktop v11 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: no está instalado el perfil de escritorio v8."
+if ! grep -q 'NOVAOS Desktop v13 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
+  echo "ERROR: no está instalado el perfil de escritorio v13."
+  FAIL=1
+fi
+if ! grep -q 'nova-river.svg' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || ! grep -q 'nova-coast.svg' "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-wallpaper-chooser.py"; then
+  echo "ERROR: falta la persistencia de fondos seleccionables."
   FAIL=1
 fi
 if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q -- '-m' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
@@ -290,7 +351,7 @@ if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.c
   echo "ERROR: no se regenera/verifica la base de diccionario del instalador."
   FAIL=1
 fi
-if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh"; then
+if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-effects-center.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-wallpaper-chooser.py' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no copia todos los componentes gráficos."
   FAIL=1
 fi
@@ -298,8 +359,8 @@ if ! grep -q 'wmctrl' "$ROOT/install-nova-desktop.sh"; then
   echo "ERROR: el instalador manual no incluye wmctrl para comprobar el gestor Compiz."
   FAIL=1
 fi
-if ! grep -q 'compiz' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual no incluye Compiz para Magic Lamp."
+if [[ ! -f "$ROOT/scripts/install-nova-magic-lamp.sh" ]] || ! grep -q 'compiz' "$ROOT/scripts/install-nova-magic-lamp.sh"; then
+  echo "ERROR: no existe el instalador opcional de Magic Lamp/Compiz."
   FAIL=1
 fi
 if ! grep -q 'nova-disable-live-autologin.service' "$ROOT/install-nova-desktop.sh"; then
@@ -441,12 +502,12 @@ if grep -q "class_g = 'Xfce4-panel'" "$ROOT/config/includes.chroot/usr/share/nov
    ! grep -q 'background-alpha" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q 'enter-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
    ! grep -q 'leave-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: hay transparencia fuera de la superficie del NOVA Glass Dock."
+  echo "ERROR: Picom no debe forzar opacidad independiente para el Dock o la barra Glass."
   FAIL=1
 fi
 
-if ! grep -Fq 'background-color: #0d1627;' "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"; then
-  echo "ERROR: el panel superior sigue usando un fondo semitransparente."
+if ! grep -Fq 'background-color: rgba(13,22,39,.56);' "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"; then
+  echo "ERROR: falta la superficie Glass translúcida de la barra superior."
   FAIL=1
 fi
 if ! grep -q 'TopPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" || \

@@ -123,7 +123,18 @@ chmod 0755 /usr/lib/nova-aio/apply-app-icons
 /usr/lib/nova-aio/apply-app-icons
 
 if download_and_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b cursors; then
-    bash "$TMP/cursors/install.sh" || true
+    # The upstream installer copies its relative ./dist directory. Run it
+    # from the extracted repository, not from live-build's chroot working dir.
+    if [[ -d "$TMP/cursors/dist/cursors" ]]; then
+        if (cd "$TMP/cursors" && bash ./install.sh) && \
+           [[ -d /usr/share/icons/WhiteSur-cursors/cursors ]]; then
+            echo "NOVA: WhiteSur cursor theme installed successfully."
+        else
+            echo "NOVA: optional WhiteSur cursor install failed; the desktop profile will use its safe fallback." >&2
+        fi
+    else
+        echo "NOVA: WhiteSur cursor archive has no dist/cursors; the desktop profile will use its safe fallback." >&2
+    fi
     mkdir -p /usr/share/doc/nova-aio-theme-licenses
     cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
 fi
@@ -172,11 +183,34 @@ chmod 0755 /usr/lib/nova-aio/panel-status
 chmod 0755 /usr/lib/nova-aio/startup-chime
 chmod 0755 /usr/lib/nova-aio/novaos-update-manager.py
 chmod 0755 /usr/lib/nova-aio/nova-launchpad.py
+chmod 0755 /usr/lib/nova-aio/nova-wallpaper-chooser.py
 chmod 0755 /usr/lib/nova-aio/nova-compositor
 chmod 0755 /usr/lib/nova-aio/disable-live-autologin
 systemctl enable novaos-update-check.timer 2>/dev/null || true
 chmod 0755 /etc/xdg/autostart/nova-desktop-first-run.desktop 2>/dev/null || true
-mkdir -p /usr/share/nova-aio /etc/lightdm
+mkdir -p /usr/share/nova-aio /etc/lightdm /var/lib/lightdm/.config/gtk-3.0
+chown lightdm:lightdm /var/lib/lightdm/.config/gtk-3.0/gtk.css 2>/dev/null || true
+# Do not rely solely on systemctl enable inside live-build's chroot: systemd
+# may be offline there and the command can fail without making the wanted link.
+# Create and verify the enablement symlink explicitly so the installed system
+# removes the Live-only autologin before LightDM starts.
+install -d -m 0755 /etc/systemd/system/multi-user.target.wants
+ln -sfn ../nova-disable-live-autologin.service /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service
+if [[ ! -L /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service ]] || [[ "$(readlink /etc/systemd/system/multi-user.target.wants/nova-disable-live-autologin.service)" != "../nova-disable-live-autologin.service" ]]; then
+    echo "ERROR: no se pudo habilitar nova-disable-live-autologin.service." >&2
+    exit 1
+fi
 systemctl enable nova-disable-live-autologin.service 2>/dev/null || true
 printf '%s\n' 'Desktop profile: macOS-inspired NOVA Glass + WhiteSur + LightDM GTK Greeter' >> /usr/share/nova-aio/release
+
+# Drop tools used only to compile themes and generate boot artwork. Their
+# output is already installed in the final image.
+BUILD_ONLY_PACKAGES=(sassc libglib2.0-dev-bin libxml2-utils python3-pil)
+if ! apt-get purge -y --no-download "${BUILD_ONLY_PACKAGES[@]}"; then
+    echo "ERROR: no se pudieron retirar las dependencias exclusivas de compilación." >&2
+    exit 1
+fi
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+echo "NOVA: dependencias de compilación retiradas y caché APT limpiada."
 exit 0

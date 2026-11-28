@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Fondos de pantalla
+GenericName=Selector de fondos
+Comment=Elige un paisaje NOVA para tu escritorio
+Exec=/usr/lib/nova-aio/nova-wallpaper-chooser.py
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+StartupNotify=true
