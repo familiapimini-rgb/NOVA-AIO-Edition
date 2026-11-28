@@ -126,11 +126,20 @@ for paragraph in status_path.read_text(errors="replace").split("\n\n"):
     if fields.get("Status") == "install ok installed" and fields.get("Package"):
         installed.add(fields["Package"])
 
-missing_packages = sorted(set(expected) - installed)
+# Theme compilation and Plymouth artwork generation happen during live-build.
+# These tools must not remain in the shipped Live/installed system.
+build_only_packages = {"sassc", "libglib2.0-dev-bin", "libxml2-utils", "python3-pil"}
+runtime_expected = set(expected) - build_only_packages
+missing_packages = sorted(runtime_expected - installed)
 if missing_packages:
-    fail("Paquetes declarados pero no instalados: " + ", ".join(missing_packages))
+    fail("Paquetes de ejecución declarados pero no instalados: " + ", ".join(missing_packages))
 else:
-    passed("Los " + str(len(set(expected))) + " paquetes declarados en la lista Live están instalados")
+    passed("Los " + str(len(runtime_expected)) + " paquetes de ejecución declarados están instalados")
+leftover_build_tools = sorted(build_only_packages & installed)
+if leftover_build_tools:
+    fail("Quedaron herramientas exclusivas de compilación en la imagen: " + ", ".join(leftover_build_tools))
+else:
+    passed("Herramientas de compilación retiradas de la imagen Live")
 
 required_packages = {
     "live-boot", "live-config", "xfce4", "xfwm4", "plank", "picom",

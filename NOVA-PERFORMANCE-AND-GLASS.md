@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Objetivo de ingeniería adicional: reducir el uso de RAM en reposo a una meta inicial de **550 MB o menos** y mantener la ISO alrededor de **2 GB o menos**. Son metas, no mediciones certificadas; XFCE completo, firmware, hardware y live-session pueden superar estas cifras. Comparar `MemAvailable` y procesos RSS en condiciones idénticas, no solo `MemFree`.
+Objetivo de ingeniería: llevar la memoria en reposo hacia **550 MiB o menos** y mantener la ISO alrededor de **2 GB o menos**. Son metas pendientes de medición física repetible; no se anuncian como resultados hasta medir el equipo real. El consumo depende de GPU, kernel, firmware, resolución y sesión Live. Comparar `MemAvailable` y procesos RSS en condiciones idénticas, no solo `MemFree`.
 
 Mantener la sesión actual Debian 13 + XFCE/X11 + Plank, pero adaptar la composición al hardware. La prioridad es que las máquinas modernas puedan mostrar superficies NOVA Glass con desenfoque moderado, mientras que equipos con GPU antigua, renderizado por software o poca memoria conserven una sesión fluida y legible.
 
@@ -13,18 +13,18 @@ Esta fase no reemplaza XFCE, no cambia Xorg, no elimina el firmware, no desinsta
 | Perfil | Compositor | Efectos | Uso |
 |---|---|---|---|
 | Automático | Selección por hardware | Cristal / Equilibrado / Legacy | Predeterminado |
-| Cristal | Picom GLX | Dual-Kawase de intensidad 3 en superficies translúcidas | GPU con GLX acelerado y suficiente memoria |
+| Cristal | Picom GLX | Dual-Kawase de intensidad 2 en superficies translúcidas | GPU con GLX acelerado y suficiente memoria |
 | Equilibrado | Picom GLX | Transparencia sin desenfoque | Equipos medianos y modernos |
 | Compatibilidad | Picom XRender; XFWM como último respaldo | Sin desenfoque | GPU antigua, GLX no disponible o equipos modestos |
 | Magic Lamp | Compiz opcional | Animación de lámpara mágica | Solo cuando Compiz y su configuración existen |
 
 ### Selección automática inicial
 
-- 8 GiB o más de RAM total y GLX con renderizado directo no software: Cristal.
-- Entre 4 y 8 GiB y GLX acelerado: Equilibrado.
-- Menos de 4 GiB, GLX ausente o renderizado por software: Compatibilidad.
+- 4 GiB o más y GLX acelerado con renderizado directo no software: Cristal ligero (dual-kawase 2).
+- Entre 3 y 4 GiB y GLX acelerado: Equilibrado, sin desenfoque.
+- Menos de 3 GiB, GLX ausente o renderizado por software: Compatibilidad.
 
-Estos valores son heurísticas conservadoras para seleccionar efectos, no requisitos mínimos de instalación ni promesas de consumo. El usuario puede elegir otro perfil desde **NOVA Effects**; si el hardware no soporta GLX, Picom no arranca y el script baja a un perfil menos exigente.
+Estos valores son heurísticas conservadoras para seleccionar efectos, no requisitos mínimos de instalación ni promesas de consumo. El perfil Cristal reduce la intensidad del blur para que también sea viable en equipos de 4–8 GiB. El usuario puede elegir otro perfil desde **NOVA Effects**; si el hardware no soporta GLX, Picom no arranca y el script baja a un perfil menos exigente.
 
 ## Cristal sin franja borrosa
 

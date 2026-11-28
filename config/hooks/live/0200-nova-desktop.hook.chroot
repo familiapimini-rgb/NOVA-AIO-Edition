@@ -192,4 +192,15 @@ mkdir -p /usr/share/nova-aio /etc/lightdm /var/lib/lightdm/.config/gtk-3.0
 chown lightdm:lightdm /var/lib/lightdm/.config/gtk-3.0/gtk.css 2>/dev/null || true
 systemctl enable nova-disable-live-autologin.service 2>/dev/null || true
 printf '%s\n' 'Desktop profile: macOS-inspired NOVA Glass + WhiteSur + LightDM GTK Greeter' >> /usr/share/nova-aio/release
+
+# Drop tools used only to compile themes and generate boot artwork. Their
+# output is already installed in the final image.
+BUILD_ONLY_PACKAGES=(sassc libglib2.0-dev-bin libxml2-utils python3-pil)
+if ! apt-get purge -y --no-download "${BUILD_ONLY_PACKAGES[@]}"; then
+    echo "ERROR: no se pudieron retirar las dependencias exclusivas de compilación." >&2
+    exit 1
+fi
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+echo "NOVA: dependencias de compilación retiradas y caché APT limpiada."
 exit 0

@@ -74,6 +74,4 @@ for pkg in grub-efi grub-pc; do
 done
 echo "CALAMARES BOOTLOADER PREFLIGHT OK: helper, sintaxis, GRUB BIOS/UEFI y dependencias."
 
-# APT lists and downloaded .deb files are not useful in the final read-only Live image.
-rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 exit 0
