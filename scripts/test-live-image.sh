@@ -12,10 +12,19 @@ TMP_BASE=/tmp
 if [[ -v TMPDIR && -n "$TMPDIR" ]]; then TMP_BASE="$TMPDIR"; fi
 TMP="$(mktemp -d "$TMP_BASE/nova-live-test.XXXXXX")"
 ROOTFS="$TMP/rootfs"
+SQUASHFS_SUDO=0
 mkdir -p "$(dirname "$REPORT")"
 : > "$REPORT"
 exec > >(tee -a "$REPORT") 2>&1
-cleanup() { rm -rf "$TMP"; }
+cleanup() {
+  if [[ -d "$TMP" ]]; then
+    if (( SQUASHFS_SUDO )); then
+      sudo -n rm -rf -- "$TMP" || echo "WARN: no se pudo limpiar el directorio temporal con sudo: $TMP" >&2
+    else
+      rm -rf -- "$TMP"
+    fi
+  fi
+}
 trap cleanup EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -60,7 +69,16 @@ unsquashfs -s "$SQUASHFS" | tee "$TMP/squashfs-info.txt"
 pass "Sistema de archivos Live SquashFS legible"
 
 mkdir -p "$ROOTFS"
-unsquashfs -no-progress -d "$ROOTFS" "$SQUASHFS" >/dev/null
+# The Live root contains character/block devices under /dev. SquashFS must
+# extract those entries as root; a normal runner user makes unsquashfs exit 2.
+if (( EUID == 0 )); then
+  unsquashfs -no-progress -d "$ROOTFS" "$SQUASHFS" >/dev/null
+elif command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+  SQUASHFS_SUDO=1
+  sudo -n unsquashfs -no-progress -d "$ROOTFS" "$SQUASHFS" >/dev/null
+else
+  fail "La extracción completa de SquashFS requiere root o sudo no interactivo para crear /dev/*."
+fi
 [[ -s "$ROOTFS/var/lib/dpkg/status" ]] || fail "La raíz Live no contiene la base dpkg."
 pass "Raíz Debian extraída"
 
