@@ -9,7 +9,7 @@ MODE="first"
 STATE_DIR="$HOME/.config/nova-aio"
 STATE_FILE="$STATE_DIR/desktop-profile-version"
 mkdir -p "$STATE_DIR" "$HOME/.config/autostart" "$HOME/.config/plank/dock1/launchers" "$HOME/.local/share/plank/themes"
-if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '11' "$STATE_FILE"; then
+if [[ "$MODE" == "first" && -f "$STATE_FILE" ]] && grep -qx '12' "$STATE_FILE"; then
     exit 0
 fi
 
@@ -270,6 +270,7 @@ add_dock_item /usr/share/applications/xfce4-settings-manager.desktop xfce4-setti
 add_dock_item /usr/share/applications/mousepad.desktop mousepad.dockitem
 add_dock_item /usr/share/applications/nova-launchpad.desktop nova-launchpad.dockitem
 add_dock_item /usr/share/applications/nova-settings.desktop nova-settings.dockitem
+add_dock_item /usr/share/applications/nova-effects.desktop nova-effects.dockitem
 add_dock_item /usr/share/applications/nova-about.desktop nova-about.dockitem
 add_dock_item /usr/share/applications/nova-update.desktop nova-update.dockitem
 add_dock_item /usr/share/applications/firefox-esr.desktop firefox-esr.dockitem
@@ -413,11 +414,11 @@ sleep 1
 (/usr/lib/nova-aio/nova-compositor >/dev/null 2>&1 &)
 
 if [[ -n "$KEEP_PANEL" ]]; then
-    printf '%s\n' "11" > "$STATE_FILE"
-    echo "NOVAOS Desktop v11 aplicado: fondo NOVA persistente, Dock Glass compacto con auto-ocultado y ventanas WhiteSur."
+    printf '%s\n' "12" > "$STATE_FILE"
+    echo "NOVAOS Desktop v12 aplicado: Dock NOVA Glass y perfiles de efectos adaptados al hardware."
 else
     rm -f "$STATE_FILE"
     echo "AVISO: no se encontró panel XFCE. El perfil se volverá a intentar en el próximo inicio de sesión." >&2
 fi
 
-# NOVAOS v11 desktop-profile revision; keep the block above idempotent on future logins.
+# NOVAOS v12 desktop-profile revision; keep the block above idempotent on future logins.
