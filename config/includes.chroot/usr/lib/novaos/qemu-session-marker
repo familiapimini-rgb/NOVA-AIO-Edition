@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-STATE="/home/nova/.local/state/novaos/session-ready"
+STATE="/tmp/novaos-desktop-ready"
 [[ -s "$STATE" ]] || exit 0
 if [[ -w /dev/ttyS0 ]]; then
   printf 'NOVAOS_DESKTOP_SESSION_READY ' > /dev/ttyS0
