@@ -42,7 +42,6 @@ required_files=(
   /usr/bin/cutefish-filemanager
   /usr/bin/cutefish-settings
   /usr/bin/cutefish-terminal
-  /usr/share/wayland-sessions/cutefish-wayland.desktop
   /usr/lib/novaos/qemu-session-marker
   /etc/systemd/system/nova-qemu-session-marker.service
   /etc/systemd/system/nova-qemu-session-marker.path
@@ -50,8 +49,26 @@ required_files=(
   /etc/xdg/autostart/nova-startup-sound.desktop
 )
 for path in "${required_files[@]}"; do
-  [[ -x "$path" ]] || { echo "ERROR: falta binario o descriptor de sesión Cutefish: $path" >&2; exit 1; }
+  [[ -x "$path" ]] || { echo "ERROR: falta ejecutable obligatorio de Cutefish/NOVAOS: $path" >&2; exit 1; }
 done
+
+session_descriptor=/usr/share/wayland-sessions/cutefish-wayland.desktop
+if [[ ! -s "$session_descriptor" ]]; then
+  echo "ERROR: falta el descriptor de sesión Wayland de Cutefish: $session_descriptor" >&2
+  exit 1
+fi
+grep -Fqx 'Exec=/usr/bin/cutefish-wayland-session' "$session_descriptor" || {
+  echo "ERROR: el descriptor de sesión no inicia cutefish-wayland-session." >&2
+  exit 1
+}
+grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' "$session_descriptor" || {
+  echo "ERROR: el descriptor de sesión no comprueba cutefish-compositor." >&2
+  exit 1
+}
+[[ -x /usr/bin/cutefish-wayland-session ]] || {
+  echo "ERROR: falta el lanzador de sesión /usr/bin/cutefish-wayland-session." >&2
+  exit 1
+}
 
 grep -q 'cutefish-wayland-session' /usr/share/wayland-sessions/cutefish-wayland.desktop
 if ! getent passwd cutefish-greeter >/dev/null; then
