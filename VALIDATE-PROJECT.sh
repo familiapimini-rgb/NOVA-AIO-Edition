@@ -112,6 +112,8 @@ grep -Fq 'kHeight = 42' config/includes.chroot/usr/lib/novaos/build-nova-cutefis
 grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
 grep -Fq 'menu_bar_window.cpp' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top bar glass patch is missing"
 grep -Fq 'm_label->setFontSize(17);' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Large upper-right clock patch is missing"
+grep -Fq 'm_date = addChild<RaisedLabel>(20,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA login date size invariant is missing"
+grep -Fq 'm_time = addChild<RaisedLabel>(84,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA login clock size invariant is missing"
 grep -Fq 'ICONS_COMMIT="79e92537a2c67d7023db9fd9395b36f09de18218"' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Pinned Cutefish icon theme build is missing"
 grep -Fq 'cutefishos/icons' vendor/cutefish-sources.lock || fail "Cutefish icon theme source is not pinned"
 grep -Fq 'dpkg-divert --local --rename --add' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Upstream compositor backup/diversion is missing"
