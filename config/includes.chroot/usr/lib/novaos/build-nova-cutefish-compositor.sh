@@ -135,20 +135,8 @@ old = """    const BarItem *item = findPlate(m_root);
         plate = {};
     }
 """
-new = """    const BarItem *item = findPlate(m_root);
-    ui::RectF plate;
-    if (item) {
-        plate = item->plateRect();
-        if (plate.width > 0 && plate.height > 0) {
-            const ui::PointF origin = item->mapToWindow({plate.x, plate.y});
-            plate = {origin.x, origin.y, plate.width, plate.height};
-        } else {
-            plate = {};
-        }
-    } else {
-        const auto geometry = m_window->geometry();
-        plate = {0, 0, double(geometry.width()), double(geometry.height())};
-    }
+new = """    const auto geometry = m_window->geometry();
+    ui::RectF plate = {0, 0, double(geometry.width()), double(geometry.height())};
 """
 replace("src/shell/menubar/menu_bar_window.cpp", old, new)
 print("NOVA compositor patches applied to pinned upstream revision.")
