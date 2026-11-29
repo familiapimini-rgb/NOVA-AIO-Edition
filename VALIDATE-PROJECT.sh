@@ -28,8 +28,14 @@ required=(
   config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop
   config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
   config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh
+  config/includes.chroot/usr/lib/novaos/qemu-session-marker
+  config/includes.chroot/etc/systemd/system/nova-qemu-session-marker.service
+  config/includes.chroot/etc/systemd/system/nova-qemu-session-marker.path
+  config/includes.chroot/usr/lib/nova-aio/startup-chime
+  config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop
   config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-menu.svg
   scripts/test-live-image.sh
+  scripts/test-boot-qemu.sh
   .github/workflows/novaos-pipeline.yml
 )
 for item in "${required[@]}"; do
@@ -64,6 +70,9 @@ bash -n install-nova-desktop.sh || fail "installer syntax"
 bash -n config/hooks/live/0100-nova-branding.hook.chroot || fail "branding hook syntax"
 bash -n config/hooks/live/0200-nova-desktop.hook.chroot || fail "desktop hook syntax"
 bash -n config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Cutefish source customization syntax"
+bash -n config/includes.chroot/usr/lib/nova-aio/startup-chime || fail "NOVA session-ready autostart syntax"
+bash -n config/includes.chroot/usr/lib/novaos/qemu-session-marker || fail "NOVA QEMU marker syntax"
+bash -n scripts/test-boot-qemu.sh || fail "QEMU graphical login test syntax"
 
 python3 - <<'PY' || FAIL=1
 from pathlib import Path
@@ -98,6 +107,10 @@ grep -Fq 'kFontPointSize = 13' config/includes.chroot/usr/lib/novaos/build-nova-
 grep -Fq 'kHeight = 42' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar height patch is missing"
 grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
 grep -Fq 'menu_bar_window.cpp' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top bar glass patch is missing"
+grep -Fq 'm_label->setFontSize(17);' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Large upper-right clock patch is missing"
+grep -Fq 'dpkg-divert --local --rename --add' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Upstream compositor backup/diversion is missing"
+grep -Fq 'systemctl enable nova-qemu-session-marker.path' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Graphical session QA marker is not enabled"
+grep -Fq 'user-password=live' build.sh || fail "Live account password is not explicit"
 (( FAIL == 0 )) && pass "Dock glass, magnification, global menu, password greeter and NOVA wallpaper configured"
 
 if (( FAIL != 0 )); then
