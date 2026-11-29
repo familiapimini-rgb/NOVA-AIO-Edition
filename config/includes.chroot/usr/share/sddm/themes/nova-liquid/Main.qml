@@ -1,13 +1,15 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Window 2.15
 import SddmComponents 2.0
 
 Rectangle {
     id: root
-    width: 1920
-    height: 1080
+    width: Screen.width
+    height: Screen.height
+    property date now: new Date()
     color: "#101b30"
-    property int sessionIndex: sessionModel.lastIndex
+    property int sessionIndex: Math.max(0, sessionModel.lastIndex)
     property string userName: userModel.lastUser !== "" ? userModel.lastUser : "nova"
 
     function tryLogin() {
@@ -39,7 +41,7 @@ Rectangle {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatTime(new Date(), "HH:mm")
+            text: Qt.formatTime(root.now, "HH:mm")
             color: "#ffffff"
             font.family: "Inter"
             font.pixelSize: Math.min(root.height * 0.115, 112)
@@ -50,7 +52,7 @@ Rectangle {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatDate(new Date(), "dddd, d 'de' MMMM")
+            text: Qt.formatDate(root.now, "dddd, d 'de' MMMM")
             color: "#f8f6ff"
             font.family: "Inter"
             font.pixelSize: 23
@@ -63,7 +65,7 @@ Rectangle {
         interval: 1000
         repeat: true
         running: true
-        onTriggered: root.update()
+        onTriggered: root.now = new Date()
     }
 
     Rectangle {
@@ -157,7 +159,6 @@ Rectangle {
 
                 TextInput {
                     id: passwordEntry
-                    Layout.fillWidth: true
                     width: parent.width - 54
                     height: parent.height
                     verticalAlignment: TextInput.AlignVCenter
