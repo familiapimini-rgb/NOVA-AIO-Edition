@@ -27,6 +27,26 @@ echo "NOVA: installing pinned Cutefish compositor build dependencies."
 apt-get update
 apt-get install -y --no-install-recommends "${BUILD_PACKAGES[@]}"
 
+# The upstream Cutefish icon theme is a source-only CMake project, not a
+# Debian package named "cutefish-icons". Install the pinned upstream theme
+# directly and retain its license.
+ICONS_COMMIT="79e92537a2c67d7023db9fd9395b36f09de18218"
+ICONS_ARCHIVE="$WORK/cutefish-icons.tar.gz"
+ICONS_SOURCE="$WORK/cutefish-icons-source"
+ICONS_BUILD="$WORK/cutefish-icons-build"
+curl --fail --location --retry 3 --connect-timeout 20 \
+  "https://codeload.github.com/cutefishos/icons/tar.gz/$ICONS_COMMIT" \
+  --output "$ICONS_ARCHIVE"
+mkdir -p "$ICONS_SOURCE"
+tar -xzf "$ICONS_ARCHIVE" --strip-components=1 -C "$ICONS_SOURCE"
+cmake -S "$ICONS_SOURCE" -B "$ICONS_BUILD" \
+  -DCMAKE_INSTALL_PREFIX=/usr \
+  -DCMAKE_INSTALL_DATADIR=share
+cmake --install "$ICONS_BUILD"
+install -m 0644 "$ICONS_SOURCE/LICENSE" \
+  /usr/share/doc/novaos/Cutefish-icons-license.txt
+test -s /usr/share/icons/Cutefish/index.theme
+
 URL="https://codeload.github.com/cutefishos/cutefish-compositor/tar.gz/$COMMIT"
 curl --fail --location --retry 3 --connect-timeout 20 "$URL" --output "$ARCHIVE"
 mkdir -p "$SOURCE"
