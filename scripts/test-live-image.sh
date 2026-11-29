@@ -158,10 +158,10 @@ if present:
 PY
 
 for app in nova-finder nova-browser nova-settings nova-terminal nova-update nova-hardware-report; do
-  desktop-file="$ROOT/usr/share/applications/$app.desktop"
-  [[ -s "$desktop-file" ]] || { echo "Falta la aplicación NOVA: $app" >&2; exit 1; }
+  desktop_file="$ROOT/usr/share/applications/$app.desktop"
+  [[ -s "$desktop_file" ]] || { echo "Falta la aplicación NOVA: $app" >&2; exit 1; }
   if command -v desktop-file-validate >/dev/null 2>&1; then
-    desktop-file-validate "$desktop-file"
+    desktop-file-validate "$desktop_file"
   fi
 done
 grep -Fqx 'Name=NOVA Finder' "$ROOT/usr/share/applications/nova-finder.desktop"
