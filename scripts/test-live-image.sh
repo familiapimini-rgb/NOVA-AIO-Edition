@@ -16,12 +16,19 @@ xorriso -indev "$ISO" -report_el_torito plain >/dev/null 2>&1 || {
 }
 
 TMP="$(mktemp -d)"
-cleanup() { rm -rf "$TMP"; }
+ROOT_CMD=()
+if (( EUID != 0 )); then
+  command -v sudo >/dev/null 2>&1 || { echo "La inspección SquashFS necesita privilegios de root (sudo)." >&2; exit 3; }
+  ROOT_CMD=(sudo)
+fi
+cleanup() { "${ROOT_CMD[@]}" rm -rf "$TMP"; }
 trap cleanup EXIT
 mkdir -p "$TMP/root"
 xorriso -osirrox on -indev "$ISO" -extract /live/filesystem.squashfs "$TMP/filesystem.squashfs" >/dev/null 2>&1
 [[ -s "$TMP/filesystem.squashfs" ]] || { echo "Falta /live/filesystem.squashfs." >&2; exit 1; }
-unsquashfs -no-progress -d "$TMP/root" "$TMP/filesystem.squashfs" >/dev/null
+# SquashFS contains device nodes and security.capability xattrs; extract as root
+# so the inspection is faithful instead of silently losing metadata or failing.
+"${ROOT_CMD[@]}" unsquashfs -no-progress -d "$TMP/root" "$TMP/filesystem.squashfs" >/dev/null
 ROOT="$TMP/root"
 
 required=(
