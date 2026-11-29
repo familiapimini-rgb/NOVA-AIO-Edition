@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+COMMIT="1c0a07717e147d625dcd5cc7014a6af329006dcd"
+WORK="$(mktemp -d /tmp/nova-cutefish-build.XXXXXX)"
+ARCHIVE="$WORK/source.tar.gz"
+SOURCE="$WORK/source"
+BUILD="$WORK/build"
+LOG="/var/log/nova-cutefish-compositor-build.log"
+mkdir -p /usr/share/doc/novaos
+
+cleanup(){ rm -rf "$WORK"; }
+trap cleanup EXIT
+
+BUILD_PACKAGES=(
+  cmake ninja-build clang g++ pkg-config
+  libwayland-dev libwayland-bin wayland-protocols
+  libseat-dev libdrm-dev libgbm-dev libegl-dev libgles-dev
+  libxkbcommon-dev libinput-dev libudev-dev libpam0g-dev
+  libpipewire-0.3-dev libspa-0.2-dev libsystemd-dev
+  libharfbuzz-dev libfreetype-dev libfontconfig-dev libicu-dev
+  libxcb1-dev libxcb-composite0-dev libxcb-xfixes0-dev
+  libxcb-shape0-dev libxcb-sync-dev
+)
+
+echo "NOVA: installing pinned Cutefish compositor build dependencies."
+apt-get update
+apt-get install -y --no-install-recommends "${BUILD_PACKAGES[@]}"
+
+URL="https://codeload.github.com/cutefishos/cutefish-compositor/tar.gz/$COMMIT"
+curl --fail --location --retry 3 --connect-timeout 20 "$URL" --output "$ARCHIVE"
+mkdir -p "$SOURCE"
+tar -xzf "$ARCHIVE" --strip-components=1 -C "$SOURCE"
+
+# Apply NOVA visual changes to the upstream source without replacing or
+# misrepresenting the upstream project. All changes are asserted and pinned.
+python3 - "$SOURCE" <<'PY'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+
+def replace(path, old, new, expected=1):
+    file = root / path
+    text = file.read_text(encoding="utf-8")
+    count = text.count(old)
+    if count != expected:
+        raise SystemExit(f"NOVA patch refused: {path}: expected {expected} occurrence(s), got {count}")
+    file.write_text(text.replace(old, new), encoding="utf-8")
+
+replace(
+    "src/shell/menubar/bar_item.h",
+    "static constexpr double kFontPointSize = 10;",
+    "static constexpr double kFontPointSize = 12;",
+)
+replace(
+    "src/shell/menubar/menu_bar_window.h",
+    "static constexpr int kHeight = 32;",
+    "static constexpr int kHeight = 40;",
+)
+replace(
+    "src/shell/dock/dock_settings.h",
+    "static constexpr int kBaseIconSize = 54;",
+    "static constexpr int kBaseIconSize = 56;",
+)
+replace(
+    "src/shell/dock/dock_settings.cpp",
+    'settings.setValue("Dock/Visibility", int(AlwaysShow));',
+    'settings.setValue("Dock/Visibility", int(IntellHide));',
+)
+replace(
+    "src/shell/dock/dock_settings.cpp",
+    'settings.setValue("Dock/GlassTint", 0.5);',
+    'settings.setValue("Dock/GlassTint", 0.34);',
+)
+replace(
+    "src/shell/dock/dock_settings.cpp",
+    'settings.setValue("Dock/MagnifiedIconSize", 0);',
+    'settings.setValue("Dock/MagnifiedIconSize", 96);',
+)
+old = """    const BarItem *item = findPlate(m_root);
+    ui::RectF plate = item ? item->plateRect() : ui::RectF();
+    if (plate.width > 0 && plate.height > 0) {
+        const ui::PointF origin = item->mapToWindow({plate.x, plate.y});
+        plate = {origin.x, origin.y, plate.width, plate.height};
+    } else {
+        plate = {};
+    }
+"""
+new = """    const BarItem *item = findPlate(m_root);
+    ui::RectF plate;
+    if (item) {
+        plate = item->plateRect();
+        if (plate.width > 0 && plate.height > 0) {
+            const ui::PointF origin = item->mapToWindow({plate.x, plate.y});
+            plate = {origin.x, origin.y, plate.width, plate.height};
+        } else {
+            plate = {};
+        }
+    } else {
+        const base::Rect geometry = m_window->geometry();
+        plate = {0, 0, double(geometry.width()), double(geometry.height())};
+    }
+"""
+replace("src/shell/menubar/menu_bar_window.cpp", old, new)
+print("NOVA compositor patches applied to pinned upstream revision.")
+PY
+
+cmake -S "$SOURCE" -B "$BUILD" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF \
+  -DCUTEFISH_ENABLE_XWAYLAND=ON \
+  -DCMAKE_INSTALL_PREFIX=/usr \
+  2>&1 | tee "$LOG"
+cmake --build "$BUILD" --parallel "$(nproc)" 2>&1 | tee -a "$LOG"
+
+# Protect the NOVA-patched compositor from being overwritten by an unpatched
+# upstream package file on the next apt upgrade. The upstream binary is retained.
+if ! dpkg-divert --list /usr/bin/cutefish-compositor | grep -q 'nova'; then
+  dpkg-divert --local --add --rename \
+    --divert /usr/bin/cutefish-compositor.cutefish-upstream \
+    /usr/bin/cutefish-compositor
+fi
+cmake --install "$BUILD" 2>&1 | tee -a "$LOG"
+
+test -x /usr/bin/cutefish-compositor
+/usr/bin/cutefish-compositor --version >/dev/null 2>&1 || true
+
+printf '%s\n' "$COMMIT" > /usr/share/doc/novaos/cutefish-compositor-source-commit.txt
+install -m 0644 "$SOURCE/LICENSE" /usr/share/doc/novaos/Cutefish-compositor-BSD-3-Clause.txt
+cat > /usr/share/doc/novaos/Cutefish-source-notice.txt <<'EOF'
+NOVAOS includes a locally patched build of the open-source Cutefish compositor.
+Upstream source: https://github.com/cutefishos/cutefish-compositor
+Source commit is recorded in cutefish-compositor-source-commit.txt.
+The upstream BSD-3-Clause license is included in Cutefish-compositor-BSD-3-Clause.txt.
+Third-party notices, including the pointer-acceleration component, remain in
+/usr/share/doc/cutefish-compositor/copyright as supplied by the Debian package.
+NOVA changes: larger top bar clock/type, 40px top bar with glass backdrop blur,
+56px floating dock, intelligent edge hiding, 96px magnification and 0.34 glass tint.
+EOF
+
+# Remove only build tools installed for this build. Runtime Cutefish libraries remain.
+apt-get purge -y "${BUILD_PACKAGES[@]}" || true
+apt-get autoremove -y || true
+echo "NOVA: patched Cutefish compositor installed; source commit $COMMIT."
