@@ -1,88 +1,92 @@
-# Arquitectura objetivo — NOVAOS con entorno de escritorio propio
+# Arquitectura de NOVAOS — Debian 13 + Cutefish personalizado como NOVA Desktop
 
-**Estado:** propuesta de arquitectura para el desarrollo de NOVAOS. Este documento describe el producto deseado; no afirma que los componentes estén ya implementados o probados.
+**Producto:** NOVAOS, distribución GNU/Linux propia basada en Debian 13 Trixie amd64.  
+**Experiencia:** escritorio NOVA inspirado en macOS y Cutefish.  
+**Base gráfica:** código abierto del compositor y shell Cutefish, parcheado y configurado por NOVA.  
+**Estado:** rama de integración y primer candidato de prueba; todavía requiere pruebas CI, VM y hardware real.
 
-## 1. Qué estamos construyendo
+## 1. Definición del producto
 
-NOVAOS es una distribución/sistema operativo GNU/Linux propio basado en Debian 13 Trixie amd64. Debian aporta kernel, controladores, firmware, sistema base y compatibilidad de hardware. NOVA aporta la identidad, integración del sistema, herramientas, instalador, actualizaciones y, como objetivo central, **su propio entorno de escritorio: NOVA Desktop / NOVA Shell**.
+No estamos fabricando macOS ni utilizando componentes propietarios de Apple. Tampoco estamos instalando un XFCE con tema. NOVAOS utiliza Debian para el kernel, el sistema base y los controladores; integra el código abierto de Cutefish para obtener el compositor Wayland, el menú global, el dock, el launcher, el control center y el login; y añade personalización NOVA a código, configuración, iconos, fondos, aplicaciones y herramientas de sistema.
 
-macOS y Cutefish son referencias de diseño e interacción. NOVAOS no debe convertirse en una instalación de Cutefish con otro wallpaper, ni en XFCE con Plank/Picom y un tema. Tampoco se pretende reescribir el kernel de Linux: se construye una distribución diferenciada y una experiencia de escritorio propia sobre componentes Linux mantenibles.
+La meta es una experiencia visual y funcional muy cercana a macOS + Cutefish, manteniendo marca y recursos NOVA. Safari de Apple no está disponible para Linux; NOVA Browser es Chromium con integración Wayland y marca NOVA.
 
-## 2. Recuperar lo que ya existía
+## 2. Componentes visuales y funcionales requeridos
 
-La rama `redesign/macos-inspired-desktop` contiene trabajo aprovechable que debe auditarse, corregirse y evolucionarse:
+### Menu bar
+- Superficie full-width de cristal, con blur del compositor.
+- Alto 40 px y tipografía de 12 pt.
+- Botón/logo NOVA en el extremo izquierdo; despliega menú Acerca de NOVAOS, Ajustes, Suspender, Reiniciar, Apagar, Bloquear y Cerrar sesión.
+- Menús globales de la aplicación activa.
+- Reloj, red, Bluetooth, audio, batería y estado del sistema a la derecha.
 
-- `nova-launchpad.py`: primer launcher NOVA con búsqueda, categorías y cuadrícula.
-- `nova-compositor`, `gtk.css`, tema `NOVA-Glass` y scripts de barra: prototipos visuales y de integración, no arquitectura final.
-- Aplicaciones/entradas NOVA: Finder, Settings, About, Update y Hardware Report.
-- Iconografía NOVA, fondos propios de naturaleza, generación de recursos Plymouth, sonido de inicio y scripts de configuración.
-- Elementos del sistema: Debian 13, firmware y microcódigo, Mesa/Vulkan/VA-API, NetworkManager, PipeWire, Bluetooth, ZRAM, sincronización horaria y arranque BIOS/UEFI.
+### Dock
+- Dock centrado, flotante y translúcido, con blur real.
+- Base 56 px, magnificación hasta 96 px, Intelligent Hide y márgenes 12 px.
+- Glass tint 0.34, minimizados disponibles y separación visual limpia.
+- No instalar Plank ni Picom.
 
-No borrar este trabajo al cambiar de arquitectura. Revisar cada componente y mantener lo que sea funcional, seguro y compatible.
+### Login / Lock
+- Cutefish DM y la pantalla de autenticación del compositor, con sesión Wayland nativa.
+- La pantalla de autenticación de Cutefish incluye fecha, reloj centrado de 84 pt, avatar y contraseña; el fondo proviene del wallpaper del usuario.
+- No activar autologin en el Live: el usuario debe ver y probar la pantalla de acceso.
+- En Live: usuario `nova`, contraseña `live`. En el sistema instalado, utilizar la contraseña establecida durante la instalación.
 
-## 3. Arquitectura de escritorio propia
+### Apps
+- Finder: Cutefish File Manager, presentado como NOVA Finder.
+- Browser: Chromium en Wayland, presentado como NOVA Browser; no es Safari.
+- Settings: Cutefish Settings bajo la marca NOVA.
+- Terminal: Cutefish Terminal bajo la marca NOVA.
+- NOVA Update, NOVA Hardware Report y Cutefish Installer.
+- Sonido de inicio y Plymouth originales de NOVA.
 
-La sesión debe tener un punto de entrada claro y comprobable: `nova-session`. Esa sesión inicia el compositor seleccionado y los procesos de interfaz propios de NOVA.
+## 3. Personalización upstream reproducible
 
-### Componentes de producto
+La build fija el commit del repositorio público `cutefishos/cutefish-compositor`:
+`1c0a07717e147d625dcd5cc7014a6af329006dcd`.
 
-- **NOVA Shell:** proceso principal que coordina la experiencia, configuración, estado y ciclo de vida de paneles.
-- **NOVA Top Bar:** barra superior, menú/identidad NOVA, reloj y controles de estado.
-- **NOVA Dock:** dock inferior centrado, flotante, translúcido, con auto-hide y animaciones.
-- **NOVA Launcher:** evolución del launcher existente con búsqueda, categorías y teclado.
-- **NOVA Control Center:** red, audio, Bluetooth, energía, pantalla, apariencia y ajustes rápidos.
-- **NOVA Desktop / Overview:** fondo, escritorios, selector de ventanas, notificaciones y menú de sesión.
-- **NOVA Finder:** gestor de archivos integrado con el diseño y acciones del sistema.
-- **NOVA Greeter / Lock Screen:** acceso y bloqueo con fondo de naturaleza, reloj grande y perfil/entrada de contraseña.
-- **NOVA Settings / Update / Hardware Report:** herramientas propias ya iniciadas, integradas como aplicaciones del sistema.
+Durante la fase chroot:
+1. instala las dependencias de compilación necesarias;
+2. descarga la revisión fijada por HTTPS;
+3. verifica que los puntos de parche esperados existan exactamente una vez;
+4. aumenta altura y tipografía de la barra;
+5. aplica blur a la superficie completa de la barra superior;
+6. deja el dock flotante, con auto-hide inteligente, glass tint 0.34 y magnificación 96;
+7. sustituye el icono de cuenta de la barra por el icono NOVA y localiza el menú del sistema;
+8. compila e instala el compositor personalizado;
+9. conserva el binario upstream desviado para recuperación y registra commit/licencias;
+10. purga las herramientas de compilación para no cargarlas en el sistema final.
 
-Cada módulo debe tener una interfaz definida y poder reiniciarse sin tumbar toda la sesión cuando sea viable.
+La revisión upstream y las licencias se documentan en `/usr/share/doc/novaos`. Los avisos de terceros siguen en `/usr/share/doc/cutefish-compositor/copyright`.
 
-### Compositor: decisión basada en pruebas
+## 4. Sistema base y rendimiento
 
-No acoplar NOVA a Cutefish Desktop. Hacer una prueba técnica comparativa en Debian 13 y el HP Ryzen 5 3500U/Vega antes de fijar el compositor. Priorizar una base Wayland ligera y mantenible (por ejemplo, labwc/wlroots) y comprobar explícitamente los protocolos necesarios para paneles/dock, ventanas, capturas, bloqueo, escalado y aceleración. Mantener una ruta X11 de respaldo si Wayland no supera la validación en el hardware objetivo.
+- Debian 13 Trixie amd64 y kernel Debian.
+- Firmware AMD/Intel/NVIDIA/Nouveau y otras familias; microcódigo Intel/AMD.
+- Mesa/Vulkan/VA-API, NetworkManager, Bluetooth, PipeWire/ALSA, ZRAM zstd y sincronización horaria.
+- Objetivo prioritario: HP All-in-One Ryzen 5 3500U/Radeon Vega con 4–8 GB RAM y disco HDD.
+- No declarar cifras fijas de memoria, temperatura o FPS sin medir el equipo real.
 
-El compositor es una dependencia técnica; el shell, paneles, dock, launcher, ajustes, identidad y comportamiento del escritorio son de NOVA. No declarar un stack ganador por preferencia: documentar dependencias, consumo, compatibilidad y pruebas.
+## 5. Identidad visual y fondos
 
-## 4. Lenguaje visual
+Se incluyen cuatro paisajes originales NOVA (río, costa, lago y dunas), se rasterizan para el selector nativo de Cutefish y se elige el río como fondo inicial. Estos recursos se crearon para NOVA; no son copias de fondos propietarios de Apple.
 
-Inspirarse en la claridad, composición, animación y materiales de macOS y Cutefish, pero crear recursos NOVA originales:
+El escritorio, el login y el lock screen comparten la preferencia de wallpaper por cuenta.
 
-- Barra superior con menú a la izquierda y reloj/estado a la derecha.
-- Dock glass flotante, compacto y centrado; solo el dock debe ser translúcido. Evitar una banda borrosa permanente en el borde inferior.
-- Ventanas con esquinas suaves, sombras moderadas, espaciado consistente y controles claros.
-- Launcher a pantalla completa con búsqueda y cuadrícula.
-- Centro de control desplegable y notificaciones coherentes.
-- Finder con barra lateral, vistas y navegación consistentes.
-- Login/lockscreen con reloj centrado, cuenta/avatar más abajo y campo de contraseña.
-- Fondos seleccionables: ríos, costas, cascadas, lagos y dunas; identidad NOVA en inicio y apagado.
+## 6. Entrega y criterios de aceptación
 
-No usar logos ni recursos propietarios de Apple; no presentar mockups como capturas de software real.
+La ISO debe:
+- ser híbrida BIOS/UEFI;
+- caber en 3.500.000.000 bytes para la USB Kingston de 4 GB;
+- pasar checksum, SquashFS, política de paquetes y verificaciones de archivos;
+- contener Cutefish DM, Cutefish Wayland session, compositor parcheado, dock, menú, launcher, login, apps NOVA y fondos;
+- excluir XFCE, Plank, Picom, LightDM, Calamares, labwc y greetd;
+- mostrar un login con clave, sin autologin.
 
-## 5. Restricciones del producto
+No marcar como terminado hasta que:
+1. la build CI compile y verifique el compositor personalizado;
+2. la sesión gráfica entre sin login loop en VM;
+3. exista captura real de login y escritorio;
+4. el HP Ryzen/Vega arranque y pase las pruebas de pantalla, aceleración, Wi-Fi, audio, cámara, Bluetooth, USB, suspensión, RAM y temperatura.
 
-- Primera plataforma: PCs x86_64 Intel/AMD; validar especialmente HP All-in-One Ryzen 5 3500U con Radeon Vega y aproximadamente 4.7 GiB de RAM.
-- Mantener compatibilidad con Debian 13 y sus actualizaciones de seguridad.
-- Favorecer bajo consumo en reposo, arranque rápido, estabilidad y funcionamiento fluido en HDD; medir el resultado, no inventar cifras.
-- Conservar firmware/microcódigo amplio, red, audio, Bluetooth, USB, suspensión y soporte gráfico.
-- ISO máxima: 3,500,000,000 bytes para la Kingston USB de 4 GB.
-- El instalador no debe particionar ni modificar discos sin una acción deliberada del usuario.
-
-## 6. Fases y criterios de aceptación
-
-1. **Inventario y arquitectura:** localizar cada activo previo, separar prototipos de componentes utilizables y comparar compositores.
-2. **Sesión mínima:** entrar y salir de `nova-session` de forma repetible, con logs legibles y sin login loop.
-3. **Shell funcional:** Top Bar, Dock, Launcher, Control Center, Overview y Finder integrados.
-4. **Identidad completa:** Greeter/Lock Screen, iconos, ventanas, wallpapers, sonido y Plymouth.
-5. **Rendimiento y hardware:** medir RAM, CPU, GPU, tiempos de arranque, estabilidad, vídeo, Wi-Fi, audio, cámara, Bluetooth, USB y suspensión.
-6. **Release candidate:** generar ISO, verificar checksum/BIOS/UEFI/SquashFS y adjuntar capturas reales de la sesión arrancada.
-
-Una compilación correcta o una lista de paquetes instalados no certifica el escritorio. No llamar terminada una versión hasta que el login funcione, NOVA Shell permanezca estable y exista evidencia del escritorio real.
-
-## 7. Lo que se considera incorrecto
-
-- Instalar `cutefish-desktop` como solución final del producto.
-- Volver a usar XFCE + Plank + Picom como escritorio terminado.
-- Cambiar únicamente tema, iconos o fondo y llamarlo NOVA Desktop.
-- Publicar como verificada una ISO que no haya iniciado sesión.
-- Sustituir pruebas reales por renders, mockups o capturas de una sesión distinta.
+Una imagen renderizada, un mockup o una lista de paquetes no equivalen a un escritorio arrancado.
