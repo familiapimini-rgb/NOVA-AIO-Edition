@@ -17,7 +17,7 @@ NOVAOS no distribuye el código, el logotipo, los fondos propietarios ni Safari 
 
 ### Dock inferior Glass
 - Dock flotante, centrado, con fondo translúcido y desenfoque.
-- Iconos base de 56 px, ampliación al pasar el puntero de hasta 96 px.
+- Iconos base de 60 px, ampliación al pasar el puntero de hasta 104 px.
 - Ocultación inteligente al acercar ventanas o aplicaciones al borde.
 - Separación, márgenes y esquinas suaves.
 - No se usa Plank ni una franja permanente de Picom.
@@ -56,7 +56,7 @@ El build descarga una revisión fijada del código abierto `cutefish-compositor`
 Parches NOVA aplicados:
 - Barra superior más alta y tipografía más grande.
 - Desenfoque de cristal en la superficie completa de la barra.
-- Dock por defecto flotante, con glass tint 0.34, magnificación 96 px e Intelligent Hide.
+- Dock por defecto flotante, con glass tint 0.34, magnificación 104 px e Intelligent Hide.
 - Icono propio NOVA en el menú superior izquierdo y etiquetas del menú de sistema en español.
 
 La pantalla de autenticación de Cutefish ya proporciona reloj y fecha grandes, avatar y campo de contraseña. Los avisos y licencias del compositor upstream se conservan en `/usr/share/doc/cutefish-compositor/copyright` y en `/usr/share/doc/novaos`.
