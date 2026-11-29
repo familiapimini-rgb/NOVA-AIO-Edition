@@ -78,6 +78,54 @@ replace(
     'settings.setValue("Dock/MagnifiedIconSize", 0);',
     'settings.setValue("Dock/MagnifiedIconSize", 96);',
 )
+replace(
+    "src/shell/menubar/app_menus_view.cpp",
+    """void AppMenusView::setUserIcon(const std::string &file)
+{
+    m_userIcon = file;
+""",
+    """void AppMenusView::setUserIcon(const std::string &file)
+{
+    const std::string novaMenuIcon = "/usr/share/icons/hicolor/scalable/apps/nova-menu.svg";
+    m_userIcon = access(novaMenuIcon.c_str(), R_OK) == 0 ? novaMenuIcon : file;
+""",
+)
+replace(
+    "src/shell/menubar/app_menus_model.cpp",
+    'menu.addItem(tr("About"),',
+    'menu.addItem(tr("Acerca de NOVAOS"),',
+)
+replace(
+    "src/shell/menubar/app_menus_model.cpp",
+    'menu.addItem(tr("Settings"),',
+    'menu.addItem(tr("Ajustes del sistema"),',
+)
+replace(
+    "src/shell/menubar/app_menus_model.cpp",
+    'menu.addItem(tr("Suspend"),',
+    'menu.addItem(tr("Suspender"),',
+)
+replace(
+    "src/shell/menubar/app_menus_model.cpp",
+    'menu.addItem(tr("Restart"),',
+    'menu.addItem(tr("Reiniciar"),',
+)
+replace(
+    "src/shell/menubar/app_menus_model.cpp",
+    'menu.addItem(tr("Shutdown"),',
+    'menu.addItem(tr("Apagar"),',
+)
+replace(
+    "src/shell/menubar/app_menus_model.cpp",
+    'menu.addItem(tr("Lock screen"),',
+    'menu.addItem(tr("Bloquear pantalla"),',
+)
+replace(
+    "src/shell/menubar/app_menus_model.cpp",
+    'menu.addItem(tr("Log out"),',
+    'menu.addItem(tr("Cerrar sesión"),',
+)
+
 old = """    const BarItem *item = findPlate(m_root);
     ui::RectF plate = item ? item->plateRect() : ui::RectF();
     if (plate.width > 0 && plate.height > 0) {
