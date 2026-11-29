@@ -1,9 +1,8 @@
 [Desktop Entry]
-Version=1.0
 Type=Application
-Name=Configuración del Sistema
-Comment=Configura el sistema
-Exec=xfce4-settings-manager
-Icon=nova-settings
+Name=NOVA Control Center
+Comment=Ajustes de NOVAOS
+Exec=nova-control-center
+Icon=preferences-system
 Terminal=false
-Categories=Settings;
+Categories=Settings;System;
