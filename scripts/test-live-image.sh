@@ -81,6 +81,8 @@ SESSION="$ROOT/usr/share/wayland-sessions/cutefish-wayland.desktop"
 grep -Fqx 'Name=NOVAOS Desktop' "$SESSION"
 grep -Fqx 'Exec=/usr/bin/cutefish-wayland-session' "$SESSION"
 grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' "$SESSION"
+grep -Fq 'export XDG_CURRENT_DESKTOP=Cutefish' "$ROOT/usr/bin/cutefish-wayland-session"
+if command -v desktop-file-validate >/dev/null 2>&1; then desktop-file-validate "$SESSION"; fi
 grep -Fqx 'Default=cutefish-wayland' "$ROOT/etc/cutefish-dm.conf"
 grep -Fqx 'GlassTint=0.72' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -Fqx 'MagnifiedIconSize=104' "$ROOT/etc/skel/.config/cutefish/shell.conf"
