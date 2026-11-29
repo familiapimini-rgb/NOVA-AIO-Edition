@@ -91,7 +91,7 @@ lb config \
   --iso-preparer 'NOVAOS Builder' \
   --iso-publisher 'NOVAOS Project' \
   --iso-volume NOVAOS \
-  --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=novaos live-config.noautologin' \
+  --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova user-fullname=NOVAOS hostname=novaos live-config.noautologin' \
   2>&1 | tee -a "$LOG_FILE"
 
 log "Construyendo el bootstrap limpio de Debian 13."
