@@ -35,14 +35,14 @@ done
 # ~/.config/cutefish/shell.conf controls the menu bar and dock compositor.
 cat > /etc/skel/.config/cutefish/shell.conf <<'EOF_SHELL'
 [Dock]
-IconSize=56
+IconSize=60
 Direction=1
 Visibility=2
 Style=0
 EdgeMargins=12
-GlassTint=0.34
+GlassTint=0.72
 MinimizedArea=true
-MagnifiedIconSize=96
+MagnifiedIconSize=104
 
 [MenuBar]
 ShowWiFi=true
