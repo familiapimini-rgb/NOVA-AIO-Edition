@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Instalar NOVA AIO
-Comment=Instalar NOVA AIO Edition en el disco interno
-Exec=pkexec calamares
-Icon=calamares
+Name=Instalar NOVAOS
+Comment=Instalar NOVAOS en el disco interno
+Exec=cutefish-installer
+Icon=cutefish-installer
 Terminal=false
 Categories=System;
