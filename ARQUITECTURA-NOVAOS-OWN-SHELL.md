@@ -15,7 +15,7 @@ La meta es una experiencia visual y funcional muy cercana a macOS + Cutefish, ma
 
 ### Menu bar
 - Superficie full-width de cristal, con blur del compositor.
-- Alto 40 px y tipografía de 12 pt.
+- Alto 42 px y tipografía de 13 pt.
 - Botón/logo NOVA en el extremo izquierdo; despliega menú Acerca de NOVAOS, Ajustes, Suspender, Reiniciar, Apagar, Bloquear y Cerrar sesión.
 - Menús globales de la aplicación activa.
 - Reloj, red, Bluetooth, audio, batería y estado del sistema a la derecha.
