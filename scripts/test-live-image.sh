@@ -130,7 +130,7 @@ grep -q '^Exec=chromium --ozone-platform=wayland --force-dark-mode %U$' "$ROOT/u
 grep -q '^Name=NOVA Settings$' "$ROOT/usr/share/applications/nova-settings.desktop"
 grep -q '^Exec=cutefish-settings$' "$ROOT/usr/share/applications/nova-settings.desktop"
 grep -q '^Exec=/usr/lib/nova-aio/startup-chime$' "$ROOT/etc/xdg/autostart/nova-startup-sound.desktop"
-grep -q 'PathExists=/home/nova/.local/state/novaos/session-ready' "$ROOT/etc/systemd/system/nova-qemu-session-marker.path"
+grep -q 'PathExists=/tmp/novaos-desktop-ready' "$ROOT/etc/systemd/system/nova-qemu-session-marker.path"
 grep -q 'ConditionKernelCommandLine=boot=live' "$ROOT/etc/systemd/system/nova-qemu-session-marker.service"
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
