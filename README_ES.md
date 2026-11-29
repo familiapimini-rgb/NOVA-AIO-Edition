@@ -12,11 +12,11 @@ NOVAOS no distribuye el código, el logotipo, los fondos propietarios ni Safari 
 - Barra de 42 px con fondo de cristal y desenfoque real del compositor.
 - Menú superior izquierdo con icono NOVA propio.
 - Menús de aplicación globales y contextualizados, como en macOS.
-- Reloj y estado del sistema a la derecha; tipografía del menú/barra ampliada a 13 pt.
+- Reloj superior derecho de 17 pt y estados del sistema; tipografía general de la barra a 13 pt.
 - Red, Bluetooth, audio, batería, centro de control y bandeja.
 
 ### Dock inferior Glass
-- Dock flotante, centrado, con fondo translúcido y desenfoque.
+- Dock flotante, centrado, con fondo translúcido, desenfoque pronunciado y ampliación al pasar el puntero.
 - Iconos base de 60 px, ampliación al pasar el puntero de hasta 104 px.
 - Ocultación inteligente al acercar ventanas o aplicaciones al borde.
 - Separación, márgenes y esquinas suaves.
