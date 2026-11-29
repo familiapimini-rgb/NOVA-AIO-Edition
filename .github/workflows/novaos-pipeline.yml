@@ -164,6 +164,17 @@ jobs:
             --notes "NOVAOS Debian 13 candidate with NOVA-customized Cutefish compositor, full-width glass menu bar/dock, native password login and NOVA applications. Static ISO inspection and QEMU graphical login/session autostart passed. Physical HP Ryzen/Vega testing is still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
             --prerelease
 
+      - name: Preserve ISO as downloadable diagnostic artifact
+        if: always() && hashFiles('output/NOVA-AIO-Edition.iso') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVAOS-ISO-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            output/NOVA-AIO-Edition.iso
+            output/NOVA-AIO-Edition.iso.sha256
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Add build summary
         if: always()
         shell: bash
