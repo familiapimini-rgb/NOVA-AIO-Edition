@@ -148,29 +148,35 @@ Terminal=false
 Categories=System;TerminalEmulator;
 EOF_TERMINAL
 
-# Friendly names in the native app launcher. Keep the upstream desktop IDs.
-if [[ -f /usr/share/applications/cutefish-filemanager.desktop ]]; then
-  sed -i 's/^Name=.*/Name=NOVA Finder/' /usr/share/applications/cutefish-filemanager.desktop
-fi
-if [[ -f /usr/share/applications/cutefish-settings.desktop ]]; then
-  sed -i 's/^Name=.*/Name=NOVA Settings/' /usr/share/applications/cutefish-settings.desktop
-fi
-if [[ -f /usr/share/applications/cutefish-terminal.desktop ]]; then
-  sed -i 's/^Name=.*/Name=NOVA Terminal/' /usr/share/applications/cutefish-terminal.desktop
-fi
+# Keep the upstream application IDs for compatibility, but show only the NOVA
+# aliases in the launcher. NoDisplay belongs in the primary Desktop Entry group.
+python3 - <<'PY'
+from pathlib import Path
 
-# Avoid duplicate upstream names in the launcher; NOVA aliases above are the visible entries.
-for original in cutefish-filemanager.desktop cutefish-settings.desktop \
-                cutefish-terminal.desktop chromium.desktop; do
-  file="/usr/share/applications/$original"
-  if [[ -f "$file" ]]; then
-    if grep -q '^NoDisplay=' "$file"; then
-      sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$file"
-    else
-      printf '\\nNoDisplay=true\\n' >> "$file"
-    fi
-  fi
-done
+for name in (
+    "cutefish-filemanager.desktop",
+    "cutefish-settings.desktop",
+    "cutefish-terminal.desktop",
+    "cutefish-installer.desktop",
+    "chromium.desktop",
+):
+    path = Path("/usr/share/applications") / name
+    if not path.is_file():
+        continue
+    lines = path.read_text(encoding="utf-8").splitlines()
+    try:
+        start = lines.index("[Desktop Entry]")
+    except ValueError:
+        continue
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+    for i in range(start + 1, end):
+        if lines[i].startswith("NoDisplay="):
+            lines[i] = "NoDisplay=true"
+            break
+    else:
+        lines.insert(end, "NoDisplay=true")
+    path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+PY
 
 # The session remains technically compatible with Cutefish while presenting NOVAOS.
 if [[ -f /usr/share/wayland-sessions/cutefish-wayland.desktop ]]; then
