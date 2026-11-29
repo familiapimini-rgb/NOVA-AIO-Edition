@@ -23,7 +23,7 @@ EOF_DM
 
 # Render original NOVA landscape wallpapers to PNG. Cutefish scans this directory
 # recursively and includes them in its native Wallpaper selector and login BG.
-for source in /usr/share/backgrounds/nova/nova-{river,coast,lake,dunes}.svg; do
+for source in /usr/share/backgrounds/nova/nova-*.svg; do
   [[ -s "$source" ]] || { echo "ERROR: falta wallpaper original $source" >&2; exit 1; }
   name="$(basename "${source%.svg}")"
   rsvg-convert --width=2560 --height=1440 --format=png \
