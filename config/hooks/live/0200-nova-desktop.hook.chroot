@@ -80,6 +80,8 @@ systemctl enable NetworkManager.service
 systemctl enable systemd-timesyncd.service
 systemctl enable zramswap.service 2>/dev/null || true
 systemctl enable novaos-update-check.timer 2>/dev/null || true
+systemctl enable nova-qemu-session-marker.path 2>/dev/null || true
+chmod 0755 /usr/lib/novaos/qemu-session-marker
 systemctl set-default graphical.target
 
 if [[ -f /etc/default/zramswap ]]; then
