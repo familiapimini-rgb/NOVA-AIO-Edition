@@ -34,7 +34,11 @@ for package in "${required_packages[@]}"; do
   fi
 done
 
-required_files=(
+# These NOVA scripts are shipped as source files in Git; set their runtime
+# mode explicitly before the preflight (the 0200 desktop hook runs later).
+chmod 0755 /usr/lib/novaos/qemu-session-marker /usr/lib/nova-aio/startup-chime
+
+required_executables=(
   /usr/bin/cutefish-compositor
   /usr/bin/cutefish-dm
   /usr/bin/cutefish-session
@@ -43,13 +47,19 @@ required_files=(
   /usr/bin/cutefish-settings
   /usr/bin/cutefish-terminal
   /usr/lib/novaos/qemu-session-marker
+  /usr/lib/nova-aio/startup-chime
+)
+for path in "${required_executables[@]}"; do
+  [[ -x "$path" ]] || { echo "ERROR: falta ejecutable obligatorio de Cutefish/NOVAOS: $path" >&2; exit 1; }
+done
+
+required_configuration=(
   /etc/systemd/system/nova-qemu-session-marker.service
   /etc/systemd/system/nova-qemu-session-marker.path
-  /usr/lib/nova-aio/startup-chime
   /etc/xdg/autostart/nova-startup-sound.desktop
 )
-for path in "${required_files[@]}"; do
-  [[ -x "$path" ]] || { echo "ERROR: falta ejecutable obligatorio de Cutefish/NOVAOS: $path" >&2; exit 1; }
+for path in "${required_configuration[@]}"; do
+  [[ -s "$path" ]] || { echo "ERROR: falta configuración obligatoria de NOVAOS: $path" >&2; exit 1; }
 done
 
 session_descriptor=/usr/share/wayland-sessions/cutefish-wayland.desktop
@@ -67,6 +77,18 @@ grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' "$session_descriptor" || {
 }
 [[ -x /usr/bin/cutefish-wayland-session ]] || {
   echo "ERROR: falta el lanzador de sesión /usr/bin/cutefish-wayland-session." >&2
+  exit 1
+}
+grep -Fqx 'Exec=/usr/lib/nova-aio/startup-chime' /etc/xdg/autostart/nova-startup-sound.desktop || {
+  echo "ERROR: el autostart de NOVA no ejecuta el marcador de sesión." >&2
+  exit 1
+}
+grep -Fqx 'ExecStart=/usr/lib/novaos/qemu-session-marker' /etc/systemd/system/nova-qemu-session-marker.service || {
+  echo "ERROR: el servicio de diagnóstico no ejecuta el marcador de sesión." >&2
+  exit 1
+}
+grep -Fqx 'PathExists=/tmp/novaos-desktop-ready' /etc/systemd/system/nova-qemu-session-marker.path || {
+  echo "ERROR: el observador de diagnóstico no detecta el marcador del escritorio." >&2
   exit 1
 }
 
