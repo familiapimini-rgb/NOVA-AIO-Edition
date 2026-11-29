@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib
+import subprocess
+
+CSS = b"""
+window { background: #101b30; color: #f5f8ff; }
+headerbar { background: #1a2a45; color: white; border: 0; }
+.card { background: rgba(255,255,255,.07); border: 1px solid rgba(220,238,255,.15); border-radius: 16px; padding: 14px; }
+.title { font-size: 25px; font-weight: 700; color: white; }
+.sub { color: rgba(240,247,255,.65); }
+button { background: rgba(125,175,235,.16); color: white; border: 1px solid rgba(220,238,255,.16); border-radius: 10px; padding: 10px 14px; }
+button:hover { background: rgba(125,175,235,.28); }
+"""
+def launch(command):
+    try: subprocess.Popen(command, shell=True, start_new_session=True)
+    except OSError as exc: print(exc)
+
+class ControlCenter(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="NOVA Settings")
+        self.set_default_size(760, 520)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        css=Gtk.CssProvider(); css.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gtk.StyleContext.get_screen(self.get_style_context()), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        root=Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18); root.set_margin_top(24); root.set_margin_bottom(24); root.set_margin_start(28); root.set_margin_end(28)
+        self.add(root)
+        title=Gtk.Label(label="NOVA Control Center"); title.set_xalign(0); title.get_style_context().add_class("title"); root.pack_start(title,False,False,0)
+        sub=Gtk.Label(label="Ajustes del sistema, conectividad y dispositivos"); sub.set_xalign(0); sub.get_style_context().add_class("sub"); root.pack_start(sub,False,False,0)
+        grid=Gtk.Grid(column_spacing=12,row_spacing=12); root.pack_start(grid,True,True,0)
+        entries=[
+            ("Red e Internet","nm-connection-editor"),
+            ("Sonido","pavucontrol"),
+            ("Bluetooth","blueman-manager"),
+            ("Archivos","thunar"),
+            ("Terminal","foot"),
+            ("Navegador","firefox-esr"),
+            ("Pantallas","wlr-randr"),
+            ("Información del equipo","nova-hardware-report"),
+        ]
+        for i,(label,cmd) in enumerate(entries):
+            b=Gtk.Button(label=label); b.set_size_request(210,82); b.connect("clicked",lambda _b,c=cmd:launch(c)); grid.attach(b,i%3,i//3,1,1)
+        footer=Gtk.Label(label="NOVAOS · Debian 13 · NOVA Desktop"); footer.get_style_context().add_class("sub"); root.pack_end(footer,False,False,0)
+        self.connect("destroy",Gtk.main_quit)
+        self.show_all()
+
+if __name__=="__main__":
+    ControlCenter()
+    Gtk.main()
