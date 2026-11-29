@@ -76,6 +76,7 @@ bash -n config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh 
 bash -n config/includes.chroot/usr/lib/nova-aio/startup-chime || fail "NOVA session-ready autostart syntax"
 bash -n config/includes.chroot/usr/lib/novaos/qemu-session-marker || fail "NOVA QEMU marker syntax"
 bash -n scripts/test-boot-qemu.sh || fail "QEMU graphical login test syntax"
+bash -n scripts/test-live-image.sh || fail "Live ISO inspection test syntax"
 
 python3 - <<'PY' || FAIL=1
 from pathlib import Path
