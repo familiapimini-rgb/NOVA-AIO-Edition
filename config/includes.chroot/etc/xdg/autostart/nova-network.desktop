@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=NOVA Network Indicator
-Comment=Indicador de Wi-Fi y redes
-Exec=nm-applet --indicator
-OnlyShowIn=XFCE;
-X-GNOME-Autostart-enabled=true
-NoDisplay=true
