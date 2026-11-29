@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>8</gap>
+  </core>
+  <theme>
+    <name>Adwaita-dark</name>
+    <cornerRadius>12</cornerRadius>
+    <dropShadows>yes</dropShadows>
+  </theme>
+  <desktops>
+    <number>4</number>
+    <names>
+      <name>Principal</name>
+      <name>Trabajo</name>
+      <name>Multimedia</name>
+      <name>Juegos</name>
+    </names>
+  </desktops>
+  <keyboard>
+    <keybind key="W-space"><action name="Execute"><command>nova-launcher</command></action></keybind>
+    <keybind key="W-e"><action name="Execute"><command>thunar</command></action></keybind>
+    <keybind key="W-Return"><action name="Execute"><command>foot</command></action></keybind>
+    <keybind key="W-comma"><action name="Execute"><command>nova-control-center</command></action></keybind>
+    <keybind key="W-l"><action name="Execute"><command>loginctl lock-session</command></action></keybind>
+    <keybind key="A-F4"><action name="Close"/></keybind>
+    <keybind key="W-d"><action name="ToggleShowDesktop"/></keybind>
+    <keybind key="W-1"><action name="GoToDesktop"><to>1</to></action></keybind>
+    <keybind key="W-2"><action name="GoToDesktop"><to>2</to></action></keybind>
+    <keybind key="W-3"><action name="GoToDesktop"><to>3</to></action></keybind>
+    <keybind key="W-4"><action name="GoToDesktop"><to>4</to></action></keybind>
+  </keyboard>
+  <mouse>
+    <default/>
+  </mouse>
+  <windowRules/>
+</labwc_config>
