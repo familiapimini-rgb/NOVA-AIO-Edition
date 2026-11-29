@@ -2,69 +2,97 @@
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
 cd "$ROOT"
+FAIL=0
+fail(){ echo "FAIL: $*" >&2; FAIL=1; }
+pass(){ echo "PASS: $*"; }
 
 required=(
   build.sh install-nova-desktop.sh README_ES.md
-  ARQUITECTURA-NOVAOS-OWN-SHELL.md
   config/package-lists/nova-aio.list.chroot
+  config/archives/cutefish.list.chroot
+  config/archives/cutefish.key.chroot
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
-  config/includes.chroot/usr/bin/nova-session
-  config/includes.chroot/usr/bin/nova-shell
-  config/includes.chroot/usr/bin/nova-launcher
-  config/includes.chroot/usr/bin/nova-control-center
-  config/includes.chroot/usr/lib/novaos/nova-shell.py
-  config/includes.chroot/etc/greetd/config.toml
-  config/includes.chroot/etc/xdg/labwc/rc.xml
-  config/includes.chroot/etc/xdg/labwc/autostart
-  config/includes.chroot/usr/share/wayland-sessions/nova.desktop
+  config/includes.chroot/etc/novaos-release
+  config/includes.chroot/usr/share/backgrounds/nova/nova-river.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-coast.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-lake.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-dunes.svg
+  config/includes.chroot/usr/lib/nova-aio/nova-hardware-report
+  config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
+  config/includes.chroot/usr/share/applications/nova-finder.desktop
+  config/includes.chroot/usr/share/applications/nova-settings.desktop
+  config/includes.chroot/usr/share/applications/nova-update.desktop
+  config/includes.chroot/usr/share/applications/nova-hardware-report.desktop
+  config/includes.chroot/usr/share/applications/nova-browser.desktop
+  config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop
+  config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
+  scripts/test-live-image.sh
+  .github/workflows/novaos-pipeline.yml
 )
-for path in "${required[@]}"; do
-  [[ -s "$path" ]] || { echo "ERROR: falta archivo requerido: $path" >&2; exit 1; }
+for item in "${required[@]}"; do
+  [[ -s "$item" ]] || fail "missing: $item"
 done
+(( FAIL == 0 )) && pass "Project structure and NOVA assets"
 
-packages="config/package-lists/nova-aio.list.chroot"
-for package in labwc greetd tuigreet swaybg swaylock gir1.2-gtklayershell-0.1; do
-  grep -Eq "^(${package}|gir1.2-gtklayershell-0.1)$" "$packages" || {
-    echo "ERROR: falta paquete para NOVA Desktop: $package" >&2; exit 1;
-  }
+PKG="config/package-lists/nova-aio.list.chroot"
+for package in cutefish-desktop cutefish-compositor cutefish-core cutefish-dm \
+  cutefish-filemanager cutefish-settings cutefish-terminal cutefish-installer \
+  chromium xwayland live-boot live-config network-manager pipewire-audio \
+  pipewire-pulse wireplumber firmware-amd-graphics amd64-microcode intel-microcode \
+  mesa-vulkan-drivers grub-efi-amd64-bin grub-pc-bin squashfs-tools zram-tools; do
+  grep -Eq "^[[:space:]]*$package([[:space:]]|$)" "$PKG" || fail "missing package: $package"
 done
-for forbidden in xfce4 xfce4-session xfce4-panel xfwm4 plank picom cutefish-desktop cutefish-dm lightdm calamares; do
-  if grep -Fxq "$forbidden" "$packages"; then
-    echo "ERROR: el paquete-list incluye escritorio/gestor antiguo: $forbidden" >&2
-    exit 1
+for package in xfce4 xfce4-session xfce4-panel xfwm4 plank picom lightdm \
+  lightdm-gtk-greeter calamares labwc greetd tuigreet; do
+  if grep -Eq "^[[:space:]]*$package([[:space:]]|$)" "$PKG"; then
+    fail "legacy desktop package in package-list: $package"
   fi
 done
+(( FAIL == 0 )) && pass "Native Cutefish desktop policy; previous XFCE/labwc/greetd stack excluded"
 
-bash -n build.sh
-bash -n config/hooks/live/0100-nova-branding.hook.chroot
-bash -n config/hooks/live/0200-nova-desktop.hook.chroot
-bash -n config/includes.chroot/usr/bin/nova-session
-sh -n config/includes.chroot/usr/bin/nova-shell
-sh -n config/includes.chroot/usr/bin/nova-launcher
-sh -n config/includes.chroot/etc/xdg/labwc/autostart
+grep -Fq 'trixie-nightly main' config/archives/cutefish.list.chroot || fail "Cutefish repository line missing."
+fingerprint="$(gpg --show-keys --with-colons config/archives/cutefish.key.chroot 2>/dev/null | awk -F: '$1=="fpr" {print $10; exit}')"
+[[ "$fingerprint" == 5F527F0CB9764BA0AF99BAE5F4A430BC9E1091A7 ]] || fail "Cutefish signing key fingerprint unexpected."
+(( FAIL == 0 )) && pass "Cutefish APT repository signature key"
 
-python3 -m py_compile \
-  config/includes.chroot/usr/lib/novaos/nova-shell.py \
-  config/includes.chroot/usr/bin/nova-control-center
-rm -rf config/includes.chroot/usr/lib/novaos/__pycache__ config/includes.chroot/usr/bin/__pycache__
+bash -n build.sh || fail "build.sh syntax"
+bash -n install-nova-desktop.sh || fail "installer syntax"
+bash -n config/hooks/live/0100-nova-branding.hook.chroot || fail "branding hook syntax"
+bash -n config/hooks/live/0200-nova-desktop.hook.chroot || fail "desktop hook syntax"
 
-python3 - <<'PY'
+python3 - <<'PY' || FAIL=1
 from pathlib import Path
 from xml.etree import ElementTree
-for path in (
-    Path("config/includes.chroot/etc/xdg/labwc/rc.xml"),
-):
-    ElementTree.parse(path)
-    print(f"XML OK: {path}")
+root = Path("config/includes.chroot")
+for source in (root / "usr/lib/nova-aio").glob("*.py"):
+    compile(source.read_text(encoding="utf-8"), str(source), "exec")
+    print("Python OK:", source)
+for icon in (root / "usr/share/icons/hicolor/scalable/apps").glob("*.svg"):
+    ElementTree.parse(icon)
+for wallpaper in (root / "usr/share/backgrounds/nova").glob("*.svg"):
+    ElementTree.parse(wallpaper)
+print("SVG/Python syntax OK")
 PY
+(( FAIL == 0 )) && pass "Python and SVG assets"
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
-  desktop-file-validate config/includes.chroot/usr/share/wayland-sessions/nova.desktop
-  desktop-file-validate config/includes.chroot/usr/share/applications/nova-control-center.desktop
+  while IFS= read -r -d '' desktop; do
+    desktop-file-validate "$desktop" || fail "invalid desktop file: $desktop"
+  done < <(find config -type f -name '*.desktop' -print0)
 fi
 
-grep -q 'nova-session' config/includes.chroot/usr/share/wayland-sessions/nova.desktop
-grep -q 'labwc' config/includes.chroot/usr/bin/nova-session
-grep -q 'GtkLayerShell' config/includes.chroot/usr/lib/novaos/nova-shell.py
-echo "NOVAOS VALIDATION PASSED: Debian base + native NOVA Wayland session/shell."
+grep -Fq 'systemctl enable cutefish-dm.service' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Cutefish DM not enabled"
+grep -Fq 'Default=cutefish-wayland' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Cutefish Wayland default session not configured"
+grep -Fq 'GlassTint=0.34' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock glass tint not configured"
+grep -Fq 'MagnifiedIconSize=96' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock magnification not configured"
+grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock intelligent hide not configured"
+grep -Fq 'Appearance/Wallpaper' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
+grep -Fq 'live-config.noautologin' build.sh || fail "Live login password screen is not enforced"
+(( FAIL == 0 )) && pass "Dock glass, magnification, global menu, password greeter and NOVA wallpaper configured"
+
+if (( FAIL != 0 )); then
+  echo "NOVAOS validation failed." >&2
+  exit 1
+fi
+echo "NOVAOS VALIDATION PASSED."
