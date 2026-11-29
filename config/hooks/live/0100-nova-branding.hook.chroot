@@ -1,64 +1,73 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-install -d -m 0755 /usr/share/novaos /usr/share/wayland-sessions /etc/skel/Desktop
-printf '%s\n' 'NOVAOS — Debian 13 + NOVA Desktop' > /etc/novaos-release
-cat > /usr/share/novaos/release <<'EOF'
-NOVAOS
+install -d -m 0755 /usr/share/novaos /usr/share/backgrounds/nova \
+  /usr/share/backgrounds/NOVA /usr/share/applications /usr/share/icons/hicolor
+
+cat > /etc/novaos-release <<'EOF'
+NOVAOS 1.0
 Base: Debian 13 Trixie
+Desktop: NOVA Desktop, customized from the open-source Cutefish compositor
 Architecture: amd64
-Desktop session: NOVA Desktop (nova-session)
-Shell: NOVA Shell (GTK 3 + gtk-layer-shell)
-Compositor: labwc (wlroots)
-Display manager: greetd + tuigreet
+EOF
+cat > /usr/share/novaos/release <<'EOF'
+NOVAOS — Debian 13 Trixie
+Desktop shell/compositor: Cutefish source stack, integrated and branded for NOVAOS
+Window manager: Wayland
+Installer: Cutefish Installer
+Browser: NOVA Browser (Chromium)
+File manager: NOVA Finder (Cutefish File Manager)
 EOF
 
 required_packages=(
-  labwc greetd tuigreet swaybg foot thunar firefox-esr
-  gir1.2-gtk-3.0 gir1.2-gtklayershell-0.1
-  python3-gi network-manager pipewire-pulse
-  grub-common grub2-common grub-efi-amd64-bin grub-pc-bin
-  squashfs-tools live-boot live-config
+  cutefish-desktop cutefish-compositor cutefish-core cutefish-dm
+  cutefish-filemanager cutefish-settings cutefish-terminal cutefish-installer
+  chromium xwayland live-boot live-config network-manager pipewire-pulse
+  grub-common grub2-common grub-efi-amd64-bin grub-pc-bin squashfs-tools
 )
 for package in "${required_packages[@]}"; do
   status="$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)"
   if [[ "$status" != "install ok installed" ]]; then
-    echo "ERROR: falta el componente requerido de NOVAOS: $package" >&2
+    echo "ERROR: falta el componente obligatorio de NOVAOS: $package" >&2
     exit 1
   fi
 done
 
-for path in \
-  /usr/bin/nova-session \
-  /usr/bin/nova-shell \
-  /usr/bin/nova-launcher \
-  /usr/bin/nova-control-center \
-  /usr/lib/novaos/nova-shell.py \
-  /etc/greetd/config.toml \
-  /etc/xdg/labwc/rc.xml \
-  /etc/xdg/labwc/autostart \
-  /usr/share/wayland-sessions/nova.desktop; do
-  [[ -s "$path" ]] || { echo "ERROR: falta archivo de sesión NOVA: $path" >&2; exit 1; }
+required_files=(
+  /usr/bin/cutefish-compositor
+  /usr/bin/cutefish-dm
+  /usr/bin/cutefish-session
+  /usr/bin/cutefish-wayland-session
+  /usr/share/wayland-sessions/cutefish-wayland.desktop
+  /etc/cutefish-dm.conf
+  /usr/share/backgrounds/nova/nova-wallpaper.svg
+  /usr/share/applications/nova-finder.desktop
+  /usr/share/applications/nova-browser.desktop
+)
+for path in "${required_files[@]}"; do
+  [[ -s "$path" ]] || { echo "ERROR: falta archivo de escritorio/arranque NOVA: $path" >&2; exit 1; }
 done
 
-bash -n /usr/bin/nova-session
-sh -n /usr/bin/nova-shell /usr/bin/nova-launcher /etc/xdg/labwc/autostart
-python3 -m py_compile /usr/lib/novaos/nova-shell.py /usr/bin/nova-control-center
-rm -rf /usr/lib/novaos/__pycache__ /usr/bin/__pycache__
+grep -q 'cutefish-wayland-session' /usr/share/wayland-sessions/cutefish-wayland.desktop
+grep -q '^Default=cutefish-wayland$' /etc/cutefish-dm.conf
+grep -q '^GlassTint=0.34$' /etc/skel/.config/cutefish/shell.conf
+grep -q '^MagnifiedIconSize=96$' /etc/skel/.config/cutefish/shell.conf
+grep -q '^Wallpaper=/usr/share/backgrounds/nova/nova-wallpaper.svg$' /etc/skel/.config/cutefish/services.conf
+
+if grep -Eq 'labwc|greetd|tuigreet|xfce4-session|xfce4-panel|plank|picom|lightdm|calamares' /var/lib/dpkg/status; then
+  echo "ERROR: se detectó un escritorio/gestor obsoleto en el sistema final." >&2
+  exit 1
+fi
+
+if ! getent passwd cutefish-greeter >/dev/null; then
+  echo "ERROR: el paquete cutefish-dm no creó su usuario de greeter." >&2
+  exit 1
+fi
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
-  desktop-file-validate /usr/share/wayland-sessions/nova.desktop
-  desktop-file-validate /usr/share/applications/nova-control-center.desktop
   desktop-file-validate /usr/share/applications/nova-finder.desktop
+  desktop-file-validate /usr/share/applications/nova-browser.desktop
+  desktop-file-validate /usr/share/applications/nova-settings.desktop
 fi
 
-if ! grep -q 'nova-session' /usr/share/wayland-sessions/nova.desktop; then
-  echo "ERROR: la sesión Wayland NOVA no apunta a nova-session." >&2
-  exit 1
-fi
-if grep -Eq 'cutefish-desktop|xfce4-session|plank|picom' /var/lib/dpkg/status; then
-  echo "ERROR: se detectó un escritorio anterior en el sistema final." >&2
-  exit 1
-fi
-
-echo "NOVA PREFLIGHT OK: sesión propia, shell, compositor, greeter y aplicaciones."
+echo "NOVA PREFLIGHT OK: compositor, shell, dock glass, launcher, greeter y apps Cutefish/NOVA."
