@@ -21,6 +21,7 @@ ROOT="$TMP/root"
 
 required=(
   usr/bin/cutefish-compositor
+  usr/bin/cutefish-compositor.cutefish-upstream
   usr/bin/cutefish-dm
   usr/bin/cutefish-session
   usr/bin/cutefish-wayland-session
@@ -31,30 +32,46 @@ required=(
   usr/share/applications/nova-finder.desktop
   usr/share/applications/nova-browser.desktop
   usr/share/applications/nova-settings.desktop
+  usr/share/applications/nova-terminal.desktop
+  usr/share/applications/nova-update.desktop
+  usr/share/applications/nova-hardware-report.desktop
   usr/share/backgrounds/cutefishos/novaos/nova-river.png
   usr/share/backgrounds/cutefishos/novaos/nova-coast.png
   usr/share/backgrounds/cutefishos/novaos/nova-lake.png
   usr/share/backgrounds/cutefishos/novaos/nova-dunes.png
+  usr/share/icons/hicolor/scalable/apps/nova-menu.svg
   etc/cutefish-dm.conf
   etc/skel/.config/cutefish/shell.conf
   etc/skel/.config/cutefish/services.conf
+  usr/share/doc/novaos/cutefish-compositor-source-commit.txt
+  usr/share/doc/novaos/Cutefish-compositor-BSD-3-Clause.txt
+  usr/share/doc/novaos/Cutefish-source-notice.txt
 )
 for path in "${required[@]}"; do
   [[ -s "$ROOT/$path" ]] || { echo "Falta en Live image: $path" >&2; exit 1; }
 done
 
 grep -q 'cutefish-wayland-session' "$ROOT/usr/share/wayland-sessions/cutefish-wayland.desktop"
+grep -q '^Name=NOVAOS Desktop$' "$ROOT/usr/share/wayland-sessions/cutefish-wayland.desktop"
 grep -q '^Default=cutefish-wayland$' "$ROOT/etc/cutefish-dm.conf"
 grep -q '^GlassTint=0.34$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -q '^MagnifiedIconSize=96$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
+grep -q '^IconSize=56$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -q '^Visibility=2$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -q '^Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png$' "$ROOT/etc/skel/.config/cutefish/services.conf"
+grep -q '^NoDisplay=true$' "$ROOT/usr/share/applications/chromium.desktop"
 ! grep -q '^\[Autologin\]' "$ROOT/etc/cutefish-dm.conf" || {
   echo "La sesión Live no debe autologuear; debe mostrar pantalla de clave." >&2; exit 1;
 }
-
 grep -q 'cutefish-greeter:' "$ROOT/etc/passwd" || {
   echo "No se creó el usuario dedicado cutefish-greeter." >&2; exit 1;
+}
+
+grep -q 'cutefish-compositor.cutefish-upstream' "$ROOT/var/lib/dpkg/diversions" || {
+  echo "No aparece la desviación de binario upstream; el compositor NOVA podría ser sobrescrito." >&2; exit 1;
+}
+[[ "$(cat "$ROOT/usr/share/doc/novaos/cutefish-compositor-source-commit.txt")" == "1c0a07717e147d625dcd5cc7014a6af329006dcd" ]] || {
+  echo "Revisión fuente del compositor NOVA no coincide." >&2; exit 1;
 }
 
 python3 - "$ROOT" <<'PY'
@@ -86,14 +103,17 @@ if present:
     raise SystemExit("Legacy desktops/display managers found: "+", ".join(present))
 PY
 
+grep -q '^Name=NOVA Finder$' "$ROOT/usr/share/applications/nova-finder.desktop"
 grep -q '^Exec=cutefish-filemanager %U$' "$ROOT/usr/share/applications/nova-finder.desktop"
+grep -q '^Name=NOVA Browser$' "$ROOT/usr/share/applications/nova-browser.desktop"
 grep -q '^Exec=chromium --ozone-platform=wayland --force-dark-mode %U$' "$ROOT/usr/share/applications/nova-browser.desktop"
+grep -q '^Name=NOVA Settings$' "$ROOT/usr/share/applications/nova-settings.desktop"
 grep -q '^Exec=cutefish-settings$' "$ROOT/usr/share/applications/nova-settings.desktop"
 
 if command -v desktop-file-validate >/dev/null 2>&1; then
-  desktop-file-validate "$ROOT/usr/share/applications/nova-finder.desktop"
-  desktop-file-validate "$ROOT/usr/share/applications/nova-browser.desktop"
-  desktop-file-validate "$ROOT/usr/share/applications/nova-settings.desktop"
+  for name in nova-finder nova-browser nova-settings nova-terminal nova-update nova-hardware-report; do
+    desktop-file-validate "$ROOT/usr/share/applications/$name.desktop"
+  done
 fi
 
 REPORT="${NOVA_QA_REPORT:-$TMP/nova-live-report.txt}"
@@ -102,14 +122,16 @@ REPORT="${NOVA_QA_REPORT:-$TMP/nova-live-report.txt}"
   echo "ISO bytes: $SIZE"
   sha256sum "$ISO"
   echo "Base: Debian 13 Trixie amd64"
-  echo "Desktop: Cutefish native compositor and Wayland shell, branded NOVAOS"
+  echo "Desktop: Cutefish native Wayland compositor, patched and branded as NOVAOS"
   echo "Greeter: Cutefish DM; password login enabled; autologin disabled"
-  echo "Dock: floating glass; tint 0.34; magnification 96; intelligent auto-hide"
-  echo "Top bar: global application menu, status controls and clock"
+  echo "Login clock: native Cutefish authentication view (84pt time, 20pt date)"
+  echo "Top bar: NOVA menu icon, global app menus, glass blur, 40px height, 12pt type"
+  echo "Dock: floating glass; tint 0.34; 56px base; 96px magnification; intelligent auto-hide"
   echo "NOVA Finder: Cutefish File Manager"
   echo "NOVA Browser: Chromium"
   echo "Wallpaper collection: river, coast, lake, dunes"
-  echo "BIOS/UEFI El Torito, SquashFS, package, config and desktop-entry checks: PASS"
+  echo "Patched compositor source commit: 1c0a07717e147d625dcd5cc7014a6af329006dcd"
+  echo "BIOS/UEFI El Torito, SquashFS, packages, configs and file checks: PASS"
   echo "VM graphical login test: NOT RUN"
   echo "Physical HP Ryzen/Vega test: NOT RUN"
 } | tee "$REPORT"
