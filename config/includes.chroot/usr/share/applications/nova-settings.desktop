@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=NOVA Control Center
-Comment=Ajustes de NOVAOS
-Exec=nova-control-center
-Icon=preferences-system
+Name=NOVA Settings
+Comment=Configuración de NOVAOS
+Exec=cutefish-settings
+Icon=nova-settings
 Terminal=false
 Categories=Settings;System;
