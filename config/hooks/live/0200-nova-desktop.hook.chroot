@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-install -d -m 0755 /usr/share/backgrounds/nova /usr/share/backgrounds/NOVA \
+install -d -m 0755 /usr/share/backgrounds/nova /usr/share/backgrounds/cutefishos/novaos \
   /usr/share/applications /usr/share/novaos /etc/skel/.config/cutefish \
   /etc/xdg/autostart /var/lib/cutefish-dm
 
-# Cutefish's Debian package creates this dedicated greeter account in postinst.
-# The check in 0100 ensures the greeter never runs as root or as the live user.
+# Cutefish's .deb postinst creates and owns the isolated login-screen account.
 getent passwd cutefish-greeter >/dev/null || {
   adduser --system --group --home /var/lib/cutefish-greeter \
     --gecos "NOVA login screen" --quiet cutefish-greeter
 }
 
-# NOVA branding with the real Cutefish Wayland session. No labwc/greetd shim,
-# no custom GTK panel, and no competing display managers.
+# Use the actual Cutefish login/session hand-off, not a second display manager.
 cat > /etc/cutefish-dm.conf <<'EOF_DM'
 [Session]
 Default=cutefish-wayland
@@ -23,8 +21,18 @@ Vt=1
 StatePath=/var/lib/cutefish-dm/state.conf
 EOF_DM
 
-# Native Cutefish compositor settings: floating glass dock, edge auto-hide,
-# macOS-style pointer magnification, translucent tint and a full-screen launcher.
+# Render original NOVA landscape wallpapers to PNG. Cutefish scans this directory
+# recursively and includes them in its native Wallpaper selector and login BG.
+for source in /usr/share/backgrounds/nova/nova-{river,coast,lake,dunes}.svg; do
+  [[ -s "$source" ]] || { echo "ERROR: falta wallpaper original $source" >&2; exit 1; }
+  name="$(basename "${source%.svg}")"
+  rsvg-convert --width=2560 --height=1440 --format=png \
+    --output="/usr/share/backgrounds/cutefishos/novaos/$name.png" "$source"
+done
+[[ -s /usr/share/backgrounds/cutefishos/novaos/nova-river.png ]]
+
+# Defaults stored in Cutefish's own XDG preferences files:
+# ~/.config/cutefish/shell.conf controls the menu bar and dock compositor.
 cat > /etc/skel/.config/cutefish/shell.conf <<'EOF_SHELL'
 [Dock]
 IconSize=56
@@ -43,13 +51,13 @@ ShowSound=true
 ShowBluetooth=true
 EOF_SHELL
 
-# Native appearance settings; NOVA wallpaper and Inter typography.
+# ~/.config/cutefish/services.conf controls appearance, wallpaper and lock screen art.
 cat > /etc/skel/.config/cutefish/services.conf <<'EOF_APPEARANCE'
 [Appearance]
-Wallpaper=/usr/share/backgrounds/nova/nova-wallpaper.svg
+Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png
 Font=Inter
 FixedFont=Noto Mono
-FontSize=10
+FontSize=11
 DarkMode=true
 ContinuousCorners=true
 ReduceTransparency=false
@@ -58,16 +66,14 @@ AccentColor=0
 IconTheme=Cutefish
 EOF_APPEARANCE
 
-# Install NOVA wallpapers into the location scanned by Cutefish's wallpaper UI.
-install -m 0644 /usr/share/backgrounds/nova/nova-*.svg /usr/share/backgrounds/NOVA/
-install -m 0644 /usr/share/backgrounds/nova/nova-*.svg /usr/share/backgrounds/ 2>/dev/null || true
-
-# Live login must show the requested password screen. Do not auto-login; the Live
-# user is 'nova' with password 'live'. Installed systems use their own password.
-rm -f /etc/cutefish-dm.conf.d/autologin.conf /etc/cutefish-dm.conf.d/live-autologin.conf 2>/dev/null || true
+# The Live ISO deliberately presents the login screen with a password.
+# No /etc/cutefish-dm.conf Autologin section is written. The Live user is:
+#   username: nova
+#   password: live
+# An installed system asks for the password chosen by the person installing it.
 sed -i '/^\[Autologin\]/,$d' /etc/cutefish-dm.conf
 
-# Only Cutefish DM may own the display manager seat.
+# Enable only Cutefish DM. Its own login screen is the compositor's login mode.
 systemctl disable greetd.service lightdm.service sddm.service gdm3.service 2>/dev/null || true
 systemctl enable cutefish-dm.service
 systemctl enable NetworkManager.service
@@ -84,7 +90,17 @@ PRIORITY=100
 EOF_ZRAM
 fi
 
-# NOVA's own applications use Cutefish apps as the native file/settings layer.
+if command -v locale-gen >/dev/null 2>&1; then
+  locale-gen es_CO.UTF-8 es_ES.UTF-8
+fi
+if command -v update-locale >/dev/null 2>&1; then
+  update-locale LANG=es_CO.UTF-8
+fi
+printf '%s\n' 'America/Bogota' > /etc/timezone
+ln -snf /usr/share/zoneinfo/America/Bogota /etc/localtime
+
+# NOVA application names; the actual file/settings implementations remain native
+# Cutefish apps, while Chromium provides a Linux browser with NOVA branding.
 cat > /usr/share/applications/nova-finder.desktop <<'EOF_FINDER'
 [Desktop Entry]
 Type=Application
@@ -103,7 +119,7 @@ Type=Application
 Name=NOVA Browser
 GenericName=Web Browser
 Comment=Navegación web de NOVAOS
-Exec=chromium %U
+Exec=chromium --ozone-platform=wayland --force-dark-mode %U
 Icon=nova-browser
 Terminal=false
 Categories=Network;WebBrowser;
@@ -114,7 +130,7 @@ cat > /usr/share/applications/nova-settings.desktop <<'EOF_SETTINGS'
 [Desktop Entry]
 Type=Application
 Name=NOVA Settings
-Comment=Configuración de NOVAOS
+Comment=Configuración del sistema NOVAOS
 Exec=cutefish-settings
 Icon=preferences-system
 Terminal=false
@@ -125,42 +141,36 @@ cat > /usr/share/applications/nova-terminal.desktop <<'EOF_TERMINAL'
 [Desktop Entry]
 Type=Application
 Name=NOVA Terminal
-Comment=Terminal del sistema
+Comment=Terminal del sistema NOVAOS
 Exec=cutefish-terminal
 Icon=utilities-terminal
 Terminal=false
 Categories=System;TerminalEmulator;
 EOF_TERMINAL
 
-# Make NOVA names appear in launchpad while retaining native app implementations.
-cat > /usr/share/applications/nova-about.desktop <<'EOF_ABOUT'
-[Desktop Entry]
-Type=Application
-Name=Acerca de NOVAOS
-Comment=Información de la distribución
-Exec=/usr/lib/nova-aio/nova-about.py
-Icon=nova-about
-Terminal=false
-Categories=System;
-EOF_ABOUT
+# Friendly names in the native app launcher. Keep the upstream desktop IDs.
+if [[ -f /usr/share/applications/cutefish-filemanager.desktop ]]; then
+  sed -i 's/^Name=.*/Name=NOVA Finder/' /usr/share/applications/cutefish-filemanager.desktop
+fi
+if [[ -f /usr/share/applications/cutefish-settings.desktop ]]; then
+  sed -i 's/^Name=.*/Name=NOVA Settings/' /usr/share/applications/cutefish-settings.desktop
+fi
+if [[ -f /usr/share/applications/cutefish-terminal.desktop ]]; then
+  sed -i 's/^Name=.*/Name=NOVA Terminal/' /usr/share/applications/cutefish-terminal.desktop
+fi
 
-# Keep updater and hardware report; discard obsolete prototype autostarts.
+# Startup sound is original NOVA audio and runs in the actual Cutefish session.
+if [[ -f /etc/xdg/autostart/nova-startup-sound.desktop ]]; then
+  sed -i 's/^OnlyShowIn=.*/OnlyShowIn=Cutefish;/' /etc/xdg/autostart/nova-startup-sound.desktop
+fi
+# Remove first-run code belonging to the old XFCE/Plank prototype.
 rm -f /etc/xdg/autostart/nova-desktop-first-run.desktop
 rm -rf /usr/share/plank /usr/share/nova-aio
 rm -rf /usr/lib/novaos/__pycache__ /usr/bin/__pycache__
-
-if command -v locale-gen >/dev/null 2>&1; then
-  locale-gen es_CO.UTF-8 es_ES.UTF-8
-fi
-if command -v update-locale >/dev/null 2>&1; then
-  update-locale LANG=es_CO.UTF-8
-fi
-printf '%s\n' 'America/Bogota' > /etc/timezone
-ln -snf /usr/share/zoneinfo/America/Bogota /etc/localtime
 
 systemctl enable novaos-update-check.timer 2>/dev/null || true
 update-desktop-database /usr/share/applications 2>/dev/null || true
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 
-echo "NOVAOS configured: Cutefish source desktop, glass dock, global menu, greeter and NOVA apps."
+echo "NOVAOS: Cutefish native compositor, glass dock, app menu, wallpaper, login and NOVA apps configured."
