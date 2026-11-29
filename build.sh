@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_DIR="$PROJECT_DIR/output"
-WORK_DIR="${NOVA_BUILD_DIR:-/var/tmp/nova-aio-livebuild}"
+WORK_DIR="${NOVA_BUILD_DIR:-/var/tmp/novaos-native-livebuild}"
 MAX_ISO_BYTES="${NOVA_MAX_ISO_BYTES:-3500000000}"
 LOG_FILE="$OUTPUT_DIR/build.log"
 
@@ -41,7 +41,7 @@ on_exit() {
     local status=$?
     if (( status != 0 )); then
         printf "\n[%s] ERROR: build detenido con código %s.\n" "$(date -Is)" "$status" | tee -a "$LOG_FILE" >&2
-        if [[ -d "$WORK_DIR" && -f "$WORK_DIR/.nova-aio-workdir" ]]; then
+        if [[ -d "$WORK_DIR" && -f "$WORK_DIR/.novaos-native-workdir" ]]; then
             echo "El directorio temporal se conserva para diagnóstico: $WORK_DIR" | tee -a "$LOG_FILE" >&2
         fi
     fi
@@ -101,12 +101,12 @@ lb config \
     --debian-installer none \
     --memtest none \
     --uefi-secure-boot auto \
-    --image-name nova-aio \
-    --iso-application 'NOVA AIO Edition' \
-    --iso-preparer 'NOVA AIO Builder' \
-    --iso-publisher 'NOVA Project - unofficial Debian derivative' \
-    --iso-volume NOVA_AIO \
-    --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=nova-aio' \
+    --image-name novaos \
+    --iso-application 'NOVAOS — Native Desktop' \
+    --iso-preparer 'NOVAOS Builder' \
+    --iso-publisher 'NOVAOS Project' \
+    --iso-volume NOVAOS \
+    --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=novaos live-config.username=nova' \
     2>&1 | tee -a "$LOG_FILE"
 
 log 'Construyendo la ISO. Se necesita Internet y espacio temporal suficiente.'
