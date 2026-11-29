@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Control Center
+Comment=System settings and quick controls
+Exec=nova-control-center
+Icon=preferences-system
+Categories=Settings;System;
