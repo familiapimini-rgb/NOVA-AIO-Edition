@@ -3,6 +3,5 @@ Type=Application
 Name=NOVA Startup Sound
 Comment=Sonido original de inicio de NOVAOS
 Exec=/usr/lib/nova-aio/startup-chime
-OnlyShowIn=Cutefish;
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
