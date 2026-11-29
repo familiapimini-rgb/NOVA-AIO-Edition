@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=NOVA Launcher
-Comment=Buscar e iniciar aplicaciones
-Exec=nova-launcher
-Icon=nova-launchpad
-Terminal=false
-Categories=Utility;
-StartupNotify=true
