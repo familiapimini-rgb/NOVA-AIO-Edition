@@ -2,7 +2,7 @@
 Description=Watch for the NOVA graphical session-ready marker
 
 [Path]
-PathExists=/home/nova/.local/state/novaos/session-ready
+PathExists=/tmp/novaos-desktop-ready
 Unit=nova-qemu-session-marker.service
 
 [Install]
