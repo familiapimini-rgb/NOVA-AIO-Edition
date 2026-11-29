@@ -88,8 +88,8 @@ fi
 
 grep -Fq 'systemctl enable cutefish-dm.service' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Cutefish DM not enabled"
 grep -Fq 'Default=cutefish-wayland' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Cutefish Wayland default session not configured"
-grep -Fq 'GlassTint=0.34' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock glass tint not configured"
-grep -Fq 'MagnifiedIconSize=96' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock magnification not configured"
+grep -Fq 'GlassTint=0.72' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock glass tint not configured"
+grep -Fq 'MagnifiedIconSize=104' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock magnification not configured"
 grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock intelligent hide not configured"
 grep -Fq 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
 grep -Fq 'live-config.noautologin' build.sh || fail "Live login password screen is not enforced"
