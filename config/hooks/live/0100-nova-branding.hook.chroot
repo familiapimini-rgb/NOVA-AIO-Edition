@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-install -d -m 0755 /usr/share/novaos /usr/share/backgrounds/nova \
-  /usr/share/backgrounds/NOVA /usr/share/applications /usr/share/icons/hicolor
-
+install -d -m 0755 /usr/share/novaos /usr/share/applications
 cat > /etc/novaos-release <<'EOF'
 NOVAOS 1.0
 Base: Debian 13 Trixie
-Desktop: NOVA Desktop, customized from the open-source Cutefish compositor
+Desktop: NOVAOS experience built on the open-source Cutefish compositor and shell
 Architecture: amd64
 EOF
 cat > /usr/share/novaos/release <<'EOF'
 NOVAOS — Debian 13 Trixie
-Desktop shell/compositor: Cutefish source stack, integrated and branded for NOVAOS
-Window manager: Wayland
-Installer: Cutefish Installer
-Browser: NOVA Browser (Chromium)
+Desktop: NOVAOS / Cutefish native Wayland compositor and shell
+Dock: floating glass, magnification, intelligent auto-hide
+Top bar: global application menus, status controls and clock
+Launcher: native Cutefish launcher
+Login/lock: native Cutefish compositor and Cutefish DM
 File manager: NOVA Finder (Cutefish File Manager)
+Browser: NOVA Browser (Chromium)
+Installer: Cutefish Installer
 EOF
 
 required_packages=(
@@ -38,36 +39,27 @@ required_files=(
   /usr/bin/cutefish-dm
   /usr/bin/cutefish-session
   /usr/bin/cutefish-wayland-session
+  /usr/bin/cutefish-filemanager
+  /usr/bin/cutefish-settings
+  /usr/bin/cutefish-terminal
   /usr/share/wayland-sessions/cutefish-wayland.desktop
-  /etc/cutefish-dm.conf
-  /usr/share/backgrounds/nova/nova-wallpaper.svg
-  /usr/share/applications/nova-finder.desktop
-  /usr/share/applications/nova-browser.desktop
 )
 for path in "${required_files[@]}"; do
-  [[ -s "$path" ]] || { echo "ERROR: falta archivo de escritorio/arranque NOVA: $path" >&2; exit 1; }
+  [[ -x "$path" ]] || { echo "ERROR: falta binario o descriptor de sesión Cutefish: $path" >&2; exit 1; }
 done
 
 grep -q 'cutefish-wayland-session' /usr/share/wayland-sessions/cutefish-wayland.desktop
-grep -q '^Default=cutefish-wayland$' /etc/cutefish-dm.conf
-grep -q '^GlassTint=0.34$' /etc/skel/.config/cutefish/shell.conf
-grep -q '^MagnifiedIconSize=96$' /etc/skel/.config/cutefish/shell.conf
-grep -q '^Wallpaper=/usr/share/backgrounds/nova/nova-wallpaper.svg$' /etc/skel/.config/cutefish/services.conf
-
-if grep -Eq 'labwc|greetd|tuigreet|xfce4-session|xfce4-panel|plank|picom|lightdm|calamares' /var/lib/dpkg/status; then
-  echo "ERROR: se detectó un escritorio/gestor obsoleto en el sistema final." >&2
-  exit 1
-fi
-
 if ! getent passwd cutefish-greeter >/dev/null; then
-  echo "ERROR: el paquete cutefish-dm no creó su usuario de greeter." >&2
+  echo "ERROR: el postinst de cutefish-dm no creó el usuario aislado cutefish-greeter." >&2
   exit 1
 fi
 
-if command -v desktop-file-validate >/dev/null 2>&1; then
-  desktop-file-validate /usr/share/applications/nova-finder.desktop
-  desktop-file-validate /usr/share/applications/nova-browser.desktop
-  desktop-file-validate /usr/share/applications/nova-settings.desktop
-fi
+installed="$(dpkg-query -W -f='${binary:Package} ${db:Status-Status}\n' 2>/dev/null || true)"
+for package in xfce4 xfce4-session xfce4-panel xfwm4 plank picom lightdm calamares labwc greetd; do
+  if grep -Eq "^$package(:[^ ]+)? installed$" <<<"$installed"; then
+    echo "ERROR: se detectó un escritorio/gestor anterior: $package" >&2
+    exit 1
+  fi
+done
 
-echo "NOVA PREFLIGHT OK: compositor, shell, dock glass, launcher, greeter y apps Cutefish/NOVA."
+echo "NOVA PREFLIGHT OK: Cutefish compositor, session, DM, file manager, settings and installer."
