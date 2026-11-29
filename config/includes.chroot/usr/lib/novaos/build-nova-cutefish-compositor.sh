@@ -146,7 +146,7 @@ new = """    const BarItem *item = findPlate(m_root);
             plate = {};
         }
     } else {
-        const base::Rect geometry = m_window->geometry();
+        const auto geometry = m_window->geometry();
         plate = {0, 0, double(geometry.width()), double(geometry.height())};
     }
 """
