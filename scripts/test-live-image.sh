@@ -95,7 +95,7 @@ grep -Fq 'ConditionKernelCommandLine=boot=live' "$ROOT/etc/systemd/system/nova-q
 if [[ -s "$ROOT/usr/share/applications/chromium.desktop" ]]; then
   grep -Fqx 'NoDisplay=true' "$ROOT/usr/share/applications/chromium.desktop"
 fi
-if grep -q '^\\[Autologin\\]' "$ROOT/etc/cutefish-dm.conf"; then
+if grep -q '^\[Autologin\]' "$ROOT/etc/cutefish-dm.conf"; then
   echo "La sesión Live no debe usar autologin; debe solicitar contraseña." >&2
   exit 1
 fi
@@ -119,7 +119,7 @@ import sys
 root = Path(sys.argv[1])
 status = (root / "var/lib/dpkg/status").read_text(errors="replace")
 installed = set()
-for paragraph in status.split("\\n\\n"):
+for paragraph in status.split("\n\n"):
     fields = {}
     for line in paragraph.splitlines():
         if ": " in line:
