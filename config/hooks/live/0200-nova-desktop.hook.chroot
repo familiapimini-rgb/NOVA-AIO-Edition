@@ -1,182 +1,30 @@
 #!/usr/bin/env bash
-set -eu
-
-# Descarga temas de código abierto con revisiones fijadas para que la ISO sea reproducible.
-TMP="/tmp/nova-themes-$$"
-mkdir -p "$TMP"
-cleanup() { rm -rf "$TMP"; }
-trap cleanup EXIT HUP INT TERM
-
-download_and_extract() {
-    repo="$1"
-    revision="$2"
-    target="$3"
-    archive="$TMP/${target}.tar.gz"
-    url="https://codeload.github.com/vinceliuice/${repo}/tar.gz/${revision}"
-    if ! curl -fL --retry 3 --connect-timeout 15 "$url" -o "$archive"; then
-        echo "NOVA: no se pudo descargar $repo; se conservará el tema de respaldo." >&2
-        return 1
-    fi
-    mkdir -p "$TMP/${target}"
-    tar -xzf "$archive" --strip-components=1 -C "$TMP/${target}"
-}
-
-if ! download_and_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4c6995 gtk; then
-    echo "ERROR: WhiteSur GTK es obligatorio para la interfaz NOVA; no se generará una ISO incompleta." >&2
-    exit 1
-fi
-# WhiteSur's upstream installer derives MY_USERNAME via logname. A live-build
-# chroot has no login record and USER may be unset; provide a deterministic fallback.
-python3 - "$TMP/gtk/libs/lib-core.sh" <<'PY'
-from pathlib import Path
-import re
-import sys
-
-path = Path(sys.argv[1])
-source = path.read_text()
-# WhiteSur upstream versions vary in whitespace and fallback wording.
-source, user_count = re.subn(
-    r'^MY_USERNAME=.*$',
-    'MY_USERNAME="${SUDO_USER:-}"\nif [[ -z "${MY_USERNAME}" ]]; then MY_USERNAME="$(id -un)"; fi',
-    source, count=1, flags=re.M
-)
-source, home_count = re.subn(
-    r'^MY_HOME=.*$',
-    'MY_HOME="$(getent passwd "${MY_USERNAME}" | cut -d: -f6)"\nif [[ -z "${MY_HOME}" ]]; then MY_HOME="${HOME:-/root}"; fi',
-    source, count=1, flags=re.M
-)
-if user_count != 1 or home_count != 1:
-    raise SystemExit("No se pudo adaptar MY_USERNAME/MY_HOME en WhiteSur; versión upstream inesperada.")
-path.write_text(source)
-
-source = path.read_text()
-source, clear_count = re.subn(r'  sleep 0\.75; clear', '  sleep 0.1; clear 2>/dev/null || true', source, count=1)
-if clear_count != 1:
-    raise SystemExit("No se encontró el clear del manejador de errores WhiteSur.")
-source, cleanup_count = re.subn(
-    r'  rm -rf "\$\{WHITESUR_TMP_DIR\}"; exit 1',
-    '  cp -f "${WHITESUR_TMP_DIR}/error_log.txt" "${REPO_DIR}/nova-whitesur-error-log.txt" 2>/dev/null || true\n  rm -rf "${WHITESUR_TMP_DIR}"; exit 1',
-    source, count=1
-)
-if cleanup_count != 1:
-    raise SystemExit("No se encontró la limpieza de errores WhiteSur.")
-path.write_text(source)
-
-# WhiteSur's progress animation requires an interactive terminal. The live-build
-# chroot has no TTY, so disable only the cursor animation there.
-needle = "  setterm -cursor off"
-stop_needle = "  setterm -cursor on"
-if source.count(needle) != 1 or source.count(stop_needle) != 1:
-    raise SystemExit("WhiteSur animation changed; expected one cursor-off and one cursor-on command.")
-replacement = """  # NOVA: noninteractive-safe setterm
-  [[ -t 1 && -n "${TERM:-}" ]] || return 0
-  setterm -cursor off 2>/dev/null || true"""
-source = source.replace(needle, replacement, 1)
-stop_replacement = """  # NOVA: restoring a cursor must never fail a headless live-build.
-  [[ -t 1 && -n "${TERM:-}" ]] && setterm -cursor on 2>/dev/null || true"""
-source = source.replace(stop_needle, stop_replacement, 1)
-path.write_text(source)
-PY
-
-# The upstream GNOME GTK4 switcher is not used by NOVA (XFCE + Nemo).
-# Skip only its optional app-copy step; retain GTK, XFWM, Cinnamon and Plank
-# theme generation from the same pinned WhiteSur source.
-python3 - "$TMP/gtk/install.sh" <<'PY'
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-source = path.read_text()
-old = "  install_app\n"
-new = "  # Skipped by NOVA: GNOME-only GTK4 theme switcher is not part of XFCE.\n"
-if source.count(old) != 1:
-    raise SystemExit("WhiteSur install.sh changed unexpectedly; refusing to patch.")
-path.write_text(source.replace(old, new, 1))
-PY
-
-if ! bash -x "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m >"$TMP/whitesur-gtk-install.log" 2>&1; then
-    echo "ERROR: WhiteSur GTK falló; salida del instalador:" >&2
-    tail -n 160 "$TMP/whitesur-gtk-install.log" >&2 || cat "$TMP/whitesur-gtk-install.log" >&2
-    if [[ -s "$TMP/gtk/nova-whitesur-error-log.txt" ]]; then
-        echo "===== WHITE SUR INTERNAL ERROR LOG =====" >&2
-        cat "$TMP/gtk/nova-whitesur-error-log.txt" >&2
-    fi
-    exit 1
-fi
-cp -f "$TMP/gtk/COPYING" /usr/share/doc/ 2>/dev/null || true
-mkdir -p /usr/share/doc/nova-aio-theme-licenses
-cp -f "$TMP/gtk/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-gtk-theme-COPYING 2>/dev/null || true
-
-if ! download_and_extract WhiteSur-icon-theme 73d8040da51a9ed74e47c7366e7e9ff437601a5c icons; then
-    echo "ERROR: WhiteSur icons son obligatorios para la interfaz NOVA; no se generará una ISO incompleta." >&2
-    exit 1
-fi
-if bash "$TMP/icons/install.sh" -d /usr/share/icons -t default; then
-        mkdir -p /usr/share/doc/nova-aio-theme-licenses
-        cp -f "$TMP/icons/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-icon-theme-COPYING 2>/dev/null || true
-else
-    echo 'ERROR: no se pudieron instalar los iconos WhiteSur.' >&2
-    exit 1
-fi
-
-chmod 0755 /usr/lib/nova-aio/apply-app-icons
-/usr/lib/nova-aio/apply-app-icons
-
-if download_and_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b cursors; then
-    bash "$TMP/cursors/install.sh" || true
-    mkdir -p /usr/share/doc/nova-aio-theme-licenses
-    cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
-fi
-
-# Build the CrackLib database now; minimal Live images may have no cron run.
-# Calamares links libpwquality and must have the dictionary available before
-# the user-password page is opened.
-if ! command -v update-cracklib >/dev/null 2>&1; then
-    echo "ERROR: falta cracklib-runtime; no se puede validar la contraseña de Calamares." >&2
-    exit 1
-fi
-update-cracklib
-if [[ ! -s /var/cache/cracklib/cracklib_dict.pwd ]]; then
-    echo "ERROR: no se generó /var/cache/cracklib/cracklib_dict.pwd." >&2
-    exit 1
-fi
-
-# Genera logotipo NOVA para Plymouth y tono original de inicio de sesión.
-python3 /usr/lib/nova-aio/generate-assets.py
-if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    echo "ERROR: falta plymouth-set-default-theme; no se puede integrar el splash NOVAOS." >&2
-    exit 1
-fi
-plymouth-set-default-theme --rebuild-initrd novaos
-
-# Preferencias seguras para el hardware de 4–8 GB: ZRAM comprimida, sin tocar discos.
-if [ -f /etc/default/zramswap ]; then
+set -Eeuo pipefail
+systemctl enable cutefish-dm.service
+systemctl enable systemd-timesyncd.service
+install -d -m 0755 /usr/lib/live/config /usr/share/backgrounds/nova \
+    /usr/share/backgrounds/NOVA /usr/share/nova-aio /etc/skel/Desktop
+chmod 0755 /usr/lib/live/config/0086-cutefish-dm
+chmod 0755 /usr/lib/nova-aio/nova-hardware-report
+chmod 0755 /usr/lib/nova-aio/novaos-update-manager.py
+chmod 0755 /usr/lib/nova-aio/nova-about.py
+install -m 0644 /usr/share/backgrounds/nova/nova-*.svg /usr/share/backgrounds/NOVA/
+install -m 0644 /usr/share/backgrounds/nova/nova-*.svg /usr/share/backgrounds/
+if [[ -f /etc/default/zramswap ]]; then
     cat > /etc/default/zramswap <<'EOF_ZRAM'
 ALGO=zstd
 PERCENT=50
 PRIORITY=100
 EOF_ZRAM
 fi
-
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
-    gtk-update-icon-cache -f /usr/share/icons/WhiteSur >/dev/null 2>&1 || true
-fi
-
-# Permite que el perfil por usuario se aplique automáticamente al abrir XFCE.
-chmod 0755 /usr/lib/nova-aio/apply-desktop-profile
-chmod 0755 /usr/lib/nova-aio/configure-statusbar
-chmod 0755 /usr/lib/nova-aio/generate-assets.py
-chmod 0755 /usr/lib/nova-aio/nova-about.py
-chmod 0755 /usr/lib/nova-aio/panel-status
-chmod 0755 /usr/lib/nova-aio/startup-chime
-chmod 0755 /usr/lib/nova-aio/novaos-update-manager.py
-chmod 0755 /usr/lib/nova-aio/nova-launchpad.py
-chmod 0755 /usr/lib/nova-aio/nova-compositor
-chmod 0755 /usr/lib/nova-aio/disable-live-autologin
-systemctl enable novaos-update-check.timer 2>/dev/null || true
-chmod 0755 /etc/xdg/autostart/nova-desktop-first-run.desktop 2>/dev/null || true
-mkdir -p /usr/share/nova-aio /etc/lightdm
-systemctl enable nova-disable-live-autologin.service 2>/dev/null || true
-printf '%s\n' 'Desktop profile: macOS-inspired NOVA Glass + WhiteSur + LightDM GTK Greeter' >> /usr/share/nova-aio/release
-exit 0
+python3 /usr/lib/nova-aio/generate-assets.py
+command -v plymouth-set-default-theme >/dev/null 2>&1 || {
+    echo "ERROR: falta plymouth-set-default-theme." >&2
+    exit 1
+}
+plymouth-set-default-theme --rebuild-initrd novaos
+chmod 0755 /etc/skel/Desktop/Instalar-NOVA.desktop
+update-desktop-database /usr/share/applications 2>/dev/null || true
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+echo "NOVAOS: Cutefish nativo; fondos, ZRAM y Plymouth NOVA integrados."

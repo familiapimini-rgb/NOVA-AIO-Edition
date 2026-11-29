@@ -1,0 +1,33 @@
+#!/bin/sh
+set -e
+. /usr/lib/live/config.sh
+LIVE_CONFIG_NOAUTOLOGIN=false
+LIVE_USERNAME=""
+Cmdline() {
+    for parameter in $LIVE_CONFIG_CMDLINE; do
+        case "$parameter" in
+            live-config.noautologin|noautologin) LIVE_CONFIG_NOAUTOLOGIN=true ;;
+            live-config.username=*|username=*) LIVE_USERNAME="$(printf '%s\n' "$parameter" | sed 's/^[^=]*=//')" ;;
+        esac
+    done
+}
+Init() {
+    [ "$LIVE_CONFIG_NOAUTOLOGIN" = true ] && exit 0
+    if ! pkg_is_installed "cutefish-dm" || component_was_executed "cutefish-dm"; then
+        exit 0
+    fi
+    echo -n " cutefish-dm"
+}
+Config() {
+    if [ -n "$LIVE_USERNAME" ]; then
+        cat > /etc/cutefish-dm.conf <<EOF_AUTOLOGIN
+[Autologin]
+User=$LIVE_USERNAME
+Relogin=true
+EOF_AUTOLOGIN
+    fi
+    touch /var/lib/live/config/cutefish-dm
+}
+Cmdline
+Init
+Config

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar NOVAOS
+Comment=Instalar NOVAOS Cutefish en este equipo
+Exec=cutefish-installer
+Icon=system-software-install
+Terminal=false
+Categories=System;
+Keywords=Instalar;NOVAOS;Sistema;
+StartupNotify=true
