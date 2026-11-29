@@ -170,6 +170,11 @@ rm -rf /usr/lib/novaos/__pycache__ /usr/bin/__pycache__
 
 systemctl enable novaos-update-check.timer 2>/dev/null || true
 update-desktop-database /usr/share/applications 2>/dev/null || true
+
+# Build the pinned Cutefish compositor with NOVA's glass menu bar and larger clock.
+chmod 0755 /usr/lib/novaos/build-nova-cutefish-compositor.sh
+/usr/lib/novaos/build-nova-cutefish-compositor.sh
+
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 
