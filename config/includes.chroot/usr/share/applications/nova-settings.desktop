@@ -2,8 +2,8 @@
 Version=1.0
 Type=Application
 Name=Configuración del Sistema
-Comment=Configura el sistema
-Exec=xfce4-settings-manager
-Icon=nova-settings
+Comment=Configuración nativa de Cutefish y NOVAOS
+Exec=cutefish-settings
+Icon=preferences-system
 Terminal=false
 Categories=Settings;

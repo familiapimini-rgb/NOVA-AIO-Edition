@@ -1,38 +1,35 @@
-# Especificaciones de NOVAOS 1.0
+# Especificaciones NOVAOS 1.0 — Cutefish Edition
 
-| Área | Configuración |
+| Área | Diseño |
 |---|---|
 | Base | Debian 13 Trixie |
-| Arquitectura | amd64 |
-| Escritorio | XFCE 4.20 + XFWM |
-| Referencia visual | macOS 27 Golden Gate; recursos NOVA originales |
-| Barra superior | Menú NOVA, AppMenu GTK compatible, bandeja, Wi-Fi, audio, reloj y RAM |
-| Batería | Applet condicional cuando el equipo expone una batería |
-| Dock | Plank NOVA Glass, horizontal, centrado, auto-ocultación inteligente, zoom y rebote |
-| Finder | Thunar con identidad NOVA Finder |
-| Wallpaper | Cintas abstractas originales NOVA azul/violeta |
-| Acceso | LightDM GTK Greeter con fondo y reloj |
-| Boot | Plymouth NOVA con marca original y barra de progreso |
-| Sonido | Tono original generado localmente al iniciar XFCE |
-| Componentes | CPU, hilos, RAM total/libre, GPU/driver, discos, BIOS, red y batería |
-| Gráficos | AMDGPU, Mesa y firmware AMD |
-| Red | NetworkManager, nm-applet y firmware común |
-| Audio | PipeWire, WirePlumber y Pavucontrol |
-| Memoria | ZRAM zstd, porcentaje inicial 50 |
-| Aplicaciones | Firefox ESR, Thunar, Terminal, App Finder, Pavucontrol, Mousepad |
+| Arquitectura ISO | amd64 |
+| Escritorio principal | Cutefish Desktop nativo |
+| Sesión | Wayland; XWayland para compatibilidad X11 |
+| Compositor / ventanas | Cutefish |
+| Dock | Dock nativo Cutefish con ampliación |
+| Barra superior | Menú global nativo Cutefish |
+| Launcher | Lanzador Cutefish |
+| Login / bloqueo | Cutefish DM y lock screen de Cutefish |
+| Finder | Cutefish File Manager |
+| Configuración | Cutefish Settings |
+| Navegador | Firefox ESR |
+| Fondos | Cutefish + paisajes originales NOVA |
+| Arranque | Plymouth NOVA original |
+| Instalador Live | Cutefish Installer |
+| Gráficos | Mesa, Vulkan, VA-API y firmware AMD/Intel/NVIDIA |
+| Red | NetworkManager y firmware de red |
+| Audio | PipeWire, WirePlumber y ALSA |
+| Memoria | ZRAM zstd, 50 % inicial |
+| Hora | systemd-timesyncd, America/Bogota |
 | Idioma | es_CO.UTF-8 |
-| Zona horaria | America/Bogota |
-| Instalador | Calamares |
-| ISO | Live híbrida BIOS + UEFI |
+| BIOS / UEFI | ISO híbrida |
+| Límite ISO | 3.500.000.000 bytes |
 
-## Comparación con familias Mac
+## Requisitos gráficos
 
-El centro de componentes usa DMI y chasis para comparar el formato físico de la PC con MacBook, iMac, Mac mini o Mac Studio. No declara que una CPU AMD sea equivalente a un chip Apple Silicon ni inventa FPS, autonomía o potencia.
+Cutefish utiliza un compositor Wayland nativo. El equipo debe proporcionar KMS y aceleración EGL/OpenGL ES. XWayland cubre aplicaciones X11; no convierte una GPU sin aceleración compatible en una GPU soportada.
 
-## Límites conocidos
+## Criterios de aceptación
 
-El menú global solo puede extraer menús de aplicaciones compatibles con GTK/AppMenu. Aplicaciones Qt, navegadores y apps con menús propios pueden conservar su barra interna. XFCE/Plank no proporcionan el efecto Genie exacto de macOS. Plymouth necesita KMS/DRM temprano; el sonido se reproduce al entrar al escritorio. Ninguna de estas funciones se marcará como probada hasta verificarlo en hardware físico.
-
-## Rendimiento
-
-Se mantiene XFCE, se evita una suite de software pesada y se activa ZRAM zstd. Las animaciones usan el compositor y dock disponibles para conservar recursos en equipos modestos. No se promete un consumo fijo de RAM o rendimiento universal.
+La ISO no debe incluir XFCE, XFWM, Plank, Picom, LightDM, Calamares ni Nemo. El Live debe incluir Cutefish Desktop, Cutefish DM, Cutefish Installer, firmware, Mesa, conectividad y audio. El inicio automático de Live no debe persistir tras instalar. El consumo y la compatibilidad se publican solo después de medirlos en hardware físico.
