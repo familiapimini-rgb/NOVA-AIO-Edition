@@ -40,6 +40,14 @@ import sys
 
 root = Path(sys.argv[1])
 
+# Keep the upstream large-clock login, avatar and password experience as a
+# release invariant: 84pt clock, 20pt date, 64px user avatar.
+auth_view = (root / "src/auth/auth_view.cpp").read_text(encoding="utf-8")
+for required in ("m_time->setFontSize(84)", "m_date->setFontSize(20)", "static constexpr double kSize = 64"):
+    if required not in auth_view:
+        raise SystemExit(f"NOVA auth screen check failed: {required}")
+print("NOVA auth UI invariant: 84pt clock, 20pt date, 64px avatar")
+
 def replace(path, old, new, expected=1):
     file = root / path
     text = file.read_text(encoding="utf-8")
