@@ -9,10 +9,10 @@ NOVAOS no distribuye el código, el logotipo, los fondos propietarios ni Safari 
 ## Escritorio y experiencia visual
 
 ### Barra superior NOVA Glass
-- Barra de 40 px con fondo de cristal y desenfoque real del compositor.
+- Barra de 42 px con fondo de cristal y desenfoque real del compositor.
 - Menú superior izquierdo con icono NOVA propio.
 - Menús de aplicación globales y contextualizados, como en macOS.
-- Reloj y estado del sistema a la derecha; tipografía del menú/barra ampliada a 12 pt.
+- Reloj y estado del sistema a la derecha; tipografía del menú/barra ampliada a 13 pt.
 - Red, Bluetooth, audio, batería, centro de control y bandeja.
 
 ### Dock inferior Glass
