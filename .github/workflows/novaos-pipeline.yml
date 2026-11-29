@@ -107,10 +107,11 @@ jobs:
               (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
             '
 
-      - name: Install independent ISO inspection tools
+      - name: Install ISO inspection and QEMU graphical test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorriso squashfs-tools file
+          sudo apt-get install -y --no-install-recommends \
+            xorriso squashfs-tools file qemu-system-x86 qemu-system-gui
 
       - name: Inspect BIOS/UEFI, SquashFS, login, dock, menu, browser and NOVA apps
         shell: bash
@@ -121,19 +122,31 @@ jobs:
           chmod +x scripts/test-live-image.sh
           ./scripts/test-live-image.sh output/NOVA-AIO-Edition.iso
 
-      - name: Upload ISO candidate and checksum for review
-        if: success()
+      - name: Boot Live ISO, enter nova/live, and verify the graphical desktop in QEMU
+        shell: bash
+        env:
+          NOVA_QEMU_REPORT_DIR: ${{ runner.temp }}/nova-qemu-report
+          NOVA_QEMU_BOOT_WAIT: "120"
+          NOVA_QEMU_SESSION_WAIT: "180"
+        run: |
+          set -Eeuo pipefail
+          chmod +x scripts/test-boot-qemu.sh
+          ./scripts/test-boot-qemu.sh output/NOVA-AIO-Edition.iso
+
+      - name: Upload ISO candidate and graphical evidence for review
+        if: success() || failure()
         uses: actions/upload-artifact@v4
         with:
-          name: NOVAOS-Candidate-${{ github.run_number }}-${{ github.run_attempt }}
+          name: NOVAOS-VM-Candidate-${{ github.run_number }}-${{ github.run_attempt }}
           path: |
             output/NOVA-AIO-Edition.iso
             output/NOVA-AIO-Edition.iso.sha256
             ${{ runner.temp }}/nova-live-report.txt
-          if-no-files-found: error
+            ${{ runner.temp }}/nova-qemu-report/
+          if-no-files-found: warn
           retention-days: 7
 
-      - name: Publish prerelease only from main after static QA
+      - name: Publish prerelease only from main after QEMU graphical login QA
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -153,7 +166,7 @@ jobs:
             --repo "$GH_REPO" \
             --target "$SOURCE_SHA" \
             --title "NOVAOS native desktop candidate #${RUN_NUMBER}" \
-            --notes "NOVAOS Debian 13 candidate with NOVA-customized Cutefish compositor, glass menu bar/dock, native password login and NOVA applications. Static ISO inspection passed. VM and physical HP Ryzen/Vega testing are still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
+            --notes "NOVAOS Debian 13 candidate with NOVA-customized Cutefish compositor, glass menu bar/dock, native password login and NOVA applications. Static ISO inspection and QEMU graphical login/session autostart passed. Physical HP Ryzen/Vega testing is still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
             --prerelease
 
       - name: Preserve build and QA diagnostics
@@ -188,5 +201,5 @@ jobs:
               tail -n 80 output/build.log
             fi
             echo "### Validation boundary"
-            echo "ISO contents and static configuration are checked here. This workflow does not certify graphical login in a VM or physical HP hardware."
+            echo "The ISO is booted in QEMU, the Live password nova/live is submitted, and the session autostart must report NOVAOS_DESKTOP_SESSION_READY. Physical HP Ryzen/Vega compatibility remains unverified."
           } >> "$GITHUB_STEP_SUMMARY"
