@@ -1,70 +1,99 @@
-# NOVAOS — Sistema propio basado en Debian 13
+# NOVAOS — Debian 13 con escritorio NOVA inspirado en macOS y Cutefish
 
-NOVAOS es un sistema operativo GNU/Linux derivado de Debian 13 Trixie amd64. Debian aporta el kernel, los controladores, el firmware, las bibliotecas y los servicios de base. NOVA desarrolla su propia identidad, integración, aplicaciones, sesión y entorno de escritorio.
+NOVAOS es un sistema GNU/Linux derivado de Debian 13 Trixie amd64. Debian aporta kernel, controladores, firmware, bibliotecas y servicios base. NOVA integra el sistema, la identidad visual, las aplicaciones, la actualización, el diagnóstico y una experiencia de escritorio propia.
 
-**NOVAOS no es macOS, no instala el escritorio Cutefish y no es XFCE con un tema.** macOS y Cutefish son referencias de experiencia y diseño. El shell y los componentes visuales principales pertenecen al proyecto NOVA.
+El escritorio se construye sobre el código abierto del compositor y shell de Cutefish, **con personalización NOVA en el propio código y configuración**. No es XFCE con un tema ni un montaje de Plank/Picom. La referencia visual combina el lenguaje de macOS (barra de menús, dock, cristal, ventanas, launcher, Finder-like, login con reloj grande) y la interacción nativa de Cutefish.
 
-## NOVA Desktop — MVP en desarrollo
+NOVAOS no distribuye el código, el logotipo, los fondos propietarios ni Safari de Apple. En Linux, el navegador se llama **NOVA Browser** y usa Chromium; la interfaz y los recursos visuales son propios.
 
-La rama de trabajo `architecture/novaos-own-shell` contiene la primera implementación de la sesión:
+## Escritorio y experiencia visual
 
-- `nova-session`: entrada de sesión Wayland propia.
-- `labwc`: compositor/gestor de ventanas ligero sobre wlroots.
-- `nova-shell`: barra superior, dock glass flotante, menú de estado y launcher propio, implementados en GTK 3 + gtk-layer-shell.
-- `nova-launcher`: búsqueda y cuadrícula de aplicaciones con atajo Super+Espacio.
-- `nova-control-center`: ventana propia de ajustes rápidos que conecta con los servicios de red, audio, Bluetooth y herramientas del sistema.
-- `greetd + tuigreet`: gestor de acceso inicial. El greeter es todavía de consola; el greeter gráfico NOVA con reloj, avatar y fondo de naturaleza es una fase posterior.
-- `swaybg`, `mako`, `swaylock`: fondo, notificaciones y bloqueo de sesión.
+### Barra superior NOVA Glass
+- Barra de 40 px con fondo de cristal y desenfoque real del compositor.
+- Menú superior izquierdo con icono NOVA propio.
+- Menús de aplicación globales y contextualizados, como en macOS.
+- Reloj y estado del sistema a la derecha; tipografía del menú/barra ampliada a 12 pt.
+- Red, Bluetooth, audio, batería, centro de control y bandeja.
 
-El compositor es una base técnica intercambiable; NOVA Shell es la interfaz del producto. El proyecto debe probar compositor, sesión, hardware y protocolos en cada ISO antes de marcarla como estable.
+### Dock inferior Glass
+- Dock flotante, centrado, con fondo translúcido y desenfoque.
+- Iconos base de 56 px, ampliación al pasar el puntero de hasta 96 px.
+- Ocultación inteligente al acercar ventanas o aplicaciones al borde.
+- Separación, márgenes y esquinas suaves.
+- No se usa Plank ni una franja permanente de Picom.
 
-## Recuperación de trabajo anterior
+### Launcher, ventanas y bloqueo
+- Launcher de Cutefish en pantalla completa con búsqueda.
+- Gestor de ventanas/compositor Wayland Cutefish con animaciones, sombras y esquinas continuas.
+- Centro de control y ajustes Cutefish integrados y renombrados en la experiencia NOVA.
+- Pantalla de acceso y bloqueo nativa del compositor: fecha, reloj central de 84 pt, avatar, usuario y contraseña.
+- El fondo de login y bloqueo sigue el wallpaper de la cuenta.
+- Sonido original NOVA al iniciar sesión y splash Plymouth NOVAOS.
 
-La implementación reutiliza y adapta los recursos propios creados en `redesign/macos-inspired-desktop`: iconografía NOVA, wallpapers de naturaleza, Plymouth, scripts de diagnóstico de hardware y NOVA Update. Los prototipos XFCE/Plank/Picom se consideran referencias de diseño y no forman parte del escritorio final.
+### Aplicaciones NOVA
+- **NOVA Finder:** Cutefish File Manager, con alias y nombre NOVA.
+- **NOVA Browser:** Chromium en Wayland, con nombre/icono NOVA. No es Safari.
+- **NOVA Settings:** Cutefish Settings.
+- **NOVA Terminal:** Cutefish Terminal.
+- **NOVA Update:** comprobación de actualizaciones NOVAOS, Debian, kernel y firmware.
+- **NOVA Hardware Report:** inventario PCI/USB, gráficos, red, audio y controladores.
+- **NOVA Installer:** Cutefish Installer; la instalación en disco se hace solo cuando el usuario la solicita.
 
-## Estado honesto
+## Fondos originales NOVA
 
-Esta rama contiene un **MVP de código** para construir y probar el escritorio NOVA. Todavía no es una versión estable ni una ISO certificada en hardware real. El inicio de sesión de la ISO Cutefish #115 falló y esa imagen no debe instalarse.
+La ISO incluye fondos vectoriales originales de río, costa, lago y dunas. El constructor los rasteriza a 2560×1440 para el selector de wallpapers de Cutefish. No se redistribuyen fondos propietarios de Apple. El mismo wallpaper de cuenta puede utilizarse en el escritorio, login y bloqueo.
 
-El primer ISO de esta rama debe tratarse como Live preview hasta validar:
-1. autenticación del usuario Live y entrada a `nova-session`;
-2. compositor estable, barra, dock y launcher visibles;
-3. apertura/cierre de aplicaciones y sesión sin retorno al greeter;
-4. Wi-Fi, Ethernet, audio, Bluetooth, cámara, USB, suspensión y reanudación;
-5. consumo real de RAM/CPU y aceleración gráfica en el HP Ryzen 5 3500U/Vega.
+## Componentes y soporte de hardware
 
-El greeter inicial usa las credenciales estándar de Debian Live configuradas por `live-config`: usuario `nova`, contraseña `live`. No se activa autologin para evitar ocultar errores de inicio de sesión.
+La base mantiene firmware amplio AMD/Intel/NVIDIA/Nouveau, microcódigo Intel/AMD, Mesa/Vulkan/VA-API, NetworkManager, Bluetooth, PipeWire/ALSA, ZRAM zstd y sincronización horaria. La primera validación de hardware se centra en el HP All-in-One Ryzen 5 3500U con Radeon Vega y alrededor de 4.7 GiB de RAM.
 
-## Construir la ISO
+La ISO es amd64 para equipos Intel/AMD de 64 bits. No se garantiza compatibilidad universal: cada GPU, Wi-Fi, cámara, suspensión y periférico requiere prueba en el equipo real.
 
-La imagen se compila con Debian Live Build:
+## NOVA compositor — personalización del código Cutefish
+
+El build descarga una revisión fijada del código abierto `cutefish-compositor`, aplica parches NOVA comprobados y lo compila contra las bibliotecas Cutefish de Debian 13. La revisión queda escrita en `/usr/share/doc/novaos/cutefish-compositor-source-commit.txt`.
+
+Parches NOVA aplicados:
+- Barra superior más alta y tipografía más grande.
+- Desenfoque de cristal en la superficie completa de la barra.
+- Dock por defecto flotante, con glass tint 0.34, magnificación 96 px e Intelligent Hide.
+- Icono propio NOVA en el menú superior izquierdo y etiquetas del menú de sistema en español.
+
+La pantalla de autenticación de Cutefish ya proporciona reloj y fecha grandes, avatar y campo de contraseña. Los avisos y licencias del compositor upstream se conservan en `/usr/share/doc/cutefish-compositor/copyright` y en `/usr/share/doc/novaos`.
+
+## Estado de la versión
+
+La rama `architecture/novaos-own-shell` está construyendo la primera ISO de escritorio NOVA personalizado. La ISO Cutefish anterior #115 tuvo un login loop y **no debe instalarse**. La nueva rama cambia el gestor/sesión Live a Cutefish DM nativo, configura login con clave (sin autologin) y añade inspección de paquetes, archivos, sesión, dock, wallpapers y compositor parcheado.
+
+Un build correcto o una revisión estática no demuestra por sí sola el inicio gráfico. Antes de declarar una versión estable faltan:
+1. build CI completo con el compositor NOVA parcheado;
+2. inicio de sesión gráfico en VM;
+3. arranque y prueba física en el HP Ryzen/Vega;
+4. evidencia real de escritorio, dock, barra, launcher, login, Finder y Browser;
+5. medidas de RAM, temperatura, GPU, Wi-Fi, audio, cámara y suspensión.
+
+## Compilar la ISO
+
+Desde Debian 13 amd64 con Internet y al menos 10 GiB libres:
 
 ```bash
 sudo ./VALIDATE-PROJECT.sh
 sudo ./build.sh
 ```
 
-El límite de tamaño es 3.500.000.000 bytes para la Kingston de 4 GB. La salida será `output/NOVA-AIO-Edition.iso` junto con su SHA-256. La compilación y las pruebas estáticas no sustituyen el arranque real de la sesión.
+Se genera `output/NOVA-AIO-Edition.iso` y su SHA-256. El límite de 3.500.000.000 bytes está pensado para la Kingston USB de 4 GB.
 
-## Instalar NOVA Desktop sobre Debian 13 existente
-
-Desde el directorio del repositorio:
+## Instalar NOVA Desktop en Debian 13 existente
 
 ```bash
 chmod +x install-nova-desktop.sh
 sudo ./install-nova-desktop.sh
 ```
 
-Esto instala la sesión NOVA, pero conserva el gestor de acceso actual. Para establecer greetd como gestor predeterminado:
+Esto instala Cutefish integrado como NOVA, manteniendo inicialmente el gestor de acceso actual. Para activar Cutefish DM:
 
 ```bash
 sudo ./install-nova-desktop.sh --activate
 ```
 
-El segundo comando deshabilita otros gestores de acceso; conserva tu sesión anterior como recuperación antes de usarlo.
-
-## Hardware y mantenimiento
-
-La primera plataforma objetivo es PC x86_64, con validación prioritaria en el HP All-in-One Ryzen 5 3500U con Radeon Vega. La imagen conserva firmware AMD/Intel/NVIDIA y familias de red, microcódigo, Mesa/Vulkan/VA-API, NetworkManager, PipeWire, Bluetooth, ZRAM y sincronización horaria. Ninguna lista de paquetes garantiza compatibilidad universal; cada dispositivo requiere prueba real.
-
-NOVAOS prioriza bajo consumo, estabilidad y compatibilidad con HDD y equipos modestos. No se publican cifras de RAM o temperatura sin medirlas en el equipo real.
+Conserva el escritorio previo como recuperación hasta confirmar que el nuevo inicio gráfico funciona. La contraseña Live de la ISO es usuario `nova`, contraseña `live`; la instalación normal utiliza la contraseña que elijas durante el instalador.
