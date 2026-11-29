@@ -134,7 +134,44 @@ jobs:
           chmod +x scripts/test-boot-qemu.sh
           ./scripts/test-boot-qemu.sh output/NOVA-AIO-Edition.iso
 
-      - name: Publish verified NOVAOS candidate with ISO, checksum and VM screenshots
+      - name: Prepare split ISO release assets
+        if: always() && hashFiles('output/NOVA-AIO-Edition.iso') != ''
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p output/release-assets
+          split --bytes=1800M --numeric-suffixes=0 --suffix-length=2 \
+            output/NOVA-AIO-Edition.iso output/release-assets/NOVA-AIO-Edition.iso.part-
+          cp output/NOVA-AIO-Edition.iso.sha256 output/release-assets/
+          cat > output/release-assets/RECONSTRUIR-ISO.txt <<'EOF'
+          NOVAOS — reconstrucción de la ISO dividida
+
+          Descarga todas las piezas NOVA-AIO-Edition.iso.part-00, -01, etc.
+
+          Linux / macOS (desde la carpeta de las piezas):
+            cat NOVA-AIO-Edition.iso.part-* > NOVA-AIO-Edition.iso
+            sha256sum -c NOVA-AIO-Edition.iso.sha256
+
+          Windows PowerShell:
+            $parts = Get-ChildItem 'NOVA-AIO-Edition.iso.part-*' | Sort-Object Name
+            $out = [IO.File]::Create('NOVA-AIO-Edition.iso')
+            try {
+              $buffer = New-Object byte[] (4MB)
+              foreach ($part in $parts) {
+                $input = [IO.File]::OpenRead($part.FullName)
+                try {
+                  while (($n = $input.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                    $out.Write($buffer, 0, $n)
+                  }
+                } finally { $input.Dispose() }
+              }
+            } finally { $out.Dispose() }
+            Get-FileHash .\NOVA-AIO-Edition.iso -Algorithm SHA256
+
+          Compara el hash de PowerShell con la línea del archivo .sha256.
+          EOF
+
+      - name: Publish verified NOVAOS candidate with split ISO and VM screenshots
         if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/novaos-own-shell')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -147,33 +184,47 @@ jobs:
         run: |
           set -Eeuo pipefail
           TAG="novaos-native-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
-          ASSETS=(
-            output/NOVA-AIO-Edition.iso
-            output/NOVA-AIO-Edition.iso.sha256
-            "$RUNNER_TEMP/nova-live-report.txt"
-            "$RUNNER_TEMP/nova-qemu-report/01-login.png"
-            "$RUNNER_TEMP/nova-qemu-report/02-after-login.png"
-          )
+          ASSETS=(output/release-assets/NOVA-AIO-Edition.iso.part-* output/release-assets/NOVA-AIO-Edition.iso.sha256 output/release-assets/RECONSTRUIR-ISO.txt "$RUNNER_TEMP/nova-live-report.txt" "$RUNNER_TEMP/nova-qemu-report/01-login.png" "$RUNNER_TEMP/nova-qemu-report/02-after-login.png")
           for asset in "${ASSETS[@]}"; do
             test -s "$asset" || { echo "Missing release evidence: $asset" >&2; exit 1; }
           done
           gh release create "$TAG" "${ASSETS[@]}" \
-            --repo "$GH_REPO" \
-            --target "$SOURCE_SHA" \
+            --repo "$GH_REPO" --target "$SOURCE_SHA" \
             --title "NOVAOS verified desktop candidate #${RUN_NUMBER}" \
-            --notes "NOVAOS Debian 13 candidate with NOVA-customized Cutefish compositor, full-width glass menu bar/dock, native password login and NOVA applications. Static ISO inspection and QEMU graphical login/session autostart passed. Physical HP Ryzen/Vega testing is still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
+            --notes "Verified Debian 13 NOVAOS candidate. ISO static inspection and QEMU graphical login/session autostart passed. ISO is split into parts; reconstruct using RECONSTRUIR-ISO.txt. Physical HP Ryzen/Vega testing is still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
             --prerelease
 
-      - name: Preserve ISO as downloadable diagnostic artifact
-        if: always() && hashFiles('output/NOVA-AIO-Edition.iso') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVAOS-ISO-${{ github.run_number }}-${{ github.run_attempt }}
-          path: |
-            output/NOVA-AIO-Edition.iso
-            output/NOVA-AIO-Edition.iso.sha256
-          if-no-files-found: error
-          retention-days: 7
+      - name: Publish diagnostic NOVAOS ISO when graphical validation fails
+        if: failure() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/novaos-own-shell') && hashFiles('output/NOVA-AIO-Edition.iso') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          TAG="novaos-diagnostic-${RUN_NUMBER}-${RUN_ATTEMPT}"
+          ASSETS=(output/release-assets/NOVA-AIO-Edition.iso.part-* output/release-assets/NOVA-AIO-Edition.iso.sha256 output/release-assets/RECONSTRUIR-ISO.txt)
+          for asset in "$RUNNER_TEMP/nova-live-report.txt" "$RUNNER_TEMP/nova-qemu-report/"*; do
+            [[ -s "$asset" ]] && ASSETS+=("$asset")
+          done
+          NOTES="$RUNNER_TEMP/nova-diagnostic-notes.txt"
+          cat > "$NOTES" <<EOF
+          DIAGNOSTIC ISO — NOT APPROVED FOR INSTALLATION
+
+          The ISO was built and passed static inspection of its boot catalog, SquashFS, package set, Cutefish session files and NOVA application entries.
+          The automated QEMU graphical login did NOT reach NOVAOS_DESKTOP_SESSION_READY. This file is supplied only for diagnosis/testing, not as a verified install image.
+          The ISO is split into parts; reconstruct using RECONSTRUIR-ISO.txt and verify its SHA-256 before use.
+          Source: ${SOURCE_SHA}
+          Actions: ${RUN_URL}
+          EOF
+          gh release create "$TAG" "${ASSETS[@]}" "$NOTES" \
+            --repo "$GH_REPO" --target "$SOURCE_SHA" \
+            --title "NOVAOS diagnostic ISO #${RUN_NUMBER} — NOT verified" \
+            --notes-file "$NOTES" --prerelease
 
       - name: Add build summary
         if: always()
