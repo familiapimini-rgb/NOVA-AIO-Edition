@@ -120,6 +120,12 @@ class NovaShell:
 
     @staticmethod
     def _layer(window: Gtk.Window, layer, anchors: tuple, keyboard=False) -> None:
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            visual = screen.get_rgba_visual()
+            if visual is not None:
+                window.set_visual(visual)
+        window.set_app_paintable(True)
         GtkLayerShell.init_for_window(window)
         GtkLayerShell.set_layer(window, layer)
         for edge, enabled in anchors:
@@ -223,7 +229,7 @@ class NovaShell:
             ("firefox-esr", "NOVA Browser", "firefox-esr"),
             ("utilities-terminal", "Terminal", "foot"),
             ("preferences-system", "Ajustes", "nova-control-center"),
-            ("org.gnome.Software", "Aplicaciones", "nova-launcher"),
+            ("system-software-install", "Aplicaciones", "nova-launcher"),
         ):
             button = Gtk.Button()
             image = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.DIALOG)
@@ -309,6 +315,7 @@ class NovaShell:
             self.flow = Gtk.FlowBox()
             self.flow.set_selection_mode(Gtk.SelectionMode.NONE)
             self.flow.set_homogeneous(True)
+            self.flow.set_filter_func(self._visible_app)
             self.flow.set_min_children_per_line(4)
             self.flow.set_max_children_per_line(7)
             self.flow.set_row_spacing(8)
@@ -348,10 +355,6 @@ class NovaShell:
     def _filter_apps(self, entry) -> None:
         self.query = entry.get_text().strip().casefold()
         self.flow.invalidate_filter()
-        if not getattr(self, "_filter_installed", False):
-            self.flow.set_filter_func(self._visible_app)
-            self._filter_installed = True
-            self.flow.invalidate_filter()
 
     def _visible_app(self, child) -> bool:
         tile = child.get_child()
