@@ -69,7 +69,7 @@ replace(
 replace(
     "src/shell/dock/dock_settings.h",
     "static constexpr int kBaseIconSize = 54;",
-    "static constexpr int kBaseIconSize = 56;",
+    "static constexpr int kBaseIconSize = 60;",
 )
 replace(
     "src/shell/dock/dock_settings.cpp",
@@ -79,12 +79,36 @@ replace(
 replace(
     "src/shell/dock/dock_settings.cpp",
     'settings.setValue("Dock/GlassTint", 0.5);',
-    'settings.setValue("Dock/GlassTint", 0.34);',
+    'settings.setValue("Dock/GlassTint", 0.72);',
 )
 replace(
     "src/shell/dock/dock_settings.cpp",
     'settings.setValue("Dock/MagnifiedIconSize", 0);',
-    'settings.setValue("Dock/MagnifiedIconSize", 96);',
+    'settings.setValue("Dock/MagnifiedIconSize", 104);',
+)
+replace(
+    "src/shell/menubar/bar_item.h",
+    "void setFontFeatures(const std::vector<std::pair<std::string, int>> &features);",
+    "void setFontFeatures(const std::vector<std::pair<std::string, int>> &features);\\n    void setFontSize(double size);",
+)
+replace(
+    "src/shell/menubar/bar_item.cpp",
+    "void BarLabel::setFontFeatures(const std::vector<std::pair<std::string, int>> &features)\\n{",
+    """void BarLabel::setFontSize(double size)
+{
+    m_label->setFontSize(size);
+    m_shadowText->setFontSize(size);
+    requestLayout();
+    m_shadow->contentChanged();
+}
+
+void BarLabel::setFontFeatures(const std::vector<std::pair<std::string, int>> &features)
+{""",
+)
+replace(
+    "src/shell/menubar/status_icon.cpp",
+    "    m_label->setFontFeatures({{\"tnum\", 1}});",
+    "    m_label->setFontFeatures({{\"tnum\", 1}});\\n    m_label->setFontSize(17);",
 )
 replace(
     "src/shell/menubar/app_menus_view.cpp",
@@ -158,9 +182,20 @@ cmake -S "$SOURCE" -B "$BUILD" -G Ninja \
   2>&1 | tee "$LOG"
 cmake --build "$BUILD" --parallel "$(nproc)" 2>&1 | tee -a "$LOG"
 
+# Keep the packaged compositor available for rollback and make dpkg aware
+# that NOVA owns the replacement binary, so package updates cannot silently
+# overwrite the patched compositor.
+if ! dpkg-divert --list /usr/bin/cutefish-compositor | grep -Fq \
+    "/usr/bin/cutefish-compositor.cutefish-upstream"; then
+  dpkg-divert --local --rename --add \
+    --divert /usr/bin/cutefish-compositor.cutefish-upstream \
+    /usr/bin/cutefish-compositor
+fi
+
 cmake --install "$BUILD" 2>&1 | tee -a "$LOG"
 
 test -x /usr/bin/cutefish-compositor
+test -x /usr/bin/cutefish-compositor.cutefish-upstream
 /usr/bin/cutefish-compositor --version >/dev/null 2>&1 || true
 
 printf '%s\n' "$COMMIT" > /usr/share/doc/novaos/cutefish-compositor-source-commit.txt
