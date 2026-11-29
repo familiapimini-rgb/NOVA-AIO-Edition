@@ -41,6 +41,7 @@ required=(
   usr/share/backgrounds/cutefishos/novaos/nova-lake.png
   usr/share/backgrounds/cutefishos/novaos/nova-dunes.png
   usr/share/icons/hicolor/scalable/apps/nova-menu.svg
+  usr/share/icons/Cutefish/index.theme
   etc/cutefish-dm.conf
   etc/skel/.config/cutefish/shell.conf
   etc/skel/.config/cutefish/services.conf
@@ -106,7 +107,7 @@ for paragraph in status.split("\n\n"):
 required = {
     "cutefish-desktop", "cutefish-compositor", "cutefish-core", "cutefish-dm",
     "cutefish-filemanager", "cutefish-settings", "cutefish-terminal", "cutefish-installer",
-    "cutefish-wallpapers", "cutefish-icons", "gir1.2-gtk-3.0", "qt6-wayland",
+    "cutefish-wallpapers", "gir1.2-gtk-3.0", "qt6-wayland",
     "qt6-svg-plugins", "qtwayland5", "chromium", "xwayland", "network-manager",
     "pipewire-pulse", "squashfs-tools"
 }
