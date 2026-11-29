@@ -82,8 +82,20 @@ lb config \
     --iso-volume NOVAOS \
     --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=novaos nouveau.atomic=1' \
     2>&1 | tee -a "$LOG_FILE"
-log 'Construyendo NOVAOS con la sesión nativa Cutefish Wayland.'
-lb build 2>&1 | tee -a "$LOG_FILE"
+log 'Construyendo el bootstrap limpio de Debian 13.'
+lb bootstrap 2>&1 | tee -a "$LOG_FILE"
+
+# El bootstrap mínimo de Debian no trae siempre el almacén de CA. Instalarlo
+# desde el mirror HTTP oficial de Debian antes de habilitar el APT HTTPS de
+# Cutefish; APT sigue verificando la firma GPG del repositorio externo.
+log 'Instalando certificados CA dentro del chroot antes de consultar Cutefish.'
+chroot "$WORK_DIR/chroot" apt-get update 2>&1 | tee -a "$LOG_FILE"
+chroot "$WORK_DIR/chroot" apt-get install -y --no-install-recommends ca-certificates 2>&1 | tee -a "$LOG_FILE"
+
+log 'Instalando el escritorio Cutefish nativo y configurando el sistema Live.'
+lb chroot 2>&1 | tee -a "$LOG_FILE"
+log 'Construyendo la imagen ISO híbrida.'
+lb binary 2>&1 | tee -a "$LOG_FILE"
 ISO_COUNT="$(find "$WORK_DIR" -maxdepth 1 -type f -name '*.iso' -size +0c | wc -l)"
 [[ "$ISO_COUNT" -eq 1 ]] || { echo "ERROR: se esperaba una ISO." >&2; exit 20; }
 SOURCE_ISO="$(find "$WORK_DIR" -maxdepth 1 -type f -name '*.iso' -size +0c | head -n1)"
