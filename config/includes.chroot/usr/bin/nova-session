@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=NOVA
+export XDG_SESSION_DESKTOP=NOVA
+export DESKTOP_SESSION=nova
+export XDG_MENU_PREFIX=nova-
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/novaos"
+mkdir -p "$STATE_DIR"
+LOG="$STATE_DIR/session.log"
+exec > >(tee -a "$LOG") 2>&1
+
+echo "[$(date -Is)] Starting NOVA session for $USER"
+for tool in labwc dbus-run-session nova-shell swaybg; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "NOVA SESSION ERROR: missing required executable: $tool"
+        exit 127
+    fi
+done
+
+mkdir -p "$HOME/.config/labwc"
+if [[ ! -e "$HOME/.config/labwc/rc.xml" && -r /etc/xdg/labwc/rc.xml ]]; then
+    cp /etc/xdg/labwc/rc.xml "$HOME/.config/labwc/rc.xml"
+fi
+if [[ ! -e "$HOME/.config/labwc/autostart" && -r /etc/xdg/labwc/autostart ]]; then
+    cp /etc/xdg/labwc/autostart "$HOME/.config/labwc/autostart"
+    chmod 0755 "$HOME/.config/labwc/autostart"
+fi
+
+if [[ -z "${XDG_RUNTIME_DIR:-}" || ! -d "$XDG_RUNTIME_DIR" ]]; then
+    echo "NOVA SESSION ERROR: XDG_RUNTIME_DIR was not created by PAM/logind."
+    exit 1
+fi
+
+echo "NOVA session: compositor=labwc; shell=nova-shell; runtime=$XDG_RUNTIME_DIR"
+exec dbus-run-session -- labwc
