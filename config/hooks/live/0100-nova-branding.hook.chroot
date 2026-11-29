@@ -43,6 +43,11 @@ required_files=(
   /usr/bin/cutefish-settings
   /usr/bin/cutefish-terminal
   /usr/share/wayland-sessions/cutefish-wayland.desktop
+  /usr/lib/novaos/qemu-session-marker
+  /etc/systemd/system/nova-qemu-session-marker.service
+  /etc/systemd/system/nova-qemu-session-marker.path
+  /usr/lib/nova-aio/startup-chime
+  /etc/xdg/autostart/nova-startup-sound.desktop
 )
 for path in "${required_files[@]}"; do
   [[ -x "$path" ]] || { echo "ERROR: falta binario o descriptor de sesión Cutefish: $path" >&2; exit 1; }
@@ -62,4 +67,4 @@ for package in xfce4 xfce4-session xfce4-panel xfwm4 plank picom lightdm calamar
   fi
 done
 
-echo "NOVA PREFLIGHT OK: Cutefish compositor, session, DM, file manager, settings and installer."
+echo "NOVA PREFLIGHT OK: Cutefish compositor, NOVA login/session, apps and Live QA marker."
