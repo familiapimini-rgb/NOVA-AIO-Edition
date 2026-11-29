@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Browser
+GenericName=Web Browser
+Comment=Navegación web de NOVAOS
+Exec=chromium --ozone-platform=wayland --force-dark-mode %U
+Icon=nova-browser
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
