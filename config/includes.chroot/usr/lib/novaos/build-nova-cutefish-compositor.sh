@@ -39,9 +39,10 @@ curl --fail --location --retry 3 --connect-timeout 20 \
   --output "$ICONS_ARCHIVE"
 mkdir -p "$ICONS_SOURCE"
 tar -xzf "$ICONS_ARCHIVE" --strip-components=1 -C "$ICONS_SOURCE"
-cmake -S "$ICONS_SOURCE" -B "$ICONS_BUILD" \
+cmake -S "$ICONS_SOURCE" -B "$ICONS_BUILD" -G Ninja \
   -DCMAKE_INSTALL_PREFIX=/usr \
   -DCMAKE_INSTALL_DATADIR=share
+cmake --build "$ICONS_BUILD" --parallel "$(nproc)"
 cmake --install "$ICONS_BUILD"
 install -m 0644 "$ICONS_SOURCE/LICENSE" \
   /usr/share/doc/novaos/Cutefish-icons-license.txt
