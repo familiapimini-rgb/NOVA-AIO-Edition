@@ -47,7 +47,11 @@ fi
 mkdir -p "$WORK_DIR"
 touch "$WORK_DIR/.novaos-cutefish-workdir"
 cp -a "$PROJECT_DIR/config" "$WORK_DIR/config"
-BUILD_COMMIT="$(git -C "$PROJECT_DIR" rev-parse HEAD 2>/dev/null || printf unknown)"
+BUILD_COMMIT="$(printenv NOVA_BUILD_COMMIT 2>/dev/null || true)"
+if [[ -z "$BUILD_COMMIT" ]] && command -v git >/dev/null 2>&1; then
+    BUILD_COMMIT="$(git -C "$PROJECT_DIR" rev-parse HEAD 2>/dev/null || true)"
+fi
+[[ -n "$BUILD_COMMIT" ]] || BUILD_COMMIT=unknown
 printf '%s\n' "$BUILD_COMMIT" > "$WORK_DIR/config/includes.chroot/etc/novaos-build-commit"
 find "$WORK_DIR/config/hooks" -type f -name '*.hook.chroot' -exec chmod 0755 {} + 2>/dev/null || true
 chmod 0755 "$WORK_DIR/config/includes.chroot/usr/lib/live/config/0086-cutefish-dm"
