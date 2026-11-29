@@ -54,9 +54,9 @@ done
 grep -q 'cutefish-wayland-session' "$ROOT/usr/share/wayland-sessions/cutefish-wayland.desktop"
 grep -q '^Name=NOVAOS Desktop$' "$ROOT/usr/share/wayland-sessions/cutefish-wayland.desktop"
 grep -q '^Default=cutefish-wayland$' "$ROOT/etc/cutefish-dm.conf"
-grep -q '^GlassTint=0.34$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
-grep -q '^MagnifiedIconSize=96$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
-grep -q '^IconSize=56$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
+grep -q '^GlassTint=0.72$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
+grep -q '^MagnifiedIconSize=104$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
+grep -q '^IconSize=60$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -q '^Visibility=2$' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -q '^Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png$' "$ROOT/etc/skel/.config/cutefish/services.conf"
 if [[ -s "$ROOT/usr/share/applications/chromium.desktop" ]]; then
