@@ -42,6 +42,7 @@ required=(
   usr/share/backgrounds/cutefishos/novaos/nova-dunes.png
   usr/share/icons/hicolor/scalable/apps/nova-menu.svg
   usr/share/icons/Cutefish/index.theme
+  usr/share/doc/novaos/Cutefish-icons-license.txt
   etc/cutefish-dm.conf
   etc/skel/.config/cutefish/shell.conf
   etc/skel/.config/cutefish/services.conf
