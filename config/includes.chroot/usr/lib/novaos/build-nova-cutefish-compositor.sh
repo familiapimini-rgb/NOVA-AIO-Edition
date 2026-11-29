@@ -116,7 +116,7 @@ cmake --build "$BUILD" --parallel "$(nproc)" 2>&1 | tee -a "$LOG"
 
 # Protect the NOVA-patched compositor from being overwritten by an unpatched
 # upstream package file on the next apt upgrade. The upstream binary is retained.
-if ! dpkg-divert --list /usr/bin/cutefish-compositor | grep -q 'nova'; then
+if ! dpkg-divert --list /usr/bin/cutefish-compositor | grep -q 'cutefish-compositor.cutefish-upstream'; then
   dpkg-divert --local --add --rename \
     --divert /usr/bin/cutefish-compositor.cutefish-upstream \
     /usr/bin/cutefish-compositor
