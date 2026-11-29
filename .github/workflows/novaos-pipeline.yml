@@ -67,6 +67,7 @@ jobs:
           ruby -e 'require "yaml"; YAML.load_file(".github/workflows/novaos-pipeline.yml", aliases: true); puts "Workflow YAML OK"'
 
   build:
+    if: github.event_name != 'pull_request'
     name: Build Debian 13 NOVAOS ISO and inspect Live filesystem
     needs: validate
     runs-on: ubuntu-24.04
@@ -133,21 +134,8 @@ jobs:
           chmod +x scripts/test-boot-qemu.sh
           ./scripts/test-boot-qemu.sh output/NOVA-AIO-Edition.iso
 
-      - name: Upload ISO candidate and graphical evidence for review
-        if: success() || failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVAOS-VM-Candidate-${{ github.run_number }}-${{ github.run_attempt }}
-          path: |
-            output/NOVA-AIO-Edition.iso
-            output/NOVA-AIO-Edition.iso.sha256
-            ${{ runner.temp }}/nova-live-report.txt
-            ${{ runner.temp }}/nova-qemu-report/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Publish prerelease only from main after QEMU graphical login QA
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Publish verified NOVAOS candidate with ISO, checksum and VM screenshots
+        if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/novaos-own-shell')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -159,26 +147,22 @@ jobs:
         run: |
           set -Eeuo pipefail
           TAG="novaos-native-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
-          gh release create "$TAG" \
-            output/NOVA-AIO-Edition.iso \
-            output/NOVA-AIO-Edition.iso.sha256 \
-            "$RUNNER_TEMP/nova-live-report.txt" \
+          ASSETS=(
+            output/NOVA-AIO-Edition.iso
+            output/NOVA-AIO-Edition.iso.sha256
+            "$RUNNER_TEMP/nova-live-report.txt"
+            "$RUNNER_TEMP/nova-qemu-report/01-login.png"
+            "$RUNNER_TEMP/nova-qemu-report/02-after-login.png"
+          )
+          for asset in "${ASSETS[@]}"; do
+            test -s "$asset" || { echo "Missing release evidence: $asset" >&2; exit 1; }
+          done
+          gh release create "$TAG" "${ASSETS[@]}" \
             --repo "$GH_REPO" \
             --target "$SOURCE_SHA" \
-            --title "NOVAOS native desktop candidate #${RUN_NUMBER}" \
-            --notes "NOVAOS Debian 13 candidate with NOVA-customized Cutefish compositor, glass menu bar/dock, native password login and NOVA applications. Static ISO inspection and QEMU graphical login/session autostart passed. Physical HP Ryzen/Vega testing is still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
+            --title "NOVAOS verified desktop candidate #${RUN_NUMBER}" \
+            --notes "NOVAOS Debian 13 candidate with NOVA-customized Cutefish compositor, full-width glass menu bar/dock, native password login and NOVA applications. Static ISO inspection and QEMU graphical login/session autostart passed. Physical HP Ryzen/Vega testing is still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
             --prerelease
-
-      - name: Preserve build and QA diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVAOS-Diagnostics-${{ github.run_number }}-${{ github.run_attempt }}
-          path: |
-            output/build.log
-            ${{ runner.temp }}/nova-live-report.txt
-          if-no-files-found: ignore
-          retention-days: 7
 
       - name: Add build summary
         if: always()
@@ -186,7 +170,7 @@ jobs:
         run: |
           {
             echo "## NOVAOS native desktop build"
-            echo "- Revision: `$GITHUB_SHA`"
+            echo "- Revision: $GITHUB_SHA"
             if [[ -s output/NOVA-AIO-Edition.iso ]]; then
               echo "- ISO size: $(stat -c '%s' output/NOVA-AIO-Edition.iso) bytes"
               echo "- SHA-256: $(sha256sum output/NOVA-AIO-Edition.iso | cut -d' ' -f1)"
