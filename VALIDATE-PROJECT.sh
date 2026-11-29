@@ -27,6 +27,8 @@ required=(
   config/includes.chroot/usr/share/applications/nova-browser.desktop
   config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop
   config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
+  config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh
+  config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-menu.svg
   scripts/test-live-image.sh
   .github/workflows/novaos-pipeline.yml
 )
@@ -60,6 +62,7 @@ bash -n build.sh || fail "build.sh syntax"
 bash -n install-nova-desktop.sh || fail "installer syntax"
 bash -n config/hooks/live/0100-nova-branding.hook.chroot || fail "branding hook syntax"
 bash -n config/hooks/live/0200-nova-desktop.hook.chroot || fail "desktop hook syntax"
+bash -n config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Cutefish source customization syntax"
 
 python3 - <<'PY' || FAIL=1
 from pathlib import Path
@@ -87,8 +90,12 @@ grep -Fq 'Default=cutefish-wayland' config/hooks/live/0200-nova-desktop.hook.chr
 grep -Fq 'GlassTint=0.34' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock glass tint not configured"
 grep -Fq 'MagnifiedIconSize=96' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock magnification not configured"
 grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock intelligent hide not configured"
-grep -Fq 'Appearance/Wallpaper' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
+grep -Fq 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
 grep -Fq 'live-config.noautologin' build.sh || fail "Live login password screen is not enforced"
+grep -Fq 'm_time' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || true
+grep -Fq 'kFontPointSize = 12' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar font patch is missing"
+grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
+grep -Fq 'menu_bar_window.cpp' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top bar glass patch is missing"
 (( FAIL == 0 )) && pass "Dock glass, magnification, global menu, password greeter and NOVA wallpaper configured"
 
 if (( FAIL != 0 )); then
