@@ -1,9 +1,8 @@
 [Desktop Entry]
-Version=1.0
 Type=Application
-Name=Launchpad
-Comment=Ver y buscar todas tus aplicaciones
-Exec=/usr/lib/nova-aio/nova-launchpad.py
+Name=NOVA Launcher
+Comment=Buscar e iniciar aplicaciones
+Exec=nova-launcher
 Icon=nova-launchpad
 Terminal=false
 Categories=Utility;
