@@ -12,6 +12,8 @@ mkdir -p "$STATE_DIR"
   printf 'desktop=%s\n' "${XDG_CURRENT_DESKTOP:-unknown}"
 } > "$STATE_DIR/session-ready"
 chmod 0644 "$STATE_DIR/session-ready"
+cp -f "$STATE_DIR/session-ready" /tmp/novaos-desktop-ready
+chmod 0644 /tmp/novaos-desktop-ready
 WAV="/usr/share/sounds/novaos/startup-chime.wav"
 [[ -r "$WAV" ]] || exit 0
 
