@@ -93,6 +93,7 @@ grep -Fq 'MagnifiedIconSize=96' config/hooks/live/0200-nova-desktop.hook.chroot 
 grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock intelligent hide not configured"
 grep -Fq 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
 grep -Fq 'live-config.noautologin' build.sh || fail "Live login password screen is not enforced"
+grep -Fq 'user-password=live' build.sh || fail "Live password is not explicitly provisioned"
 grep -Fq 'kFontPointSize = 13' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar font patch is missing"
 grep -Fq 'kHeight = 42' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar height patch is missing"
 grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
