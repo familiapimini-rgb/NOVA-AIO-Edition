@@ -59,12 +59,12 @@ def replace(path, old, new, expected=1):
 replace(
     "src/shell/menubar/bar_item.h",
     "static constexpr double kFontPointSize = 10;",
-    "static constexpr double kFontPointSize = 12;",
+    "static constexpr double kFontPointSize = 13;",
 )
 replace(
     "src/shell/menubar/menu_bar_window.h",
     "static constexpr int kHeight = 32;",
-    "static constexpr int kHeight = 40;",
+    "static constexpr int kHeight = 42;",
 )
 replace(
     "src/shell/dock/dock_settings.h",
@@ -172,7 +172,7 @@ Source commit is recorded in cutefish-compositor-source-commit.txt.
 The upstream BSD-3-Clause license is included in Cutefish-compositor-BSD-3-Clause.txt.
 Third-party notices, including the pointer-acceleration component, remain in
 /usr/share/doc/cutefish-compositor/copyright as supplied by the Debian package.
-NOVA changes: larger top bar clock/type, 40px top bar with glass backdrop blur,
+NOVA changes: larger top bar clock/type, 42px top bar with glass backdrop blur,
 56px floating dock, intelligent edge hiding, 96px magnification and 0.34 glass tint.
 EOF
 
