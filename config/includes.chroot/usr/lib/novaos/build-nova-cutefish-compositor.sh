@@ -89,11 +89,11 @@ replace(
 replace(
     "src/shell/menubar/bar_item.h",
     "void setFontFeatures(const std::vector<std::pair<std::string, int>> &features);",
-    "void setFontFeatures(const std::vector<std::pair<std::string, int>> &features);\\n    void setFontSize(double size);",
+    "void setFontFeatures(const std::vector<std::pair<std::string, int>> &features);\n    void setFontSize(double size);",
 )
 replace(
     "src/shell/menubar/bar_item.cpp",
-    "void BarLabel::setFontFeatures(const std::vector<std::pair<std::string, int>> &features)\\n{",
+    "void BarLabel::setFontFeatures(const std::vector<std::pair<std::string, int>> &features)\n{",
     """void BarLabel::setFontSize(double size)
 {
     m_label->setFontSize(size);
@@ -108,7 +108,7 @@ void BarLabel::setFontFeatures(const std::vector<std::pair<std::string, int>> &f
 replace(
     "src/shell/menubar/status_icon.cpp",
     "    m_label->setFontFeatures({{\"tnum\", 1}});",
-    "    m_label->setFontFeatures({{\"tnum\", 1}});\\n    m_label->setFontSize(17);",
+    "    m_label->setFontFeatures({{\"tnum\", 1}});\n    m_label->setFontSize(17);",
 )
 replace(
     "src/shell/menubar/app_menus_view.cpp",
