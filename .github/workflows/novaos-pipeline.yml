@@ -90,7 +90,7 @@ jobs:
             -e NOVA_MAX_ISO_BYTES="$NOVA_MAX_ISO_BYTES" \
             -v "$GITHUB_WORKSPACE:/workspace" \
             -w /workspace \
-            debian:trixie \
+            public.ecr.aws/docker/library/debian:trixie \
             bash -lc '
               set -Eeuo pipefail
               apt-get update
