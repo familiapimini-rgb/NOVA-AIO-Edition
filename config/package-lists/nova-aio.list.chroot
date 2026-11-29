@@ -160,3 +160,10 @@ htop
 file
 unzip
 zip
+
+appmenu-gtk3-module
+appmenu-registrar
+qt6-wayland
+qt6-svg-plugins
+qtwayland5
+at-spi2-core
