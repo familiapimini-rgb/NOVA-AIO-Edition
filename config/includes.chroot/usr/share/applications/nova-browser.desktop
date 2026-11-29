@@ -1,10 +1,12 @@
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=NOVA Browser
 GenericName=Web Browser
-Comment=Navegación web de NOVAOS
-Exec=chromium --ozone-platform=wayland --force-dark-mode %U
-Icon=nova-browser
+Comment=Navega por Internet con NOVA
+Exec=/usr/bin/nova-browser %U
+Icon=firefox-esr
 Terminal=false
 Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;application/xml;x-scheme-handler/http;x-scheme-handler/https;
 StartupNotify=true
