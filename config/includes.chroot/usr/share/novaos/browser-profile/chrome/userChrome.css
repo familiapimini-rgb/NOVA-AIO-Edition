@@ -1,0 +1,23 @@
+/* NOVA Browser: compact, rounded, glassy navigation surfaces. */
+#TabsToolbar { background: transparent !important; border: 0 !important; }
+#nav-bar {
+  margin: 4px 10px 6px !important;
+  min-height: 42px !important;
+  border: 1px solid rgba(190, 211, 238, .45) !important;
+  border-radius: 14px !important;
+  background: rgba(239, 244, 252, .88) !important;
+  box-shadow: 0 4px 18px rgba(10, 25, 50, .10) !important;
+}
+#urlbar-background {
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.92) !important;
+  border: 1px solid rgba(120,150,190,.25) !important;
+}
+#urlbar[focused] > #urlbar-background { border-color: rgba(60,135,220,.65) !important; }
+#PersonalToolbar { visibility: collapse !important; }
+#sidebar-box { border: 0 !important; }
+#TabsToolbar .tabbrowser-tab { border-radius: 10px 10px 0 0 !important; }
+#TabsToolbar .tabbrowser-tab[selected] .tab-background {
+  background: rgba(255,255,255,.78) !important;
+  border-radius: 10px 10px 0 0 !important;
+}
