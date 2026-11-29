@@ -56,7 +56,7 @@ El build descarga una revisión fijada del código abierto `cutefish-compositor`
 Parches NOVA aplicados:
 - Barra superior más alta y tipografía más grande.
 - Desenfoque de cristal en la superficie completa de la barra.
-- Dock por defecto flotante, con glass tint 0.34, magnificación 104 px e Intelligent Hide.
+- Dock por defecto flotante, con glass tint 0.72, base de 60 px, magnificación 104 px e Intelligent Hide.
 - Icono propio NOVA en el menú superior izquierdo y etiquetas del menú de sistema en español.
 
 La pantalla de autenticación de Cutefish ya proporciona reloj y fecha grandes, avatar y campo de contraseña. Los avisos y licencias del compositor upstream se conservan en `/usr/share/doc/cutefish-compositor/copyright` y en `/usr/share/doc/novaos`.
