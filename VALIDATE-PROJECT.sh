@@ -11,6 +11,7 @@ required=(
   config/package-lists/nova-aio.list.chroot
   config/archives/cutefish.list.chroot
   config/archives/cutefish.key.chroot
+  config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
   config/includes.chroot/etc/novaos-release
@@ -114,6 +115,8 @@ grep -Fq 'ICONS_COMMIT="79e92537a2c67d7023db9fd9395b36f09de18218"' config/includ
 grep -Fq 'cutefishos/icons' vendor/cutefish-sources.lock || fail "Cutefish icon theme source is not pinned"
 grep -Fq 'dpkg-divert --local --rename --add' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Upstream compositor backup/diversion is missing"
 grep -Fq 'systemctl enable nova-qemu-session-marker.path' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Graphical session QA marker is not enabled"
+grep -Fqx 'Exec=/usr/bin/cutefish-wayland-session' config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop || fail "Cutefish Wayland session Exec is missing"
+grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop || fail "Cutefish Wayland session TryExec is missing"
 grep -Fq 'user-password=live' build.sh || fail "Live account password is not explicit"
 (( FAIL == 0 )) && pass "Dock glass, magnification, global menu, password greeter and NOVA wallpaper configured"
 
