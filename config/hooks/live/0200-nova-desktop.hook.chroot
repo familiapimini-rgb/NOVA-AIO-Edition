@@ -1,42 +1,81 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-install -d -m 0755 /etc/greetd /etc/xdg/labwc /usr/lib/novaos /usr/share/novaos
-install -d -m 0755 /usr/share/backgrounds/nova
+install -d -m 0755 /usr/share/backgrounds/nova /usr/share/backgrounds/NOVA \
+  /usr/share/applications /usr/share/novaos /etc/skel/.config/cutefish \
+  /etc/xdg/autostart /var/lib/cutefish-dm
 
-chmod 0755 /usr/bin/nova-session /usr/bin/nova-shell /usr/bin/nova-launcher \
-  /usr/bin/nova-control-center /usr/lib/novaos/nova-shell.py \
-  /etc/xdg/labwc/autostart
+# Cutefish's Debian package creates this dedicated greeter account in postinst.
+# The check in 0100 ensures the greeter never runs as root or as the live user.
+getent passwd cutefish-greeter >/dev/null || {
+  adduser --system --group --home /var/lib/cutefish-greeter \
+    --gecos "NOVA login screen" --quiet cutefish-greeter
+}
 
-# NOVA original SVG -> PNG for swaybg.
-if [[ -s /usr/share/backgrounds/nova/nova-wallpaper.svg ]] && command -v rsvg-convert >/dev/null 2>&1; then
-  rsvg-convert --format=png --output=/usr/share/backgrounds/nova/nova-wallpaper.png \
-    /usr/share/backgrounds/nova/nova-wallpaper.svg
-fi
+# NOVA branding with the real Cutefish Wayland session. No labwc/greetd shim,
+# no custom GTK panel, and no competing display managers.
+cat > /etc/cutefish-dm.conf <<'EOF_DM'
+[Session]
+Default=cutefish-wayland
+[Greeter]
+Vt=1
+[Daemon]
+StatePath=/var/lib/cutefish-dm/state.conf
+EOF_DM
 
-# Keep useful NOVA diagnostics/updater from the previous prototype, but remove
-# the XFCE/Plank/Picom/LightDM glue so it cannot autostart in NOVA Shell.
-rm -f /usr/lib/nova-aio/apply-desktop-profile \
-  /usr/lib/nova-aio/configure-statusbar \
-  /usr/lib/nova-aio/nova-compositor \
-  /usr/lib/nova-aio/nova-launchpad.py \
-  /usr/lib/nova-aio/panel-status \
-  /usr/lib/nova-aio/disable-live-autologin
-rm -rf /usr/share/plank /usr/share/nova-aio /etc/lightdm /etc/calamares
-rm -f /etc/xdg/autostart/nova-desktop-first-run.desktop \
-  /etc/xdg/autostart/nova-network.desktop \
-  /etc/systemd/system/nova-disable-live-autologin.service \
-  /etc/skel/Desktop/Instalar-NOVA.desktop
-systemctl disable lightdm.service sddm.service gdm3.service cutefish-dm.service 2>/dev/null || true
-systemctl enable greetd.service
+# Native Cutefish compositor settings: floating glass dock, edge auto-hide,
+# macOS-style pointer magnification, translucent tint and a full-screen launcher.
+cat > /etc/skel/.config/cutefish/shell.conf <<'EOF_SHELL'
+[Dock]
+IconSize=56
+Direction=1
+Visibility=2
+Style=0
+EdgeMargins=12
+GlassTint=0.34
+MinimizedArea=true
+MagnifiedIconSize=96
+
+[MenuBar]
+ShowWiFi=true
+ShowBattery=true
+ShowSound=true
+ShowBluetooth=true
+EOF_SHELL
+
+# Native appearance settings; NOVA wallpaper and Inter typography.
+cat > /etc/skel/.config/cutefish/services.conf <<'EOF_APPEARANCE'
+[Appearance]
+Wallpaper=/usr/share/backgrounds/nova/nova-wallpaper.svg
+Font=Inter
+FixedFont=Noto Mono
+FontSize=10
+DarkMode=true
+ContinuousCorners=true
+ReduceTransparency=false
+ColoredWindowControls=true
+AccentColor=0
+IconTheme=Cutefish
+EOF_APPEARANCE
+
+# Install NOVA wallpapers into the location scanned by Cutefish's wallpaper UI.
+install -m 0644 /usr/share/backgrounds/nova/nova-*.svg /usr/share/backgrounds/NOVA/
+install -m 0644 /usr/share/backgrounds/nova/nova-*.svg /usr/share/backgrounds/ 2>/dev/null || true
+
+# Live login must show the requested password screen. Do not auto-login; the Live
+# user is 'nova' with password 'live'. Installed systems use their own password.
+rm -f /etc/cutefish-dm.conf.d/autologin.conf /etc/cutefish-dm.conf.d/live-autologin.conf 2>/dev/null || true
+sed -i '/^\[Autologin\]/,$d' /etc/cutefish-dm.conf
+
+# Only Cutefish DM may own the display manager seat.
+systemctl disable greetd.service lightdm.service sddm.service gdm3.service 2>/dev/null || true
+systemctl enable cutefish-dm.service
 systemctl enable NetworkManager.service
 systemctl enable systemd-timesyncd.service
 systemctl enable zramswap.service 2>/dev/null || true
 systemctl enable novaos-update-check.timer 2>/dev/null || true
 systemctl set-default graphical.target
 
-# No autologin: the user must authenticate through greetd. Debian live-config
-# provisions username=nova with its documented default password "live".
 if [[ -f /etc/default/zramswap ]]; then
   cat > /etc/default/zramswap <<'EOF_ZRAM'
 ALGO=zstd
@@ -44,6 +83,71 @@ PERCENT=50
 PRIORITY=100
 EOF_ZRAM
 fi
+
+# NOVA's own applications use Cutefish apps as the native file/settings layer.
+cat > /usr/share/applications/nova-finder.desktop <<'EOF_FINDER'
+[Desktop Entry]
+Type=Application
+Name=NOVA Finder
+GenericName=File Manager
+Comment=Explorar archivos y carpetas
+Exec=cutefish-filemanager %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+EOF_FINDER
+
+cat > /usr/share/applications/nova-browser.desktop <<'EOF_BROWSER'
+[Desktop Entry]
+Type=Application
+Name=NOVA Browser
+GenericName=Web Browser
+Comment=Navegación web de NOVAOS
+Exec=chromium %U
+Icon=nova-browser
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+EOF_BROWSER
+
+cat > /usr/share/applications/nova-settings.desktop <<'EOF_SETTINGS'
+[Desktop Entry]
+Type=Application
+Name=NOVA Settings
+Comment=Configuración de NOVAOS
+Exec=cutefish-settings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;
+EOF_SETTINGS
+
+cat > /usr/share/applications/nova-terminal.desktop <<'EOF_TERMINAL'
+[Desktop Entry]
+Type=Application
+Name=NOVA Terminal
+Comment=Terminal del sistema
+Exec=cutefish-terminal
+Icon=utilities-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+EOF_TERMINAL
+
+# Make NOVA names appear in launchpad while retaining native app implementations.
+cat > /usr/share/applications/nova-about.desktop <<'EOF_ABOUT'
+[Desktop Entry]
+Type=Application
+Name=Acerca de NOVAOS
+Comment=Información de la distribución
+Exec=/usr/lib/nova-aio/nova-about.py
+Icon=nova-about
+Terminal=false
+Categories=System;
+EOF_ABOUT
+
+# Keep updater and hardware report; discard obsolete prototype autostarts.
+rm -f /etc/xdg/autostart/nova-desktop-first-run.desktop
+rm -rf /usr/share/plank /usr/share/nova-aio
+rm -rf /usr/lib/novaos/__pycache__ /usr/bin/__pycache__
 
 if command -v locale-gen >/dev/null 2>&1; then
   locale-gen es_CO.UTF-8 es_ES.UTF-8
@@ -54,9 +158,9 @@ fi
 printf '%s\n' 'America/Bogota' > /etc/timezone
 ln -snf /usr/share/zoneinfo/America/Bogota /etc/localtime
 
-# Clear bytecode generated by preflight compilation.
-rm -rf /usr/lib/novaos/__pycache__ /usr/bin/__pycache__
+systemctl enable novaos-update-check.timer 2>/dev/null || true
+update-desktop-database /usr/share/applications 2>/dev/null || true
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 
-echo "NOVAOS: own nova-session + nova-shell + labwc + greetd configured."
+echo "NOVAOS configured: Cutefish source desktop, glass dock, global menu, greeter and NOVA apps."
