@@ -1,11 +1,10 @@
 [Desktop Entry]
-Version=1.0
 Type=Application
-Name=Finder
-GenericName=Gestor de archivos
-Comment=File manager
-Exec=nemo %U
+Name=NOVA Finder
+GenericName=File Manager
+Comment=Explorar archivos, carpetas y unidades
+Exec=cutefish-filemanager %U
 Icon=nova-finder
 Terminal=false
-Categories=System;FileTools;FileManager;
+Categories=System;FileManager;
 StartupNotify=true
