@@ -22,7 +22,6 @@ qtwayland5
 at-spi2-core
 appmenu-gtk3-module
 chromium
-firefox-esr
 dbus-user-session
 accountsservice
 polkitd
@@ -151,3 +150,6 @@ file
 unzip
 zip
 xdg-utils
+
+librsvg2-bin
+pulseaudio-utils
