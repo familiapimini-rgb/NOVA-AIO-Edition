@@ -1,11 +1,8 @@
 [Desktop Entry]
-Version=1.0
 Type=Application
 Name=NOVA Hardware Report
-Name[es]=Informe de hardware NOVA
-Comment=Genera un informe de compatibilidad de dispositivos
-Comment[es]=Genera un informe de compatibilidad de dispositivos
-Exec=xfce4-terminal --hold --execute /usr/lib/nova-aio/nova-hardware-report
-Icon=computer
-Terminal=false
+Comment=Diagnóstico de hardware, controladores y periféricos
+Exec=/usr/lib/nova-aio/nova-hardware-report
+Icon=nova-about
+Terminal=true
 Categories=System;Utility;
