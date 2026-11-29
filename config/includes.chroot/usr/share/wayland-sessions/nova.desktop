@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=NOVA Desktop
-Comment=The native NOVAOS desktop session
-Exec=nova-session
-TryExec=nova-session
-Type=Application
-DesktopNames=NOVA
