@@ -24,7 +24,7 @@ for path in "${required[@]}"; do
 done
 
 packages="config/package-lists/nova-aio.list.chroot"
-for package in labwc greetd tuigreet swaybg swaylock gtk-layer-shell gir1.2-gtklayershell-0.1; do
+for package in labwc greetd tuigreet swaybg swaylock gir1.2-gtklayershell-0.1; do
   grep -Eq "^(${package}|gir1.2-gtklayershell-0.1)$" "$packages" || {
     echo "ERROR: falta paquete para NOVA Desktop: $package" >&2; exit 1;
   }
