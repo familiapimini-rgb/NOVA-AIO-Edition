@@ -28,6 +28,7 @@ required=(
   config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop
   config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
   config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh
+  vendor/cutefish-sources.lock
   config/includes.chroot/usr/lib/novaos/qemu-session-marker
   config/includes.chroot/etc/systemd/system/nova-qemu-session-marker.service
   config/includes.chroot/etc/systemd/system/nova-qemu-session-marker.path
@@ -108,6 +109,8 @@ grep -Fq 'kHeight = 42' config/includes.chroot/usr/lib/novaos/build-nova-cutefis
 grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
 grep -Fq 'menu_bar_window.cpp' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top bar glass patch is missing"
 grep -Fq 'm_label->setFontSize(17);' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Large upper-right clock patch is missing"
+grep -Fq 'ICONS_COMMIT="79e92537a2c67d7023db9fd9395b36f09de18218"' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Pinned Cutefish icon theme build is missing"
+grep -Fq 'cutefishos/icons' vendor/cutefish-sources.lock || fail "Cutefish icon theme source is not pinned"
 grep -Fq 'dpkg-divert --local --rename --add' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Upstream compositor backup/diversion is missing"
 grep -Fq 'systemctl enable nova-qemu-session-marker.path' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Graphical session QA marker is not enabled"
 grep -Fq 'user-password=live' build.sh || fail "Live account password is not explicit"
