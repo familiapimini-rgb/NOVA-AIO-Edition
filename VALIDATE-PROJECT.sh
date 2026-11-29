@@ -60,6 +60,7 @@ for package in xfce4 xfce4-session xfce4-panel xfwm4 plank picom lightdm \
   fi
 done
 (( FAIL == 0 )) && pass "Native Cutefish desktop policy; previous XFCE/labwc/greetd stack excluded"
+if grep -Eq "^[[:space:]]*cutefish-icons([[:space:]]|$)" "$PKG"; then fail "nonexistent cutefish-icons package must be built from source"; fi
 
 grep -Fq 'trixie-nightly main' config/archives/cutefish.list.chroot || fail "Cutefish repository line missing."
 fingerprint="$(gpg --show-keys --with-colons config/archives/cutefish.key.chroot 2>/dev/null | awk -F: '$1=="fpr" {print $10; exit}')"
