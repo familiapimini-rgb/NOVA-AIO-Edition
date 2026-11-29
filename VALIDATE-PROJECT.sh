@@ -41,6 +41,7 @@ PKG="config/package-lists/nova-aio.list.chroot"
 for package in cutefish-desktop cutefish-compositor cutefish-core cutefish-dm \
   cutefish-filemanager cutefish-settings cutefish-terminal cutefish-installer \
   chromium xwayland live-boot live-config network-manager pipewire-audio \
+  gir1.2-gtk-3.0 appmenu-gtk3-module appmenu-registrar qt6-wayland qt6-svg-plugins qtwayland5 \
   pipewire-pulse wireplumber firmware-amd-graphics amd64-microcode intel-microcode \
   mesa-vulkan-drivers grub-efi-amd64-bin grub-pc-bin squashfs-tools zram-tools; do
   grep -Eq "^[[:space:]]*$package([[:space:]]|$)" "$PKG" || fail "missing package: $package"
@@ -92,7 +93,6 @@ grep -Fq 'MagnifiedIconSize=96' config/hooks/live/0200-nova-desktop.hook.chroot 
 grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock intelligent hide not configured"
 grep -Fq 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
 grep -Fq 'live-config.noautologin' build.sh || fail "Live login password screen is not enforced"
-grep -Fq 'm_time' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || true
 grep -Fq 'kFontPointSize = 13' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar font patch is missing"
 grep -Fq 'kHeight = 42' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar height patch is missing"
 grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
