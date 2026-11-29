@@ -93,7 +93,8 @@ grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail 
 grep -Fq 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
 grep -Fq 'live-config.noautologin' build.sh || fail "Live login password screen is not enforced"
 grep -Fq 'm_time' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || true
-grep -Fq 'kFontPointSize = 12' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar font patch is missing"
+grep -Fq 'kFontPointSize = 13' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar font patch is missing"
+grep -Fq 'kHeight = 42' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar height patch is missing"
 grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
 grep -Fq 'menu_bar_window.cpp' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top bar glass patch is missing"
 (( FAIL == 0 )) && pass "Dock glass, magnification, global menu, password greeter and NOVA wallpaper configured"
