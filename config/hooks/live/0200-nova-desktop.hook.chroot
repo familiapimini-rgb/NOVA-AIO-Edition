@@ -159,6 +159,25 @@ if [[ -f /usr/share/applications/cutefish-terminal.desktop ]]; then
   sed -i 's/^Name=.*/Name=NOVA Terminal/' /usr/share/applications/cutefish-terminal.desktop
 fi
 
+# Avoid duplicate upstream names in the launcher; NOVA aliases above are the visible entries.
+for original in cutefish-filemanager.desktop cutefish-settings.desktop \
+                cutefish-terminal.desktop chromium.desktop; do
+  file="/usr/share/applications/$original"
+  if [[ -f "$file" ]]; then
+    if grep -q '^NoDisplay=' "$file"; then
+      sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$file"
+    else
+      printf '\\nNoDisplay=true\\n' >> "$file"
+    fi
+  fi
+done
+
+# The session remains technically compatible with Cutefish while presenting NOVAOS.
+if [[ -f /usr/share/wayland-sessions/cutefish-wayland.desktop ]]; then
+  sed -i 's/^Name=.*/Name=NOVAOS Desktop/' /usr/share/wayland-sessions/cutefish-wayland.desktop
+  sed -i 's/^Comment=.*/Comment=NOVAOS Wayland desktop session/' /usr/share/wayland-sessions/cutefish-wayland.desktop
+fi
+
 # Startup sound is original NOVA audio and runs in the actual Cutefish session.
 if [[ -f /etc/xdg/autostart/nova-startup-sound.desktop ]]; then
   sed -i 's/^OnlyShowIn=.*/OnlyShowIn=Cutefish;/' /etc/xdg/autostart/nova-startup-sound.desktop
