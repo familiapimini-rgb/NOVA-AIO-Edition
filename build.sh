@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NOVAOS CI: the ISO is publishable only after static inspection and a real QEMU desktop login.
+# NOVAOS CI: the ISO is publishable after successful build and static Live-image QA; graphical testing is performed manually on target hardware.
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

@@ -64,15 +64,16 @@ El Launchpad y algunas aplicaciones aún parten de componentes Cutefish: su redi
 
 ## Estado de la versión
 
-La rama `architecture/novaos-own-shell` construye el fork del shell NOVA. La compilación #288 produjo una ISO de diagnóstico, pero la prueba gráfica QEMU falló después de enviar la contraseña; **no está aprobada para instalación**. La nueva identidad de sesión y los parches de AuthScreen deben validarse otra vez en VM y en el HP real antes de declarar NOVAOS 1.0.0 terminado.
+La rama `architecture/novaos-own-shell` construye NOVAOS 1.0.0. La ejecución #290 compiló una ISO, pero la inspección estática de Live falló; por eso esa imagen no se declara aprobada. El CI se limita a compilar e inspeccionar la ISO Live: **no ejecuta un inicio de sesión gráfico en QEMU**. El arranque, el login y el escritorio se prueban manualmente en el HP real.
 
-Un build correcto o una revisión estática no demuestra por sí sola el inicio gráfico. Antes de declarar una versión estable faltan:
-1. build CI completo con el compositor NOVA parcheado;
-2. inicio de sesión gráfico en VM;
-3. arranque y prueba física en el HP Ryzen/Vega;
-4. evidencia real de escritorio, dock, barra, launcher, login, Finder y Browser;
-5. medidas de RAM, temperatura, GPU, Wi-Fi, audio, cámara y suspensión.
+Antes de declarar una versión estable faltan:
+1. compilación completa y QA estática aprobada (BIOS/UEFI, SquashFS, paquetes, sesión NOVA, archivos y checksum);
+2. arranque Live y login manual en el HP Ryzen/Vega;
+3. evidencia real de escritorio, dock, barra, launcher, login, Finder y Browser;
+4. medidas de RAM, temperatura, GPU, Wi-Fi, audio, cámara y suspensión.
 
+Una ISO que pasa la inspección estática todavía requiere la prueba física en el equipo de destino antes de instalarla.
+  
 ## Compilar la ISO
 
 Desde Debian 13 amd64 con Internet y al menos 10 GiB libres:

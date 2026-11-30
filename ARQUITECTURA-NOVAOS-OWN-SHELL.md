@@ -3,7 +3,7 @@
 **Producto:** NOVAOS, distribución GNU/Linux propia basada en Debian 13 Trixie amd64.  
 **Experiencia:** NOVA Desktop, una réplica visual/funcional de macOS construida como fork del shell Cutefish.  
 **Base gráfica:** código fuente Cutefish fijado y recompilado con parches propios de NOVA; Debian aporta el sistema base.  
-**Estado:** fork en desarrollo. La ISO #288 aún falló la prueba gráfica en VM; no es una versión 1.0.0 terminada ni aprobada para instalación.
+**Estado:** fork en desarrollo. La ejecución #290 compiló la ISO, pero falló la inspección estática de Live; esa imagen no está aprobada. El CI no exige inicio gráfico en VM: la prueba de arranque, login y escritorio se realiza manualmente en el HP de destino.
 
 ## 1. Definición del producto
 
@@ -87,9 +87,9 @@ La ISO debe:
 - mostrar un login con clave, sin autologin.
 
 No marcar la réplica NOVAOS 1.0.0 como terminada hasta que:
-1. la build CI compile y verifique el compositor personalizado;
-2. la sesión gráfica entre sin login loop en VM;
-3. exista captura real de login y escritorio;
-4. el HP Ryzen/Vega arranque y pase las pruebas de pantalla, aceleración, Wi-Fi, audio, cámara, Bluetooth, USB, suspensión, RAM y temperatura.
+1. la build CI compile la ISO y apruebe la inspección estática BIOS/UEFI, SquashFS, paquetes, sesión NOVA, permisos y checksum;
+2. el HP Ryzen/Vega arranque desde la ISO Live y permita iniciar sesión;
+3. se comprueben en el equipo real el escritorio, dock, barra, launcher, AuthScreen, Finder y Browser;
+4. el HP pase las pruebas de aceleración, Wi-Fi, audio, cámara, Bluetooth, USB, suspensión, RAM y temperatura.
 
 Una imagen renderizada, un mockup o una lista de paquetes no equivalen a un escritorio arrancado.

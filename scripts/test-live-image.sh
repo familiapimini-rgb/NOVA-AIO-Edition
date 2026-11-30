@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+trap 'status=$?; echo "ERROR: inspección Live falló en línea ${LINENO}: ${BASH_COMMAND}" >&2; exit "$status"' ERR
 
 ISO="${1:-}"
 [[ -n "$ISO" && -s "$ISO" ]] || { echo "Uso: $0 /ruta/NOVA-AIO-Edition.iso" >&2; exit 2; }
@@ -58,9 +59,6 @@ required=(
   etc/cutefish-dm.conf
   etc/skel/.config/cutefish/shell.conf
   etc/skel/.config/cutefish/services.conf
-  usr/lib/novaos/qemu-session-marker
-  etc/systemd/system/nova-qemu-session-marker.service
-  etc/systemd/system/nova-qemu-session-marker.path
   usr/lib/nova-aio/startup-chime
   etc/xdg/autostart/nova-startup-sound.desktop
   usr/share/doc/novaos/cutefish-compositor-source-commit.txt
@@ -83,7 +81,6 @@ for executable in \
   usr/bin/cutefish-filemanager \
   usr/bin/cutefish-settings \
   usr/bin/cutefish-terminal \
-  usr/lib/novaos/qemu-session-marker \
   usr/lib/nova-aio/startup-chime; do
   [[ -x "$ROOT/$executable" ]] || { echo "No es ejecutable en la ISO: $executable" >&2; exit 1; }
 done
@@ -105,11 +102,8 @@ grep -Fqx 'MagnifiedIconSize=104' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -Fqx 'IconSize=60' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -Fqx 'Visibility=2' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -Fqx 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' "$ROOT/etc/skel/.config/cutefish/services.conf"
-grep -Fqx 'ExecStart=/usr/lib/novaos/qemu-session-marker' "$ROOT/etc/systemd/system/nova-qemu-session-marker.service"
-grep -Fqx 'PathExists=/tmp/novaos-desktop-ready' "$ROOT/etc/systemd/system/nova-qemu-session-marker.path"
 grep -Fqx 'Exec=/usr/lib/nova-aio/startup-chime' "$ROOT/etc/xdg/autostart/nova-startup-sound.desktop"
 grep -Fqx 'OnlyShowIn=NOVA;Cutefish;' "$ROOT/etc/xdg/autostart/nova-startup-sound.desktop"
-grep -Fq 'ConditionKernelCommandLine=boot=live' "$ROOT/etc/systemd/system/nova-qemu-session-marker.service"
 
 if [[ -s "$ROOT/usr/share/applications/chromium.desktop" ]]; then
   grep -Fqx 'NoDisplay=true' "$ROOT/usr/share/applications/chromium.desktop"
@@ -212,7 +206,6 @@ REPORT="${NOVA_QA_REPORT:-$TMP/nova-live-report.txt}"
   echo "Patched compositor source commit: 1c0a07717e147d625dcd5cc7014a6af329006dcd"
   echo "Cutefish startup limits: compositor 150s; display-manager VT takeover 150s"
   echo "NOVA source changes: AuthScreen C++, NOVA session identity, glass menu bar and dock; patch report included"
-  echo "ISO structure, boot catalog, SquashFS, package, session, permissions and desktop files: PASS"
-  echo "VM graphical login: tested separately by scripts/test-boot-qemu.sh"
-  echo "Physical HP Ryzen/Vega compatibility: not tested in CI"
+  echo "ISO structure, El Torito boot catalog, SquashFS, package, NOVA session, permissions and desktop files: PASS"
+  echo "Graphical login is intentionally not tested in CI; manual HP hardware validation remains required"
 } | tee "$REPORT"

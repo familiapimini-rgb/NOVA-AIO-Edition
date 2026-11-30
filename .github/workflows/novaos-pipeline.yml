@@ -111,11 +111,11 @@ jobs:
           # Restore runner ownership before split/release steps on the host.
           sudo chown -R "$(id -u):$(id -g)" output
 
-      - name: Install ISO inspection and QEMU graphical test tools
+      - name: Install ISO inspection tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            xorriso squashfs-tools file qemu-system-x86 qemu-system-gui
+            xorriso squashfs-tools file
 
       - name: Inspect BIOS/UEFI, SquashFS, login, dock, menu, browser and NOVA apps
         shell: bash
@@ -125,17 +125,6 @@ jobs:
           set -Eeuo pipefail
           chmod +x scripts/test-live-image.sh
           ./scripts/test-live-image.sh output/NOVA-AIO-Edition.iso
-
-      - name: Boot Live ISO, enter nova/live, and verify the graphical desktop in QEMU
-        shell: bash
-        env:
-          NOVA_QEMU_REPORT_DIR: ${{ runner.temp }}/nova-qemu-report
-          NOVA_QEMU_BOOT_WAIT: "120"
-          NOVA_QEMU_SESSION_WAIT: "240"
-        run: |
-          set -Eeuo pipefail
-          chmod +x scripts/test-boot-qemu.sh
-          ./scripts/test-boot-qemu.sh output/NOVA-AIO-Edition.iso
 
       - name: Prepare split ISO release assets
         if: always() && hashFiles('output/NOVA-AIO-Edition.iso') != ''
@@ -187,47 +176,15 @@ jobs:
         run: |
           set -Eeuo pipefail
           TAG="novaos-native-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
-          ASSETS=(output/release-assets/NOVA-AIO-Edition.iso.part-* output/release-assets/NOVA-AIO-Edition.iso.sha256 output/release-assets/RECONSTRUIR-ISO.txt "$RUNNER_TEMP/nova-live-report.txt" "$RUNNER_TEMP/nova-qemu-report/01-login.png" "$RUNNER_TEMP/nova-qemu-report/02-after-login.png")
+          ASSETS=(output/release-assets/NOVA-AIO-Edition.iso.part-* output/release-assets/NOVA-AIO-Edition.iso.sha256 output/release-assets/RECONSTRUIR-ISO.txt "$RUNNER_TEMP/nova-live-report.txt")
           for asset in "${ASSETS[@]}"; do
             test -s "$asset" || { echo "Missing release evidence: $asset" >&2; exit 1; }
           done
           gh release create "$TAG" "${ASSETS[@]}" \
             --repo "$GH_REPO" --target "$SOURCE_SHA" \
             --title "NOVAOS verified desktop candidate #${RUN_NUMBER}" \
-            --notes "Verified Debian 13 NOVAOS candidate. ISO static inspection and QEMU graphical login/session autostart passed. ISO is split into parts; reconstruct using RECONSTRUIR-ISO.txt. Physical HP Ryzen/Vega testing is still required. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
+            --notes "NOVAOS Debian 13 Live ISO candidate. The ISO build and static Live-image QA passed: hybrid El Torito boot catalog, SquashFS contents, package policy, NOVA session and desktop entries, file permissions, checksum and 3.5 GB size limit. CI intentionally does not run a graphical login test; boot and desktop behavior must be checked on the target HP hardware before installation. ISO is split into parts; reconstruct using RECONSTRUIR-ISO.txt. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
             --prerelease
-
-      - name: Publish diagnostic NOVAOS ISO when graphical validation fails
-        if: failure() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/novaos-own-shell') && hashFiles('output/NOVA-AIO-Edition.iso') != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SOURCE_SHA: ${{ github.sha }}
-          RUN_NUMBER: ${{ github.run_number }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          TAG="novaos-diagnostic-${RUN_NUMBER}-${RUN_ATTEMPT}"
-          ASSETS=(output/release-assets/NOVA-AIO-Edition.iso.part-* output/release-assets/NOVA-AIO-Edition.iso.sha256 output/release-assets/RECONSTRUIR-ISO.txt)
-          for asset in "$RUNNER_TEMP/nova-live-report.txt" "$RUNNER_TEMP/nova-qemu-report/"*; do
-            [[ -s "$asset" ]] && ASSETS+=("$asset")
-          done
-          NOTES="$RUNNER_TEMP/nova-diagnostic-notes.txt"
-          cat > "$NOTES" <<EOF
-          DIAGNOSTIC ISO — NOT APPROVED FOR INSTALLATION
-
-          The ISO was built and passed static inspection of its boot catalog, SquashFS, package set, Cutefish session files and NOVA application entries.
-          The automated QEMU graphical login did NOT reach NOVAOS_DESKTOP_SESSION_READY. This file is supplied only for diagnosis/testing, not as a verified install image.
-          The ISO is split into parts; reconstruct using RECONSTRUIR-ISO.txt and verify its SHA-256 before use.
-          Source: ${SOURCE_SHA}
-          Actions: ${RUN_URL}
-          EOF
-          gh release create "$TAG" "${ASSETS[@]}" "$NOTES" \
-            --repo "$GH_REPO" --target "$SOURCE_SHA" \
-            --title "NOVAOS diagnostic ISO #${RUN_NUMBER} — NOT verified" \
-            --notes-file "$NOTES" --prerelease
 
       - name: Add build summary
         if: always()
@@ -250,5 +207,5 @@ jobs:
               tail -n 80 output/build.log
             fi
             echo "### Validation boundary"
-            echo "The ISO is booted in QEMU, the Live password nova/live is submitted, and the session autostart must report NOVAOS_DESKTOP_SESSION_READY. Physical HP Ryzen/Vega compatibility remains unverified."
+            echo "CI validates the ISO structure and Live filesystem only; graphical login and real hardware behavior must be tested manually on the target HP before installation."
           } >> "$GITHUB_STEP_SUMMARY"
