@@ -1,488 +1,141 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
+cd "$ROOT"
 FAIL=0
+fail(){ echo "FAIL: $*" >&2; FAIL=1; }
+pass(){ echo "PASS: $*"; }
 
 required=(
-  build.sh install-nova-desktop.sh nova-debug.sh
-  README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md NOVAOS-ULTIMATE.md
+  build.sh install-nova-desktop.sh README_ES.md
   config/package-lists/nova-aio.list.chroot
-  config/archives/nova-backports.list.chroot
-  config/archives/nova-backports.pref.chroot
-  config/includes.chroot/usr/lib/nova-aio/nova-hardware-report
-  config/includes.chroot/usr/share/applications/nova-hardware-report.desktop
+  config/archives/cutefish.list.chroot
+  config/archives/cutefish.key.chroot
+  config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
-  config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile
-  config/includes.chroot/usr/lib/nova-aio/apply-app-icons
-  config/includes.chroot/usr/lib/nova-aio/configure-statusbar
-  config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py
-  config/includes.chroot/usr/lib/nova-aio/nova-compositor
-  config/includes.chroot/usr/lib/nova-aio/disable-live-autologin
-  config/includes.chroot/usr/lib/nova-aio/generate-assets.py
-  config/includes.chroot/usr/lib/nova-aio/nova-about.py
-  config/includes.chroot/usr/lib/nova-aio/panel-status
-  config/includes.chroot/usr/lib/nova-aio/startup-chime
+  config/includes.chroot/etc/novaos-release
+  config/includes.chroot/usr/share/backgrounds/nova/nova-river.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-coast.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-lake.svg
+  config/includes.chroot/usr/share/backgrounds/nova/nova-dunes.svg
+  config/includes.chroot/usr/lib/nova-aio/nova-hardware-report
   config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
   config/includes.chroot/usr/share/applications/nova-finder.desktop
-  config/includes.chroot/usr/share/applications/nova-launchpad.desktop
   config/includes.chroot/usr/share/applications/nova-settings.desktop
-  config/includes.chroot/usr/share/applications/nova-about.desktop
   config/includes.chroot/usr/share/applications/nova-update.desktop
-  config/includes.chroot/etc/systemd/system/novaos-update-check.service
-  config/includes.chroot/etc/systemd/system/novaos-update-check.timer
-  config/includes.chroot/etc/systemd/system/nova-disable-live-autologin.service
-  config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
-  config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf
-  config/includes.chroot/etc/novaos-updater.conf
+  config/includes.chroot/usr/share/applications/nova-hardware-report.desktop
+  config/includes.chroot/usr/share/applications/nova-browser.desktop
+  config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop
   config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth
-  config/includes.chroot/etc/plymouth/plymouthd.conf
-  config/includes.chroot/etc/novaos-release
-  config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg
-  config/includes.chroot/usr/share/nova-aio/gtk.css
-  config/includes.chroot/usr/share/nova-aio/picom.conf
-  config/includes.chroot/usr/share/nova-aio/picom-fallback.conf
-  config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme
+  config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh
+  vendor/cutefish-sources.lock
+  config/includes.chroot/usr/lib/novaos/qemu-session-marker
+  config/includes.chroot/etc/systemd/system/nova-qemu-session-marker.service
+  config/includes.chroot/etc/systemd/system/nova-qemu-session-marker.path
+  config/includes.chroot/usr/lib/nova-aio/startup-chime
+  config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop
+  config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-menu.svg
+  scripts/test-live-image.sh
+  scripts/test-boot-qemu.sh
   .github/workflows/novaos-pipeline.yml
 )
 for item in "${required[@]}"; do
-  if [[ ! -e "$ROOT/$item" ]]; then
-    echo "FALTA: $item"
-    FAIL=1
+  [[ -s "$item" ]] || fail "missing: $item"
+done
+(( FAIL == 0 )) && pass "Project structure and NOVA assets"
+
+PKG="config/package-lists/nova-aio.list.chroot"
+for package in cutefish-desktop cutefish-compositor cutefish-core cutefish-dm \
+  cutefish-filemanager cutefish-settings cutefish-terminal cutefish-installer \
+  chromium xwayland live-boot live-config network-manager pipewire-audio \
+  gir1.2-gtk-3.0 appmenu-gtk3-module appmenu-registrar qt6-wayland qt6-svg-plugins qtwayland5 \
+  pipewire-pulse wireplumber firmware-amd-graphics amd64-microcode intel-microcode \
+  mesa-vulkan-drivers grub-efi-amd64-bin grub-pc-bin squashfs-tools zram-tools; do
+  grep -Eq "^[[:space:]]*$package([[:space:]]|$)" "$PKG" || fail "missing package: $package"
+done
+for package in xfce4 xfce4-session xfce4-panel xfwm4 plank picom lightdm \
+  lightdm-gtk-greeter calamares labwc greetd tuigreet; do
+  if grep -Eq "^[[:space:]]*$package([[:space:]]|$)" "$PKG"; then
+    fail "legacy desktop package in package-list: $package"
   fi
 done
+(( FAIL == 0 )) && pass "NOVA Desktop source fork; previous XFCE/labwc/greetd stack excluded"
+if grep -Eq "^[[:space:]]*cutefish-icons([[:space:]]|$)" "$PKG"; then fail "nonexistent cutefish-icons package must be built from source"; fi
 
-for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-app-icons \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/configure-statusbar \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/startup-chime \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-compositor \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin \
-              "$ROOT"/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report; do
-  [[ -f "$script" ]] || continue
-  if bash -n "$script"; then
-    echo "BASH OK: ${script#$ROOT/}"
-  else
-    FAIL=1
-  fi
-done
+grep -Fq 'trixie-nightly main' config/archives/cutefish.list.chroot || fail "Cutefish repository line missing."
+fingerprint="$(gpg --show-keys --with-colons config/archives/cutefish.key.chroot 2>/dev/null | awk -F: '$1=="fpr" {print $10; exit}')"
+[[ "$fingerprint" == 5F527F0CB9764BA0AF99BAE5F4A430BC9E1091A7 ]] || fail "Cutefish signing key fingerprint unexpected."
+(( FAIL == 0 )) && pass "Cutefish APT repository signature key"
 
-for script in "$ROOT"/config/includes.chroot/usr/lib/nova-aio/*.py; do
-  [[ -f "$script" ]] || continue
-  if python3 -m py_compile "$script"; then
-    echo "PYTHON OK: ${script#$ROOT/}"
-  else
-    FAIL=1
-  fi
-done
-find "$ROOT" -type d -name __pycache__ -prune -exec rm -rf {} +
+bash -n build.sh || fail "build.sh syntax"
+bash -n install-nova-desktop.sh || fail "installer syntax"
+bash -n config/hooks/live/0100-nova-branding.hook.chroot || fail "branding hook syntax"
+bash -n config/hooks/live/0200-nova-desktop.hook.chroot || fail "desktop hook syntax"
+bash -n config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Cutefish source customization syntax"
+bash -n config/includes.chroot/usr/lib/nova-aio/startup-chime || fail "NOVA session-ready autostart syntax"
+bash -n config/includes.chroot/usr/lib/novaos/qemu-session-marker || fail "NOVA QEMU marker syntax"
+bash -n scripts/test-boot-qemu.sh || fail "QEMU graphical login test syntax"
+bash -n scripts/test-live-image.sh || fail "Live ISO inspection test syntax"
 
-# ShellCheck: gate fatal/parser errors; style-level warnings remain advisory.
-if ! command -v shellcheck >/dev/null 2>&1; then
-  echo "FALTA HERRAMIENTA: shellcheck"
-  FAIL=1
-else
-  while IFS= read -r -d '' script; do
-    if shellcheck --severity=error "$script"; then
-      echo "SHELLCHECK OK: ${script#$ROOT/}"
-    else
-      FAIL=1
-    fi
-  done < <(find "$ROOT" -type f \( -name '*.sh' -o -name '*.hook.chroot' \) -print0)
-fi
+python3 - <<'PY' || FAIL=1
+from pathlib import Path
+from xml.etree import ElementTree
+root = Path("config/includes.chroot")
+for source in (root / "usr/lib/nova-aio").glob("*.py"):
+    compile(source.read_text(encoding="utf-8"), str(source), "exec")
+    print("Python OK:", source)
+for icon in (root / "usr/share/icons/hicolor/scalable/apps").glob("*.svg"):
+    ElementTree.parse(icon)
+for wallpaper in (root / "usr/share/backgrounds/nova").glob("*.svg"):
+    ElementTree.parse(wallpaper)
+print("SVG/Python syntax OK")
+PY
+(( FAIL == 0 )) && pass "Python and SVG assets"
 
-# Validate launchers with the freedesktop desktop-entry parser.
-if ! command -v desktop-file-validate >/dev/null 2>&1; then
-  echo "FALTA HERRAMIENTA: desktop-file-validate"
-  FAIL=1
-else
+if command -v desktop-file-validate >/dev/null 2>&1; then
   while IFS= read -r -d '' desktop; do
-    if desktop-file-validate "$desktop"; then
-      echo "DESKTOP OK: ${desktop#$ROOT/}"
-    else
-      FAIL=1
-    fi
-  done < <(find "$ROOT/config" -type f -name "*.desktop" -print0)
+    desktop-file-validate "$desktop" || fail "invalid desktop file: $desktop"
+  done < <(find config -type f -name '*.desktop' -print0)
 fi
 
-# Duplicate package names are usually accidental and make the image harder to audit.
-PKG_LIST="$ROOT/config/package-lists/nova-aio.list.chroot"
-DUPLICATE_PACKAGES="$(awk 'NF && $1 !~ /^#/ {print $1}' "$PKG_LIST" | sort | uniq -d)"
-if [[ -n "$DUPLICATE_PACKAGES" ]]; then
-  echo "PAQUETES DUPLICADOS:"
-  printf '%s\n' "$DUPLICATE_PACKAGES"
-  FAIL=1
-else
-  echo "PACKAGE LIST OK: sin paquetes duplicados."
-fi
+grep -Fq 'systemctl enable cutefish-dm.service' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Cutefish DM not enabled"
+grep -Fq 'Default=nova' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA Wayland default session not configured"
+grep -Fq 'Name=NOVA Desktop' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA Wayland session descriptor missing"
+grep -Fq 'XDG_CURRENT_DESKTOP=NOVA:Cutefish' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA session environment identity missing"
+grep -Fq 'GlassTint=0.72' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock glass tint not configured"
+grep -Fq 'MagnifiedIconSize=104' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock magnification not configured"
+grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock intelligent hide not configured"
+grep -Fq 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA wallpaper not configured"
+grep -Fq 'live-config.noautologin' build.sh || fail "Live login password screen is not enforced"
+grep -Fq 'user-password=live' build.sh || fail "Live password is not explicitly provisioned"
+grep -Fq 'kFontPointSize = 13' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar font patch is missing"
+grep -Fq 'kHeight = 42' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA menu bar height patch is missing"
+grep -Fq 'novaMenuIcon' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top-left system menu icon patch is missing"
+grep -Fq 'menu_bar_window.cpp' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA top bar glass patch is missing"
+grep -Fq 'm_label->setFontSize(17);' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Large upper-right clock patch is missing"
+grep -Fq 'CORE_COMMIT="a4c62455ff628dda79d6650bae7be2eddce05099"' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Pinned Cutefish core source revision is missing"
+grep -Fq 'DM_COMMIT="36abaf4a7e44430b0c3306330d7f80baa55bc052"' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Pinned Cutefish display-manager source revision is missing"
+grep -Fq 'm_compositorProcess->start(kCompositor, m_waylandSocket, m_controlSocket, 150000,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Slow compositor readiness timeout patch is missing"
+grep -Fq 'static constexpr int kControlTimeoutMs = 150000;' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Slow display-manager takeover timeout patch is missing"
+grep -Fq 'm_date = addChild<RaisedLabel>(20,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA login date size invariant is missing"
+grep -Fq 'm_time = addChild<RaisedLabel>(96,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA login clock size invariant is missing"
+grep -Fq 'm_brand = addChild<RaisedLabel>(15,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA AuthScreen wordmark patch is missing"
+grep -Fq 'm_password->setPlaceholder(tr("Contraseña"));' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA Spanish AuthScreen prompt patch is missing"
+grep -Fq 'novaos-cutefish-patches.txt' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA source patch report is missing"
+grep -Fq 'ICONS_COMMIT="79e92537a2c67d7023db9fd9395b36f09de18218"' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Pinned Cutefish icon theme build is missing"
+grep -Fq 'cutefishos/icons' vendor/cutefish-sources.lock || fail "Cutefish icon theme source is not pinned"
+grep -Fq 'dpkg-divert --local --rename --add' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Upstream compositor backup/diversion is missing"
+grep -Fq 'systemctl enable nova-qemu-session-marker.path' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Graphical session QA marker is not enabled"
+grep -Fq 'chmod 0755 /usr/lib/novaos/qemu-session-marker /usr/lib/nova-aio/startup-chime' config/hooks/live/0100-nova-branding.hook.chroot || fail "NOVA session markers are not made executable before preflight"
+grep -Fq 'required_configuration=(' config/hooks/live/0100-nova-branding.hook.chroot || fail "NOVA configuration files are not checked separately from executables"
+grep -Fqx 'Exec=/usr/bin/cutefish-wayland-session' config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop || fail "Cutefish Wayland session Exec is missing"
+grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop || fail "Cutefish Wayland session TryExec is missing"
+grep -Fq 'user-password=live' build.sh || fail "Live account password is not explicit"
+(( FAIL == 0 )) && pass "NOVA source fork, NOVA session identity, AuthScreen, Dock Glass, global menu and wallpaper configured"
 
-# Run the real asset generator in an isolated temporary directory and verify
-# the 101 progress frames, centered bar geometry and startup sound output.
-ASSET_TMP="$(mktemp -d)"
-NOVA_PLYMOUTH_DIR="$ASSET_TMP/plymouth" NOVA_SOUND_DIR="$ASSET_TMP/sounds" \
-  python3 "$ROOT/config/includes.chroot/usr/lib/nova-aio/generate-assets.py"
-python3 - "$ASSET_TMP/plymouth" "$ASSET_TMP/sounds" <<'PY'
-import glob
-import sys
-import wave
-from pathlib import Path
-from PIL import Image
-
-theme = Path(sys.argv[1])
-sound = Path(sys.argv[2])
-frames = sorted(glob.glob(str(theme / "progress-*.png")))
-assert len(frames) == 101, f"expected 101 frames, got {len(frames)}"
-for index in (0, 50, 100):
-    with Image.open(frames[index]) as frame:
-        assert frame.size == (420, 8), (frames[index], frame.size)
-assert (theme / "watermark.png").is_file()
-assert not list(theme.glob("throbber-*.png")), "old spinner would overlap progress bar"
-with wave.open(str(sound / "startup-chime.wav"), "rb") as audio:
-    duration = audio.getnframes() / audio.getframerate()
-    assert 0.70 <= duration <= 0.74, duration
-print("PLYMOUTH ASSETS OK: watermark, 101 progress frames, no spinner overlap, startup chime")
-PY
-rm -rf "$ASSET_TMP"
-
-python3 - <<'PY'
-import configparser
-import xml.etree.ElementTree as ET
-from pathlib import Path
-
-root = Path(".")
-for path in root.rglob("*.svg"):
-    ET.parse(path)
-    print("SVG OK:", path)
-
-plymouth = root / "config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth"
-boot = configparser.RawConfigParser()
-boot.read(plymouth)
-assert boot.get("Plymouth Theme", "ModuleName") == "two-step"
-assert boot.get("two-step", "ImageDir") == "/usr/share/plymouth/themes/novaos"
-assert boot.getfloat("two-step", "HorizontalAlignment") == 0.5
-assert boot.getfloat("two-step", "VerticalAlignment") == 0.76
-assert boot.getfloat("two-step", "WatermarkHorizontalAlignment") == 0.5
-assert boot.getfloat("two-step", "WatermarkVerticalAlignment") == 0.40
-assert boot.getboolean("boot-up", "UseProgressBar")
-assert boot.get("two-step", "ProgressFunction") == "linear"
-# Runtime asset test above proves the required frames and the absence of spinner overlap.
-print("PLYMOUTH CONFIG OK: centered logo and real frame-based progress bar")
-
-greeter_path = root / "config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf"
-greeter = configparser.RawConfigParser()
-greeter.read(greeter_path)
-indicators = greeter.get("greeter", "indicators")
-assert "~spacer;~clock;~spacer" in indicators
-assert greeter.get("greeter", "position") == "50% 76%"
-assert not greeter.getboolean("greeter", "hide-user-image")
-assert greeter.getboolean("greeter", "round-user-image")
-
-seat_path = root / "config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf"
-seat = configparser.RawConfigParser()
-seat.read(seat_path)
-assert seat.get("Seat:*", "greeter-session") == "lightdm-gtk-greeter"
-assert seat.get("Seat:*", "greeter-hide-users") == "false"
-assert seat.get("Seat:*", "allow-guest") == "false"
-print("LIGHTDM CONFIG OK: centered clock and lower centered account selection")
-PY
-
-for pkg in firmware-amd-graphics grub-common grub2-common grub-efi-amd64-bin grub-pc-bin efibootmgr os-prober util-linux util-linux-extra squashfs-tools calamares calamares-settings-debian cracklib-runtime wamerican nemo plank picom compiz wmctrl lightdm lightdm-gtk-greeter \
-           accountsservice libglib2.0-bin python3-gi gir1.2-gtk-3.0 pipewire-pulse zram-tools \
-           plymouth python3-tk python3-pil xfce4-appmenu-plugin \
-           xfce4-genmon-plugin xfce4-battery-plugin appmenu-gtk3-module pipewire-bin fwupd firefox-esr; do
-  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
-    echo "FALTA PAQUETE: $pkg"
-    FAIL=1
-  fi
-done
-
-
-# Hardware enablement: exigir el kernel backports, firmware multimarca,
-# drivers gráficos de respaldo, audio y herramientas para identificar el chip real.
-for pkg in firmware-linux-nonfree firmware-bnx2 firmware-bnx2x firmware-cavium \
-           firmware-cirrus firmware-intel-graphics firmware-intel-misc firmware-intel-sound \
-           firmware-ipw2x00 firmware-libertas firmware-mediatek firmware-misc-nonfree \
-           firmware-myricom firmware-netronome firmware-netxen firmware-nvidia-graphics \
-           firmware-qcom-media firmware-qcom-soc firmware-qlogic firmware-siano \
-           firmware-ti-connectivity firmware-sof-signed intel-microcode amd64-microcode \
-           xserver-xorg-video-all xserver-xorg-input-all mesa-vdpau-drivers vulkan-tools vainfo \
-           bluez blueman modemmanager rfkill iw wireless-regdb wireless-tools ethtool \
-           pciutils usbutils lshw inxi dmidecode lm-sensors acpi alsa-utils alsa-ucm-conf; do
-  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
-    echo "FALTA PAQUETE DE COMPATIBILIDAD: $pkg"
-    FAIL=1
-  fi
-done
-
-if ! grep -q 'trixie-backports' "$ROOT/config/archives/nova-backports.list.chroot" || \
-   ! grep -q 'Pin: release n=trixie-backports' "$ROOT/config/archives/nova-backports.pref.chroot" || \
-   ! grep -q 'linux-image-amd64' "$ROOT/config/archives/nova-backports.pref.chroot"; then
-  echo "ERROR: no está configurado el kernel Debian Trixie Backports."
-  FAIL=1
-fi
-
-HW_REPORT="$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report"
-if ! grep -q 'lspci -nnk' "$HW_REPORT" || ! grep -q 'lsusb' "$HW_REPORT" || \
-   ! grep -q 'rfkill' "$HW_REPORT" || ! grep -q 'journalctl' "$HW_REPORT"; then
-  echo "ERROR: el informe de hardware no recopila IDs PCI/USB, radio y errores de firmware."
-  FAIL=1
-fi
-if ! grep -q '^Exec=xfce4-terminal' "$ROOT/config/includes.chroot/usr/share/applications/nova-hardware-report.desktop"; then
-  echo "ERROR: falta el acceso gráfico al informe de hardware."
-  FAIL=1
-fi
-
-if ! grep -Eq '^Exec=nemo([[:space:]]|$)' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" || ! grep -qx 'Icon=nova-finder' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
-  echo "ERROR: Finder no usa Nemo o no tiene su icono dedicado."
-  FAIL=1
-fi
-if ! grep -q 'xdg-mime default nova-finder.desktop inode/directory' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: Finder no está configurado como gestor de carpetas predeterminado."
-  FAIL=1
-fi
-if ! grep -q 'window.fullscreen()' "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py"; then
-  echo "ERROR: Launchpad no está configurado a pantalla completa."
-  FAIL=1
-fi
-if ! grep -Fq 'background-color: rgba(10, 17, 32, 0.48)' "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py"; then
-  echo "ERROR: Launchpad perdió su superficie Glass translúcida."
-  FAIL=1
-fi
-WHITE_HOOK="$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"
-if ! grep -q 'id -un' "$WHITE_HOOK" || ! grep -q 'GNOME-only GTK4 theme switcher' "$WHITE_HOOK" || \
-   ! grep -q 'source.count(old) != 1' "$WHITE_HOOK" || \
-   ! grep -q 'nova-whitesur-error-log.txt' "$WHITE_HOOK" || ! grep -q 'clear 2>/dev/null || true' "$WHITE_HOOK" || \
-   ! grep -q 'NOVA: noninteractive-safe setterm' "$WHITE_HOOK" || \
-   ! grep -q 'restoring a cursor must never fail' "$WHITE_HOOK" || \
-   ! grep -q 'setterm -cursor on 2>/dev/null || true' "$WHITE_HOOK"; then
-  echo "ERROR: la compatibilidad y el diagnóstico WhiteSur dentro del chroot están incompletos."
-  FAIL=1
-fi
-if ! grep -Eq '^Name=Finder$' "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop"; then
-  echo "ERROR: el gestor de archivos no usa la etiqueta Finder."
-  FAIL=1
-fi
-if ! grep -Eq '^Exec=/usr/lib/nova-aio/nova-launchpad.py$' "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop"; then
-  echo "ERROR: Launchpad no abre la cuadrícula de aplicaciones."
-  FAIL=1
-fi
-
-STATUSBAR="$ROOT/config/includes.chroot/usr/lib/nova-aio/configure-statusbar"
-if ! grep -q 'LEFT_SPACER' "$STATUSBAR" || ! grep -q 'CLOCK' "$STATUSBAR" || ! grep -q 'RIGHT_SPACER' "$STATUSBAR" || ! grep -q 'digital-format.*%H:%M' "$STATUSBAR"; then
-  echo "ERROR: la hora superior no está centrada entre dos separadores."
-  FAIL=1
-fi
-if ! grep -q 'NOVAOS Desktop v11 aplicado' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: no está instalado el perfil de escritorio v8."
-  FAIL=1
-fi
-if ! grep -q 'ERROR: WhiteSur GTK es obligatorio' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q -- '-m' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
-  echo "ERROR: el build no está instalando WhiteSur en estilo Monterey."
-  FAIL=1
-fi
-if ! grep -q 'theme-name=WhiteSur-Dark-blue' "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf"; then
-  echo "ERROR: el greeter no está usando la variante WhiteSur azul instalada."
-  FAIL=1
-fi
-if ! grep -q 'update-cracklib' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || ! grep -q 'cracklib_dict.pwd' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot"; then
-  echo "ERROR: no se regenera/verifica la base de diccionario del instalador."
-  FAIL=1
-fi
-if ! grep -q 'nova-launchpad.py' "$ROOT/install-nova-desktop.sh" || ! grep -q 'nova-compositor' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual no copia todos los componentes gráficos."
-  FAIL=1
-fi
-if ! grep -q 'wmctrl' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual no incluye wmctrl para comprobar el gestor Compiz."
-  FAIL=1
-fi
-if ! grep -q 'compiz' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual no incluye Compiz para Magic Lamp."
-  FAIL=1
-fi
-if ! grep -q 'nova-disable-live-autologin.service' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual no incluye la política de inicio de sesión."
-  FAIL=1
-fi
-if grep -q '50-nova-live.conf' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: el instalador manual está copiando el autologin de la sesión Live."
-  FAIL=1
-fi
-
-
-GTK_STYLE="$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"
-for selector in 'headerbar' 'progressbar progress' '#XfcePanelWindow' 'NemoWindow' 'notebook > header tab:checked'; do
-  if ! grep -Fq "$selector" "$GTK_STYLE"; then
-    echo "ERROR: falta el estilo visual GTK: $selector"
-    FAIL=1
-  fi
-done
-if ! grep -q 'backend = "glx"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || ! grep -q 'backend = "xrender"' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; then
-  echo "ERROR: faltan perfiles GLX/XRender para el compositor NOVA Glass."
-  FAIL=1
-fi
-for compositor_config in "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; do
-  if ! grep -q '^shadow = false;' "$compositor_config" || ! grep -q '^fading = false;' "$compositor_config" || \
-     grep -Eq '^[[:space:]]*blur-' "$compositor_config" || grep -Eq '^[[:space:]]*shadow = true;' "$compositor_config"; then
-    echo "ERROR: el compositor tiene sombras, blur o desvanecimiento global activado: $compositor_config"
-    FAIL=1
-  fi
-done
-if ! grep -q '/general/show_frame_shadow bool false' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q '/general/show_popup_shadow bool false' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q '/general/frame_opacity int 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -Fq 'set_gsettings_if_present "$gwd_schema" blur-type' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -Fq 'shadow_opacity "0.0"' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: XFWM/Compiz puede dibujar sombras o marcos translúcidos."
-  FAIL=1
-fi
-if ! grep -q 'FillStartColor=245;;250;;255;;168' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
-  echo "ERROR: el tema NOVA Glass Dock no contiene la superficie translúcida refinada."
-  FAIL=1
-fi
-
-
-# NOVA icon artwork and actual desktop-entry bindings.
-for icon in nova-browser nova-terminal nova-launchpad nova-settings nova-update nova-audio nova-editor nova-photos nova-archive; do
-  if [[ ! -s "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/$icon.svg" ]]; then
-    echo "FALTA ICONO NOVA: $icon.svg"
-    FAIL=1
-  fi
-done
-for pair in "nova-launchpad.desktop:nova-launchpad" "nova-settings.desktop:nova-settings" "nova-update.desktop:nova-update"; do
-  desktop="${pair%%:*}"; icon="${pair##*:}"
-  if ! grep -qx "Icon=$icon" "$ROOT/config/includes.chroot/usr/share/applications/$desktop"; then
-    echo "ERROR: $desktop no está vinculado a $icon."
-    FAIL=1
-  fi
-done
-if ! grep -q 'set_exec_icon firefox-esr nova-browser' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" || \
-   ! grep -q 'set_exec_icon xfce4-terminal nova-terminal' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" || \
-   ! grep -q 'set_exec_icon pavucontrol nova-audio' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" || \
-   ! grep -q 'apply-app-icons' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || \
-   ! grep -q 'apply-app-icons' "$ROOT/install-nova-desktop.sh"; then
-  echo "ERROR: los iconos de las aplicaciones no se aplican en ambos instaladores."
-  FAIL=1
-fi
-
-# Ejecuta el aplicador real en un sandbox: detecta errores de expansión con set -u
-# y comprueba los enlaces de icono sin modificar /usr/share del entorno de CI.
-ICON_TEST_TMP="$(mktemp -d)"
-mkdir -p "$ICON_TEST_TMP/icons" "$ICON_TEST_TMP/apps" "$ICON_TEST_TMP/bin"
-for icon in nova-finder nova-about nova-menu nova-browser nova-terminal nova-launchpad nova-settings nova-update nova-audio nova-editor nova-photos nova-archive; do
-  printf '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n' > "$ICON_TEST_TMP/icons/$icon.svg"
-done
-make_icon_test_entry() {
-  local name="$1" command="$2" icon="$3"
-  printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nIcon=%s\n' \
-    "$name" "$command" "$icon" > "$ICON_TEST_TMP/apps/$name.desktop"
-}
-make_icon_test_entry nova-finder nemo nova-finder
-make_icon_test_entry nova-about nova-about nova-about
-make_icon_test_entry nova-launchpad nova-launchpad nova-launchpad
-make_icon_test_entry nova-settings nova-settings nova-settings
-make_icon_test_entry nova-update nova-update nova-update
-make_icon_test_entry firefox-esr 'firefox-esr %u' hicolor
-make_icon_test_entry xfce4-terminal xfce4-terminal hicolor
-make_icon_test_entry pavucontrol pavucontrol hicolor
-make_icon_test_entry mousepad mousepad hicolor
-make_icon_test_entry ristretto ristretto hicolor
-make_icon_test_entry file-roller file-roller hicolor
-for utility in gtk-update-icon-cache update-desktop-database; do
-  printf '#!/bin/sh\nexit 0\n' > "$ICON_TEST_TMP/bin/$utility"
-  chmod 0755 "$ICON_TEST_TMP/bin/$utility"
-done
-NOVA_ICON_DIR="$ICON_TEST_TMP/icons" NOVA_APP_DIR="$ICON_TEST_TMP/apps" \
-  PATH="$ICON_TEST_TMP/bin:$PATH" \
-  bash "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons"
-for pair in "nova-finder.desktop:nova-finder" "nova-about.desktop:nova-about" \
-            "nova-launchpad.desktop:nova-launchpad" "nova-settings.desktop:nova-settings" \
-            "nova-update.desktop:nova-update" "firefox-esr.desktop:nova-browser" \
-            "xfce4-terminal.desktop:nova-terminal" "pavucontrol.desktop:nova-audio" \
-            "mousepad.desktop:nova-editor" "ristretto.desktop:nova-photos" \
-            "file-roller.desktop:nova-archive"; do
-  desktop="${pair%%:*}"
-  icon="${pair##*:}"
-  grep -qx "Icon=$icon" "$ICON_TEST_TMP/apps/$desktop" || {
-    echo "ERROR: prueba de icono fallida: $desktop no usa $icon." >&2
-    exit 1
-  }
-done
-rm -rf "$ICON_TEST_TMP"
-echo "NOVA APP ICONS RUNTIME TEST OK: strict mode and all desktop-entry mappings."
-
-if ! grep -q "hide-mode='auto'" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q "icon-size=42" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q "animation:Magic Lamp" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q "s0_minimize_effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q "s0_open_effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || ! grep -q "s0_unminimize_effects" "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: NOVA Dock auto-ocultable o Magic Lamp no está configurado."
-  FAIL=1
-fi
-
-if ! grep -q 'set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_minimize_effects' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q 'set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_unminimize_effects' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q 'set_compiz_list_option "$COMPIZ_ANIMATION_SCHEMA" s0_open_effects' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: Compiz no está usando las claves reales del plugin Animation."
-  FAIL=1
-fi
-if grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \
-   grep -q "class_g = 'Plank'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf"; then
-  echo "ERROR: Picom está aplicando reglas de opacidad especiales al dock."
-  FAIL=1
-fi
-
-if grep -q "class_g = 'Xfce4-panel'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \
-   grep -q "class_g = 'Xfce4-panel'" "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" || \
-   grep -q 'opacity = 0.96' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" || \
-   grep -q 'opacity = 0.97' "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" || \
-   ! grep -q 'background-alpha" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q 'enter-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" || \
-   ! grep -q 'leave-opacity" uint 100' "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile"; then
-  echo "ERROR: hay transparencia fuera de la superficie del NOVA Glass Dock."
-  FAIL=1
-fi
-
-if ! grep -Fq 'background-color: #0d1627;' "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css"; then
-  echo "ERROR: el panel superior sigue usando un fondo semitransparente."
-  FAIL=1
-fi
-if ! grep -q 'TopPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" || \
-   ! grep -q 'BottomPadding=2' "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme"; then
-  echo "ERROR: NOVA Glass Dock no está usando perfil compacto."
-  FAIL=1
-fi
-
-if ! grep -q 'def save_github_token' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" || ! grep -q -- '--set-token' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py"; then
-  echo "ERROR: NOVA Update no permite configurar acceso de solo lectura al repositorio privado."
-  FAIL=1
-fi
-
-
-UPDATER="$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py"
-if ! grep -q 'stream.write(value + chr(10))' "$UPDATER" || ! grep -q 'proc.stdin.write(stdin_data + chr(10))' "$UPDATER"; then
-  echo "ERROR: el token GitHub no se transmite/escribe con terminación de línea segura."
-  FAIL=1
-fi
-
-if ! grep -q 'self.check_btn.configure(state="normal")' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" || ! grep -q 'self.github_btn.configure(state="normal")' "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py"; then
-  echo "ERROR: NOVA Update no reactiva los controles al finalizar una operación."
-  FAIL=1
-fi
-SQUASHFS_HOOK="$ROOT/config/hooks/live/0100-nova-branding.hook.chroot"
-if ! grep -q 'Actual round-trip smoke test' "$SQUASHFS_HOOK" || \
-   ! grep -q 'mksquashfs.*-noappend' "$SQUASHFS_HOOK" || \
-   ! grep -q 'unsquashfs -d' "$SQUASHFS_HOOK" || \
-   ! grep -q 'cmp -s.*probe.txt' "$SQUASHFS_HOOK"; then
-  echo "ERROR: el hook Live no contiene prueba real de creación/extracción SquashFS."
-  FAIL=1
-fi
-
-if [[ "$FAIL" -ne 0 ]]; then
-  echo "VALIDACIÓN FALLIDA."
+if (( FAIL != 0 )); then
+  echo "NOVAOS validation failed." >&2
   exit 1
 fi
-echo "ESTRUCTURA, HARDWARE, FIRMWARE, KERNEL, SINTAXIS, SVG, PLYMOUTH, LOGIN Y LANZADOR: OK."
-echo "Esta comprobación no sustituye el arranque ni la prueba de hardware físico."
+echo "NOVAOS VALIDATION PASSED."

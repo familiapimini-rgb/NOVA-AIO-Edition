@@ -1,0 +1,8 @@
+[Unit]
+Description=Report successful NOVA desktop autostart to QEMU serial diagnostics
+ConditionPathExists=/home/nova/.local/state/novaos/session-ready
+ConditionKernelCommandLine=boot=live
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/novaos/qemu-session-marker

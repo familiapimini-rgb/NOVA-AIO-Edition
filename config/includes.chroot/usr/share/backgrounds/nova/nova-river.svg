@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffbd9f"/><stop offset=".38" stop-color="#f5a9b4"/><stop offset=".7" stop-color="#7a9fc1"/><stop offset="1" stop-color="#2b6886"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff7dd"/><stop offset=".28" stop-color="#ffd9ad" stop-opacity=".92"/><stop offset="1" stop-color="#ffc0a8" stop-opacity="0"/></radialGradient>
+ <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#e7f3f1"/><stop offset="1" stop-color="#a9c4c9"/></linearGradient>
+ <linearGradient id="mountain" x2="0" y2="1"><stop stop-color="#627e8a"/><stop offset="1" stop-color="#233e51"/></linearGradient>
+ <linearGradient id="forest" x2="0" y2="1"><stop stop-color="#2e665d"/><stop offset="1" stop-color="#102f37"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#5ec1c2"/><stop offset=".26" stop-color="#1c8d9c"/><stop offset=".72" stop-color="#0b526f"/><stop offset="1" stop-color="#082d4b"/></linearGradient>
+ <linearGradient id="shore" x2="0" y2="1"><stop stop-color="#527b70"/><stop offset="1" stop-color="#152f32"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="90"/></filter>
+</defs>
+<rect width="3840" height="2160" fill="url(#sky)"/>
+<ellipse cx="1020" cy="560" rx="730" ry="600" fill="url(#sun)"/>
+<path d="M0 1010 420 690 760 850 1190 420 1510 760 1890 470 2220 760 2630 360 3030 690 3380 390 3840 760V1390H0Z" fill="#617e8d" opacity=".7"/>
+<path d="M0 1110 480 730 730 900 1170 380 1470 720 1830 500 2150 830 2560 340 2950 720 3330 430 3840 850V1450H0Z" fill="url(#mountain)"/>
+<path d="m990 590 180-210 188 200-96-52-68 55-54-40-60 58Z M2390 570l170-230 184 210-85-44-61 55-55-38-73 63Z M3200 625l130-195 156 170-68-35-55 50-48-35-54 45Z" fill="url(#snow)" opacity=".95"/>
+<path d="M0 1120q480-190 840-50t730-20q420-190 820 40t780-60q360-110 670 30v520H0Z" fill="#365f60"/>
+<path d="M0 1210q470-230 940-40t790-5q380-150 760 0t780-10q320-80 570 10v460H0Z" fill="url(#forest)"/>
+<path d="M0 1215q460-190 960 30t910-60q400-90 740 100t800-60q240-80 430-15v950H0Z" fill="#173d3e"/>
+<path d="M0 1380q580-130 1060 50t900-30q440-120 890 75t990-25v710H0Z" fill="url(#water)"/>
+<path d="M0 1480q420-75 880 85t890-10q450-65 800 110t830-10q230-30 440 0" fill="none" stroke="#b9e4df" stroke-opacity=".5" stroke-width="22"/>
+<path d="M0 1570q430-60 840 75t920 10q440-30 790 120t850 10q240-15 440 10" fill="none" stroke="#8ad5d1" stroke-opacity=".36" stroke-width="12"/>
+<path d="M0 1790q670-70 1150 60t970-5q480-65 870 110t850 0v205H0Z" fill="#082c45" opacity=".8"/>
+<path d="M0 2160 0 1240q130-40 280 0t310 25q-85 150-180 260-200 250-410 635Z" fill="url(#shore)"/>
+<path d="M3840 2160V1180q-220-60-450 10-160 190-255 340 230 190 705 630Z" fill="url(#shore)"/>
+<g fill="#0b2e31"><path d="M90 1370 170 1040l80 330Z M210 1420 315 980l105 440Z M410 1410 490 1100l80 310Z M3420 1330 3520 930l100 400Z M3600 1400 3705 1020l105 380Z"/></g>
+<g fill="#315f50"><path d="M140 1360 170 1150l60 210Z M270 1410 315 1100l78 310Z M3650 1380 3705 1110l65 270Z"/></g>
+<path d="M0 1740q420-110 780-8t610-8q260-60 480-5" stroke="#b5ece4" stroke-width="18" fill="none" opacity=".3"/>
+<path d="M2400 1540q280 90 560 20t550 10" stroke="#c4f1e5" stroke-width="10" fill="none" opacity=".23"/>
+<g fill="#fff1d4" opacity=".34"><ellipse cx="1150" cy="1280" rx="410" ry="24" filter="url(#blur)"/><ellipse cx="2660" cy="1170" rx="360" ry="26" filter="url(#blur)"/></g>
+</svg>

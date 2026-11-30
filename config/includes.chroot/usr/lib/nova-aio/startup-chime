@@ -1,17 +1,30 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+
+# This marker runs only after Cutefish has authenticated the user and the
+# graphical desktop's XDG autostart manager has started NOVA applications.
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/novaos"
+mkdir -p "$STATE_DIR"
+{
+  printf 'ready=%s\n' "$(date -Is)"
+  printf 'user=%s\n' "${USER:-unknown}"
+  printf 'session_type=%s\n' "${XDG_SESSION_TYPE:-unknown}"
+  printf 'desktop=%s\n' "${XDG_CURRENT_DESKTOP:-unknown}"
+} > "$STATE_DIR/session-ready"
+chmod 0644 "$STATE_DIR/session-ready"
+cp -f "$STATE_DIR/session-ready" /tmp/novaos-desktop-ready
+chmod 0644 /tmp/novaos-desktop-ready
 WAV="/usr/share/sounds/novaos/startup-chime.wav"
 [[ -r "$WAV" ]] || exit 0
 
-# Wait briefly for the per-user PipeWire/PulseAudio socket after XFCE starts.
+# Audio is optional; never block the desktop because a device/profile is absent.
 for _ in {1..15}; do
-    if command -v pw-play >/dev/null 2>&1 && pw-play --version >/dev/null 2>&1; then
-        if pw-play "$WAV" >/dev/null 2>&1; then exit 0; fi
-    fi
-    if command -v paplay >/dev/null 2>&1 && paplay "$WAV" >/dev/null 2>&1; then
-        exit 0
-    fi
-    sleep 1
+  if command -v pw-play >/dev/null 2>&1 && pw-play "$WAV" >/dev/null 2>&1; then
+    exit 0
+  fi
+  if command -v paplay >/dev/null 2>&1 && paplay "$WAV" >/dev/null 2>&1; then
+    exit 0
+  fi
+  sleep 1
 done
-# Silent fallback is intentional: never block login if audio hardware is unavailable.
 exit 0

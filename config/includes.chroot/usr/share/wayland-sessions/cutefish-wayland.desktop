@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Cutefish (Wayland)
+Comment=Cutefish desktop session
+Exec=/usr/bin/cutefish-wayland-session
+TryExec=/usr/bin/cutefish-compositor
+Type=Application
+X-GDM-SessionRegisters=true

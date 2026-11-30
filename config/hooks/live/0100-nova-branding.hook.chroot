@@ -1,79 +1,109 @@
-#!/bin/sh
-set -eu
-install -d -m 0755 /usr/share/nova-aio
-install -d -m 0755 /etc/skel/Desktop
-chmod +x /etc/skel/Desktop/Instalar-NOVA.desktop 2>/dev/null || true
-if command -v locale-gen >/dev/null 2>&1; then locale-gen es_CO.UTF-8 es_ES.UTF-8; fi
-if command -v update-locale >/dev/null 2>&1; then update-locale LANG=es_CO.UTF-8; fi
-printf '%s\n' 'America/Bogota' > /etc/timezone
-ln -snf /usr/share/zoneinfo/America/Bogota /etc/localtime
-cat > /usr/share/nova-aio/release <<'EOF'
-NOVA AIO Edition
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+install -d -m 0755 /usr/share/novaos /usr/share/applications
+cat > /etc/novaos-release <<'EOF'
+NOVAOS 1.0.0
 Base: Debian 13 Trixie
+Desktop: NOVA Desktop 1.0.0 — source-modified Cutefish Wayland shell
 Architecture: amd64
-Desktop: XFCE + Plank
-Live installer: Calamares
 EOF
-# Calamares' unpackfs module needs the extractor inside the Live system itself.
-# Installing squashfs-tools on the ISO builder host alone is not sufficient.
-for tool in unsquashfs mksquashfs; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        echo "ERROR: falta $tool (paquete squashfs-tools); Calamares no puede desplegar el sistema Live." >&2
-        exit 1
-    fi
+cat > /usr/share/novaos/release <<'EOF'
+NOVAOS — Debian 13 Trixie
+Desktop: NOVAOS 1.0.0 / NOVA-patched Cutefish Wayland compositor and shell
+Dock: NOVA Glass floating dock, magnification and intelligent auto-hide
+Top bar: NOVA menu, global app menus, status controls and clock
+Launcher: Cutefish Launchpad base integrated into NOVA (full redesign pending)
+Login/lock: NOVA-patched AuthScreen on Cutefish DM runtime
+File manager: NOVA Finder (Cutefish File Manager)
+Browser: NOVA Browser (Chromium)
+Installer: Cutefish Installer
+EOF
+
+required_packages=(
+  cutefish-desktop cutefish-compositor cutefish-core cutefish-dm
+  cutefish-filemanager cutefish-settings cutefish-terminal cutefish-installer
+  chromium xwayland live-boot live-config network-manager pipewire-pulse
+  grub-common grub2-common grub-efi-amd64-bin grub-pc-bin squashfs-tools
+)
+for package in "${required_packages[@]}"; do
+  status="$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)"
+  if [[ "$status" != "install ok installed" ]]; then
+    echo "ERROR: falta el componente obligatorio de NOVAOS: $package" >&2
+    exit 1
+  fi
 done
 
-# Actual round-trip smoke test: don't rely on -version return codes.
-# Some versions display version info but exit non-zero.
-squash_test_dir="$(mktemp -d /tmp/nova-squashfs-test.XXXXXX)"
-trap 'rm -rf "$squash_test_dir"' EXIT
-mkdir -p "$squash_test_dir/source" "$squash_test_dir/extracted"
-printf 'NOVA SquashFS smoke test\\n' > "$squash_test_dir/source/probe.txt"
-if ! mksquashfs "$squash_test_dir/source" "$squash_test_dir/probe.squashfs" -noappend -quiet >/dev/null 2>&1; then
-    echo "ERROR: mksquashfs no pudo crear una imagen de prueba dentro del Live." >&2
-    exit 1
-fi
-if ! unsquashfs -d "$squash_test_dir/extracted" "$squash_test_dir/probe.squashfs" >/dev/null 2>&1 || \
-   ! cmp -s "$squash_test_dir/source/probe.txt" "$squash_test_dir/extracted/probe.txt"; then
-    echo "ERROR: unsquashfs no pudo extraer/verificar una imagen de prueba dentro del Live." >&2
-    exit 1
-fi
-rm -rf "$squash_test_dir"
-trap - EXIT
+# These NOVA scripts are shipped as source files in Git; set their runtime
+# mode explicitly before the preflight (the 0200 desktop hook runs later).
+chmod 0755 /usr/lib/novaos/qemu-session-marker /usr/lib/nova-aio/startup-chime
 
-# Validate the exact helper that Calamares executes at the final GRUB stage.
-# Catch missing files or commands while producing the ISO, before deployment.
-CALAMARES_BOOT_HELPER="/usr/share/calamares/helpers/calamares-bootloader-config"
-if [ ! -x "$CALAMARES_BOOT_HELPER" ]; then
-    echo "ERROR: falta el helper ejecutable $CALAMARES_BOOT_HELPER (calamares-settings-debian)." >&2
-    exit 1
-fi
-if ! bash -n "$CALAMARES_BOOT_HELPER"; then
-    echo "ERROR: el helper de GRUB de Calamares tiene sintaxis inválida." >&2
-    exit 1
-fi
-for tool in chroot mount grep awk sed apt-get update-grub; do
-    if ! command -v "$tool" >/dev/null 2>&1; then
-        echo "ERROR: Calamares necesita la herramienta $tool para instalar GRUB." >&2
-        exit 1
-    fi
+required_executables=(
+  /usr/bin/cutefish-compositor
+  /usr/bin/cutefish-dm
+  /usr/bin/cutefish-session
+  /usr/bin/cutefish-wayland-session
+  /usr/bin/cutefish-filemanager
+  /usr/bin/cutefish-settings
+  /usr/bin/cutefish-terminal
+  /usr/lib/novaos/qemu-session-marker
+  /usr/lib/nova-aio/startup-chime
+)
+for path in "${required_executables[@]}"; do
+  [[ -x "$path" ]] || { echo "ERROR: falta ejecutable obligatorio de Cutefish/NOVAOS: $path" >&2; exit 1; }
 done
-for pkg in calamares calamares-settings-debian grub-common grub2-common \
-           grub-efi-amd64-bin grub-pc-bin efibootmgr squashfs-tools; do
-    pkg_status="$(dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null || true)"
-    if [ "$pkg_status" != "install ok installed" ]; then
-        echo "ERROR: el paquete requerido para Calamares/GRUB no está instalado: $pkg." >&2
-        exit 1
-    fi
-done
-for pkg in grub-efi grub-pc; do
-    if ! apt-cache show "$pkg" 2>/dev/null | grep -q "^Package: $pkg$"; then
-        echo "ERROR: APT no encuentra el paquete $pkg que usa el helper de Calamares." >&2
-        exit 1
-    fi
-done
-echo "CALAMARES BOOTLOADER PREFLIGHT OK: helper, sintaxis, GRUB BIOS/UEFI y dependencias."
 
-# APT lists and downloaded .deb files are not useful in the final read-only Live image.
-rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
-exit 0
+required_configuration=(
+  /etc/systemd/system/nova-qemu-session-marker.service
+  /etc/systemd/system/nova-qemu-session-marker.path
+  /etc/xdg/autostart/nova-startup-sound.desktop
+)
+for path in "${required_configuration[@]}"; do
+  [[ -s "$path" ]] || { echo "ERROR: falta configuración obligatoria de NOVAOS: $path" >&2; exit 1; }
+done
+
+session_descriptor=/usr/share/wayland-sessions/cutefish-wayland.desktop
+if [[ ! -s "$session_descriptor" ]]; then
+  echo "ERROR: falta el descriptor de sesión Wayland de Cutefish: $session_descriptor" >&2
+  exit 1
+fi
+grep -Fqx 'Exec=/usr/bin/cutefish-wayland-session' "$session_descriptor" || {
+  echo "ERROR: el descriptor de sesión no inicia cutefish-wayland-session." >&2
+  exit 1
+}
+grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' "$session_descriptor" || {
+  echo "ERROR: el descriptor de sesión no comprueba cutefish-compositor." >&2
+  exit 1
+}
+[[ -x /usr/bin/cutefish-wayland-session ]] || {
+  echo "ERROR: falta el lanzador de sesión /usr/bin/cutefish-wayland-session." >&2
+  exit 1
+}
+grep -Fqx 'Exec=/usr/lib/nova-aio/startup-chime' /etc/xdg/autostart/nova-startup-sound.desktop || {
+  echo "ERROR: el autostart de NOVA no ejecuta el marcador de sesión." >&2
+  exit 1
+}
+grep -Fqx 'ExecStart=/usr/lib/novaos/qemu-session-marker' /etc/systemd/system/nova-qemu-session-marker.service || {
+  echo "ERROR: el servicio de diagnóstico no ejecuta el marcador de sesión." >&2
+  exit 1
+}
+grep -Fqx 'PathExists=/tmp/novaos-desktop-ready' /etc/systemd/system/nova-qemu-session-marker.path || {
+  echo "ERROR: el observador de diagnóstico no detecta el marcador del escritorio." >&2
+  exit 1
+}
+
+grep -q 'cutefish-wayland-session' /usr/share/wayland-sessions/cutefish-wayland.desktop
+if ! getent passwd cutefish-greeter >/dev/null; then
+  echo "ERROR: el postinst de cutefish-dm no creó el usuario aislado cutefish-greeter." >&2
+  exit 1
+fi
+
+installed="$(dpkg-query -W -f='${binary:Package} ${db:Status-Status}\n' 2>/dev/null || true)"
+for package in xfce4 xfce4-session xfce4-panel xfwm4 plank picom lightdm calamares labwc greetd; do
+  if grep -Eq "^$package(:[^ ]+)? installed$" <<<"$installed"; then
+    echo "ERROR: se detectó un escritorio/gestor anterior: $package" >&2
+    exit 1
+  fi
+done
+
+echo "NOVA PREFLIGHT OK: Cutefish compositor, NOVA login/session, apps and Live QA marker."

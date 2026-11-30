@@ -1,177 +1,185 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if [[ "$EUID" -ne 0 ]]; then
-    command -v sudo >/dev/null 2>&1 || { echo "Necesitas sudo." >&2; exit 10; }
-    exec sudo -E bash "$0" "$@"
+  command -v sudo >/dev/null 2>&1 || { echo "Ejecuta con root o instala sudo." >&2; exit 10; }
+  exec sudo -E bash "$0" "$@"
 fi
-if ! command -v apt-get >/dev/null 2>&1 || ! grep -qi debian /etc/os-release; then
-    echo "Este instalador requiere Debian o un derivado con APT." >&2
-    exit 11
-fi
-TARGET_USER="${SUDO_USER:-}"
-if [[ "${1:-}" == "--user" && -n "${2:-}" ]]; then TARGET_USER="$2"; fi
-if [[ -z "$TARGET_USER" || "$TARGET_USER" == root ]]; then
-    echo "Ejecuta desde la terminal de tu usuario normal con: sudo ./install-nova-desktop.sh" >&2
-    exit 12
-fi
-USER_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
-USER_ID="$(id -u "$TARGET_USER")"
-[[ -n "$USER_HOME" && -d "$USER_HOME" ]] || { echo "No se encontró el HOME del usuario." >&2; exit 13; }
 
-ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
-TMP="$(mktemp -d /tmp/nova-desktop.XXXXXX)"
-trap 'rm -rf "$TMP"' EXIT
+. /etc/os-release
+[[ "$ID" == debian && "${VERSION_CODENAME:-}" == trixie ]] || {
+  echo "NOVA Desktop requiere Debian 13 Trixie." >&2; exit 11;
+}
+[[ "$(dpkg --print-architecture)" == amd64 ]] || { echo "NOVA Desktop está preparado para amd64." >&2; exit 12; }
+
+ACTIVATE=0
+for arg in "$@"; do
+  case "$arg" in
+    --activate) ACTIVATE=1 ;;
+    --help)
+      echo "Uso: sudo ./install-nova-desktop.sh [--activate]"
+      echo "Instala NOVA Desktop basado en Cutefish y sus aplicaciones."
+      echo "--activate establece Cutefish DM como gestor de acceso predeterminado."
+      exit 0 ;;
+    *) echo "Opción desconocida: $arg" >&2; exit 2 ;;
+  esac
+done
+
+KEY="$ROOT/config/archives/cutefish.key.chroot"
+[[ -s "$KEY" ]] || { echo "Falta la llave pública firmada del repositorio Cutefish." >&2; exit 13; }
+FINGERPRINT="$(gpg --show-keys --with-colons "$KEY" 2>/dev/null | awk -F: '$1=="fpr" {print $10; exit}')"
+[[ "$FINGERPRINT" == 5F527F0CB9764BA0AF99BAE5F4A430BC9E1091A7 ]] || {
+  echo "La huella GPG del repositorio Cutefish no coincide; cancelado." >&2; exit 14;
+}
+
+install -d -m 0755 /usr/share/keyrings /etc/apt/sources.list.d
+gpg --dearmor --yes --output /usr/share/keyrings/cutefish-nova.gpg "$KEY"
+cat > /etc/apt/sources.list.d/cutefish-nova.list <<'EOF_REPO'
+deb [signed-by=/usr/share/keyrings/cutefish-nova.gpg] https://download.cutefish.org/debian trixie-nightly main
+EOF_REPO
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \
-    ca-certificates curl tar locales squashfs-tools \
-    lightdm lightdm-gtk-greeter accountsservice picom compiz python3-gi gir1.2-gtk-3.0 \
-    xfce4 xfce4-panel xfce4-settings xfce4-session xfce4-power-manager xfwm4 xfce4-terminal thunar \
-    nemo mousepad ristretto file-roller xfce4-appfinder xfce4-whiskermenu-plugin xfce4-pulseaudio-plugin xfce4-notifyd \
-    xfce4-genmon-plugin xfce4-battery-plugin xfce4-appmenu-plugin xfce4-windowck-plugin \
-    plank dconf-cli libglib2.0-bin arc-theme papirus-icon-theme fonts-inter fonts-noto-core \
-    sassc libglib2.0-dev-bin libxml2-utils gtk2-engines-murrine gtk2-engines-pixbuf \
-    pavucontrol pipewire-audio pipewire-bin pipewire-pulse wireplumber \
-    network-manager network-manager-gnome nm-connection-editor wpasupplicant \
-    python3 python3-tk python3-pil plymouth plymouth-themes \
-    appmenu-registrar appmenu-gtk3-module wmctrl xdotool firefox-esr \
-    zram-tools xdg-utils pciutils usbutils vulkan-tools fwupd
+  cutefish-desktop cutefish-compositor cutefish-core cutefish-dm \
+  cutefish-filemanager cutefish-settings cutefish-terminal cutefish-installer \
+  cutefish-wallpapers cutefish-icons chromium xwayland \
+  network-manager network-manager-gnome wpasupplicant bluez blueman udisks2 upower \
+  pipewire-audio pipewire-pulse wireplumber pavucontrol \
+  mesa-vulkan-drivers mesa-va-drivers firmware-linux firmware-amd-graphics \
+  firmware-iwlwifi firmware-realtek amd64-microcode intel-microcode \
+  librsvg2-bin fonts-inter papirus-icon-theme \
+  python3-gi gir1.2-gtk-3.0 python3-pil \
+  inxi pciutils usbutils lshw dmidecode lm-sensors acpi \
+  curl jq fwupd plymouth plymouth-themes zram-tools
 
-install -d -m 0755 \
-    /usr/share/backgrounds/nova \
-    /usr/share/icons/hicolor/scalable/apps \
-    /usr/lib/nova-aio /usr/share/applications \
-    /usr/share/plank/themes/NOVA-Glass \
-    /usr/share/doc/nova-aio-theme-licenses \
-    /usr/share/plymouth/themes/novaos /usr/share/sounds/novaos \
-    /usr/share/nova-aio /etc/xdg/autostart /etc/plymouth \
-    /etc/systemd/system /etc/lightdm/lightdm.conf.d
+install -d -m 0755 /usr/share/backgrounds/nova /usr/share/backgrounds/cutefishos/novaos \
+  /usr/share/icons/hicolor/scalable/apps /usr/share/applications \
+  /etc/skel/.config/cutefish /etc/skel/Desktop /etc/xdg/autostart \
+  /usr/lib/novaos /usr/lib/nova-aio /usr/share/novaos /var/lib/cutefish-dm
 
-download_extract() {
-    local repository="$1" revision="$2" target="$3"
-    curl -fL --retry 3 --connect-timeout 15 \
-        "https://codeload.github.com/vinceliuice/$repository/tar.gz/$revision" \
-        -o "$TMP/$target.tar.gz"
-    mkdir -p "$TMP/$target"
-    tar -xzf "$TMP/$target.tar.gz" --strip-components=1 -C "$TMP/$target"
-}
-download_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4c6995 gtk
-bash "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m
-cp -f "$TMP/gtk/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-gtk-theme-COPYING 2>/dev/null || true
-download_extract WhiteSur-icon-theme 73d8040da51a9ed74e47c7366e7e9ff437601a5c icons
-bash "$TMP/icons/install.sh" -d /usr/share/icons -t default
-cp -f "$TMP/icons/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-icon-theme-COPYING 2>/dev/null || true
-download_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b cursors
-bash "$TMP/cursors/install.sh"
-cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
-
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-app-icons" /usr/lib/nova-aio/apply-app-icons
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile" /usr/lib/nova-aio/apply-desktop-profile
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/configure-statusbar" /usr/lib/nova-aio/configure-statusbar
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/generate-assets.py" /usr/lib/nova-aio/generate-assets.py
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-about.py" /usr/lib/nova-aio/nova-about.py
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/panel-status" /usr/lib/nova-aio/panel-status
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/startup-chime" /usr/lib/nova-aio/startup-chime
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py" /usr/lib/nova-aio/novaos-update-manager.py
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-launchpad.py" /usr/lib/nova-aio/nova-launchpad.py
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-compositor" /usr/lib/nova-aio/nova-compositor
-install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/disable-live-autologin" /usr/lib/nova-aio/disable-live-autologin
-
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg" /usr/share/backgrounds/nova/nova-wallpaper.svg
-install -m 0644 "$ROOT"/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/*.svg /usr/share/icons/hicolor/scalable/apps/
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-finder.desktop" /usr/share/applications/nova-finder.desktop
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-about.desktop" /usr/share/applications/nova-about.desktop
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-update.desktop" /usr/share/applications/nova-update.desktop
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-launchpad.desktop" /usr/share/applications/nova-launchpad.desktop
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/applications/nova-settings.desktop" /usr/share/applications/nova-settings.desktop
-/usr/lib/nova-aio/apply-app-icons
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/plank/themes/NOVA-Glass/dock.theme" /usr/share/plank/themes/NOVA-Glass/dock.theme
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/plymouth/themes/novaos/novaos.plymouth" /usr/share/plymouth/themes/novaos/novaos.plymouth
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/gtk.css" /usr/share/nova-aio/gtk.css
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom.conf" /usr/share/nova-aio/picom.conf
-install -m 0644 "$ROOT/config/includes.chroot/usr/share/nova-aio/picom-fallback.conf" /usr/share/nova-aio/picom-fallback.conf
-install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm.conf.d/60-nova-greeter.conf" /etc/lightdm/lightdm.conf.d/60-nova-greeter.conf
-install -m 0644 "$ROOT/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf" /etc/lightdm/lightdm-gtk-greeter.conf
-install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-release" /etc/novaos-release
-install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-updater.conf" /etc/novaos-updater.conf
-install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.service" /etc/systemd/system/novaos-update-check.service
-install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/novaos-update-check.timer" /etc/systemd/system/novaos-update-check.timer
-install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/nova-disable-live-autologin.service" /etc/systemd/system/nova-disable-live-autologin.service
-if [[ -f "$ROOT/config/includes.chroot/etc/novaos-build-commit" ]]; then
-    install -m 0644 "$ROOT/config/includes.chroot/etc/novaos-build-commit" /etc/novaos-build-commit
-elif command -v git >/dev/null 2>&1; then
-    git -C "$ROOT" rev-parse HEAD > /etc/novaos-build-commit 2>/dev/null || true
-fi
-install -m 0644 "$ROOT/config/includes.chroot/etc/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
-
-for file in nova-desktop-first-run.desktop nova-network.desktop nova-startup-sound.desktop; do
-    install -m 0644 "$ROOT/config/includes.chroot/etc/xdg/autostart/$file" "/etc/xdg/autostart/$file"
+for wallpaper in "$ROOT"/config/includes.chroot/usr/share/backgrounds/nova/*.svg; do
+  [[ -s "$wallpaper" ]] || continue
+  install -m 0644 "$wallpaper" /usr/share/backgrounds/nova/
+  name="$(basename "${wallpaper%.svg}")"
+  rsvg-convert --width=2560 --height=1440 --format=png \
+    --output="/usr/share/backgrounds/cutefishos/novaos/$name.png" "$wallpaper"
 done
 
-python3 /usr/lib/nova-aio/generate-assets.py
-if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    echo "ERROR: falta plymouth-set-default-theme; no se puede integrar el splash NOVAOS." >&2
-    exit 1
+for icon in "$ROOT"/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-*.svg; do
+  [[ -s "$icon" ]] || continue
+  install -m 0644 "$icon" /usr/share/icons/hicolor/scalable/apps/
+done
+
+cat > /etc/skel/.config/cutefish/shell.conf <<'EOF_SHELL'
+[Dock]
+IconSize=56
+Direction=1
+Visibility=2
+Style=0
+EdgeMargins=12
+GlassTint=0.34
+MinimizedArea=true
+MagnifiedIconSize=96
+
+[MenuBar]
+ShowWiFi=true
+ShowBattery=true
+ShowSound=true
+ShowBluetooth=true
+EOF_SHELL
+cat > /etc/skel/.config/cutefish/services.conf <<'EOF_APPEARANCE'
+[Appearance]
+Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png
+Font=Inter
+FixedFont=Noto Mono
+FontSize=11
+DarkMode=true
+ContinuousCorners=true
+ReduceTransparency=false
+ColoredWindowControls=true
+AccentColor=0
+IconTheme=Cutefish
+EOF_APPEARANCE
+cat > /etc/cutefish-dm.conf <<'EOF_DM'
+[Session]
+Default=cutefish-wayland
+[Greeter]
+Vt=1
+[Daemon]
+StatePath=/var/lib/cutefish-dm/state.conf
+EOF_DM
+
+# Install NOVA utilities and original desktop assets.
+for source in nova-about.py nova-hardware-report novaos-update-manager.py startup-chime generate-assets.py; do
+  [[ -s "$ROOT/config/includes.chroot/usr/lib/nova-aio/$source" ]] && \
+    install -m 0755 "$ROOT/config/includes.chroot/usr/lib/nova-aio/$source" /usr/lib/nova-aio/
+done
+for source in novaos-update-check.service novaos-update-check.timer; do
+  [[ -s "$ROOT/config/includes.chroot/etc/systemd/system/$source" ]] && \
+    install -m 0644 "$ROOT/config/includes.chroot/etc/systemd/system/$source" /etc/systemd/system/
+done
+for desktop in "$ROOT"/config/includes.chroot/usr/share/applications/nova-*.desktop; do
+  [[ -s "$desktop" ]] && install -m 0644 "$desktop" /usr/share/applications/
+done
+if [[ -s "$ROOT/config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop" ]]; then
+  install -m 0644 "$ROOT/config/includes.chroot/etc/xdg/autostart/nova-startup-sound.desktop" /etc/xdg/autostart/
 fi
-plymouth-set-default-theme --rebuild-initrd novaos
-
-if ! grep -q '^es_CO.UTF-8 UTF-8$' /etc/locale.gen; then
-    printf '%s\n' 'es_CO.UTF-8 UTF-8' >> /etc/locale.gen
+if [[ -s "$ROOT/config/includes.chroot/etc/skel/Desktop/Instalar-NOVA.desktop" ]]; then
+  install -m 0755 "$ROOT/config/includes.chroot/etc/skel/Desktop/Instalar-NOVA.desktop" /etc/skel/Desktop/
 fi
-locale-gen es_CO.UTF-8
-update-locale LANG=es_CO.UTF-8
-timedatectl set-timezone America/Bogota 2>/dev/null || true
+install -m 0644 "$ROOT/config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-menu.svg" \
+  /usr/share/icons/hicolor/scalable/apps/nova-menu.svg
+install -m 0755 "$ROOT/config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh" \
+  /usr/lib/novaos/build-nova-cutefish-compositor.sh
 
-cat > /etc/default/zramswap <<'EOF_ZRAM'
-ALGO=zstd
-PERCENT=50
-PRIORITY=100
-EOF_ZRAM
-systemctl enable --now zramswap.service 2>/dev/null || true
-systemctl daemon-reload
-systemctl enable --now novaos-update-check.timer
-systemctl enable nova-disable-live-autologin.service
-systemctl enable fwupd.service 2>/dev/null || true
-systemctl enable NetworkManager 2>/dev/null || true
+cat > /usr/share/novaos/release <<'EOF_RELEASE'
+NOVAOS Debian 13 Trixie
+Desktop: NOVA experience based on the open-source Cutefish compositor
+Dock/MenuBar/Login: NOVA-customized Cutefish Wayland
+EOF_RELEASE
+cat > /etc/novaos-release <<'EOF_RELEASE'
+NOVAOS 1.0 — Debian 13 Trixie
+Desktop: NOVA-customized Cutefish Wayland
+EOF_RELEASE
 
-python3 - <<'PY'
-from pathlib import Path
-import re
-p = Path("/etc/default/grub")
-if p.exists():
-    result = []
-    for line in p.read_text().splitlines():
-        if line.startswith("GRUB_CMDLINE_LINUX_DEFAULT="):
-            m = re.match(r'GRUB_CMDLINE_LINUX_DEFAULT="(.*)"', line)
-            if m:
-                args = m.group(1).split()
-                for arg in ("quiet", "splash"):
-                    if arg not in args:
-                        args.append(arg)
-                line = 'GRUB_CMDLINE_LINUX_DEFAULT="' + " ".join(args) + '"'
-        result.append(line)
-    p.write_text("\n".join(result) + "\n")
-PY
-if command -v update-grub >/dev/null 2>&1; then update-grub >/dev/null 2>&1 || true; fi
-gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
-gtk-update-icon-cache -f /usr/share/icons/WhiteSur >/dev/null 2>&1 || true
-update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
-
-mkdir -p "$USER_HOME/.config/nova-aio"
-rm -f "$USER_HOME/.config/nova-aio/desktop-profile-version"
-chown -R "$TARGET_USER:$TARGET_USER" "$USER_HOME/.config/nova-aio" 2>/dev/null || true
-
-if [[ -S "/run/user/$USER_ID/bus" && -n "${DISPLAY:-}" ]]; then
-    runuser -u "$TARGET_USER" -- env \
-        HOME="$USER_HOME" USER="$TARGET_USER" LOGNAME="$TARGET_USER" \
-        DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-$USER_HOME/.Xauthority}" \
-        XDG_RUNTIME_DIR="/run/user/$USER_ID" \
-        DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$USER_ID/bus}" \
-        /usr/lib/nova-aio/apply-desktop-profile --force || true
+# Seed the invoking user's settings and desktop shortcut without overwriting
+# existing preferences or deleting the previous desktop environment.
+if [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != root ]]; then
+  USER_HOME="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+  USER_GROUP="$(id -gn "$SUDO_USER")"
+  if [[ -n "$USER_HOME" && -d "$USER_HOME" ]]; then
+    install -d -o "$SUDO_USER" -g "$USER_GROUP" "$USER_HOME/.config/cutefish" "$USER_HOME/Desktop"
+    for setting in shell.conf services.conf; do
+      target="$USER_HOME/.config/cutefish/$setting"
+      if [[ ! -e "$target" ]]; then
+        install -o "$SUDO_USER" -g "$USER_GROUP" -m 0644 "/etc/skel/.config/cutefish/$setting" "$target"
+      fi
+    done
+    if [[ ! -e "$USER_HOME/Desktop/Instalar-NOVA.desktop" ]]; then
+      install -o "$SUDO_USER" -g "$USER_GROUP" -m 0755 /etc/skel/Desktop/Instalar-NOVA.desktop "$USER_HOME/Desktop/"
+    fi
+  fi
 fi
 
-echo
-echo "NOVAOS instalado: macOS-inspired menu bar, Finder, Launchpad, glass dock and login screen."
-echo "Plymouth y el sonido NOVA originales están instalados; reinicia para comprobar el splash y la sesión."
-echo "El menú global solo funciona en aplicaciones compatibles con AppMenu/GTK."
+# Compile the pinned source patch before changing the active display manager.
+chmod 0755 /usr/lib/novaos/build-nova-cutefish-compositor.sh
+/usr/lib/novaos/build-nova-cutefish-compositor.sh
+
+systemctl enable systemd-timesyncd.service
+systemctl enable novaos-update-check.timer 2>/dev/null || true
+if [[ "$ACTIVATE" -eq 1 ]]; then
+  systemctl disable lightdm.service sddm.service gdm3.service greetd.service 2>/dev/null || true
+  systemctl enable cutefish-dm.service
+  systemctl set-default graphical.target
+  echo "Cutefish DM quedó como gestor de acceso predeterminado. El escritorio previo se conserva como recuperación."
+else
+  echo "NOVA Desktop está instalado; el gestor de acceso actual permanece activo."
+  echo "Para activarlo después: sudo ./install-nova-desktop.sh --activate"
+fi
+
+update-desktop-database /usr/share/applications 2>/dev/null || true
+gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+echo "NOVA Desktop instalado: menú NOVA, barra glass, dock glass, launcher, login, NOVA Finder y NOVA Browser."
+echo "NOVA Browser usa Chromium; Safari de Apple no se distribuye para Linux."

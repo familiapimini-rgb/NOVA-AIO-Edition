@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+PROFILE="${XDG_CONFIG_HOME:-$HOME/.config}/novaos/browser"
+mkdir -p "$PROFILE/chrome"
+if [ ! -f "$PROFILE/user.js" ]; then
+  cp -a /usr/share/novaos/browser-profile/. "$PROFILE/"
+fi
+exec firefox-esr --no-remote --profile "$PROFILE" "$@"

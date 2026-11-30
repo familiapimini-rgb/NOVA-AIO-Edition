@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Desktop Session
+Comment=Native NOVAOS desktop shell
+Exec=nova-session
+Icon=preferences-desktop
+NoDisplay=true

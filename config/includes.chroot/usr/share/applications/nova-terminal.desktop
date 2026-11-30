@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Terminal
+Comment=Terminal del sistema NOVAOS
+Exec=cutefish-terminal
+Icon=nova-terminal
+Terminal=false
+Categories=System;TerminalEmulator;

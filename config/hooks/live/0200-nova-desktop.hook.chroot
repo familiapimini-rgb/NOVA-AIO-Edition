@@ -1,182 +1,226 @@
 #!/usr/bin/env bash
-set -eu
+set -Eeuo pipefail
 
-# Descarga temas de código abierto con revisiones fijadas para que la ISO sea reproducible.
-TMP="/tmp/nova-themes-$$"
-mkdir -p "$TMP"
-cleanup() { rm -rf "$TMP"; }
-trap cleanup EXIT HUP INT TERM
+install -d -m 0755 /usr/share/backgrounds/nova /usr/share/backgrounds/cutefishos/novaos \
+  /usr/share/applications /usr/share/novaos /etc/skel/.config/cutefish \
+  /etc/xdg/autostart /var/lib/cutefish-dm
 
-download_and_extract() {
-    repo="$1"
-    revision="$2"
-    target="$3"
-    archive="$TMP/${target}.tar.gz"
-    url="https://codeload.github.com/vinceliuice/${repo}/tar.gz/${revision}"
-    if ! curl -fL --retry 3 --connect-timeout 15 "$url" -o "$archive"; then
-        echo "NOVA: no se pudo descargar $repo; se conservará el tema de respaldo." >&2
-        return 1
-    fi
-    mkdir -p "$TMP/${target}"
-    tar -xzf "$archive" --strip-components=1 -C "$TMP/${target}"
+# Cutefish's .deb postinst creates and owns the isolated login-screen account.
+getent passwd cutefish-greeter >/dev/null || {
+  adduser --system --group --home /var/lib/cutefish-greeter \
+    --gecos "NOVA login screen" --quiet cutefish-greeter
 }
 
-if ! download_and_extract WhiteSur-gtk-theme d5782652d412137e26fb8ff55b55a5572e4c6995 gtk; then
-    echo "ERROR: WhiteSur GTK es obligatorio para la interfaz NOVA; no se generará una ISO incompleta." >&2
-    exit 1
-fi
-# WhiteSur's upstream installer derives MY_USERNAME via logname. A live-build
-# chroot has no login record and USER may be unset; provide a deterministic fallback.
-python3 - "$TMP/gtk/libs/lib-core.sh" <<'PY'
-from pathlib import Path
-import re
-import sys
+# NOVA Desktop is a real session fork. Preserve Cutefish internal API names only
+# where the runtime requires them; the visible session and environment belong to NOVA.
+test -x /usr/bin/cutefish-wayland-session
+cp -f /usr/bin/cutefish-wayland-session /usr/bin/nova-session
+sed -i \
+  -e 's/XDG_CURRENT_DESKTOP=Cutefish/XDG_CURRENT_DESKTOP=NOVA:Cutefish/' \
+  -e 's/XDG_SESSION_DESKTOP=Cutefish/XDG_SESSION_DESKTOP=NOVA/' \
+  -e 's/DESKTOP_SESSION=Cutefish/DESKTOP_SESSION=nova/' \
+  /usr/bin/nova-session
+chmod 0755 /usr/bin/nova-session
 
-path = Path(sys.argv[1])
-source = path.read_text()
-# WhiteSur upstream versions vary in whitespace and fallback wording.
-source, user_count = re.subn(
-    r'^MY_USERNAME=.*$',
-    'MY_USERNAME="${SUDO_USER:-}"\nif [[ -z "${MY_USERNAME}" ]]; then MY_USERNAME="$(id -un)"; fi',
-    source, count=1, flags=re.M
-)
-source, home_count = re.subn(
-    r'^MY_HOME=.*$',
-    'MY_HOME="$(getent passwd "${MY_USERNAME}" | cut -d: -f6)"\nif [[ -z "${MY_HOME}" ]]; then MY_HOME="${HOME:-/root}"; fi',
-    source, count=1, flags=re.M
-)
-if user_count != 1 or home_count != 1:
-    raise SystemExit("No se pudo adaptar MY_USERNAME/MY_HOME en WhiteSur; versión upstream inesperada.")
-path.write_text(source)
+cat > /usr/share/wayland-sessions/nova.desktop <<'EOF_NOVA_SESSION'
+[Desktop Entry]
+Name=NOVA Desktop
+Comment=NOVAOS 1.0.0 — Liquid Glass desktop
+Exec=/usr/bin/nova-session
+TryExec=/usr/bin/cutefish-compositor
+Type=Application
+DesktopNames=NOVA;Cutefish;
+EOF_NOVA_SESSION
+rm -f /usr/share/wayland-sessions/cutefish-wayland.desktop
 
-source = path.read_text()
-source, clear_count = re.subn(r'  sleep 0\.75; clear', '  sleep 0.1; clear 2>/dev/null || true', source, count=1)
-if clear_count != 1:
-    raise SystemExit("No se encontró el clear del manejador de errores WhiteSur.")
-source, cleanup_count = re.subn(
-    r'  rm -rf "\$\{WHITESUR_TMP_DIR\}"; exit 1',
-    '  cp -f "${WHITESUR_TMP_DIR}/error_log.txt" "${REPO_DIR}/nova-whitesur-error-log.txt" 2>/dev/null || true\n  rm -rf "${WHITESUR_TMP_DIR}"; exit 1',
-    source, count=1
-)
-if cleanup_count != 1:
-    raise SystemExit("No se encontró la limpieza de errores WhiteSur.")
-path.write_text(source)
+# Cutefish DM handles authentication/VT switching; NOVA owns the session ID.
+cat > /etc/cutefish-dm.conf <<'EOF_DM'
+[Session]
+Default=nova
+[Greeter]
+Vt=1
+[Daemon]
+StatePath=/var/lib/cutefish-dm/state.conf
+EOF_DM
 
-# WhiteSur's progress animation requires an interactive terminal. The live-build
-# chroot has no TTY, so disable only the cursor animation there.
-needle = "  setterm -cursor off"
-stop_needle = "  setterm -cursor on"
-if source.count(needle) != 1 or source.count(stop_needle) != 1:
-    raise SystemExit("WhiteSur animation changed; expected one cursor-off and one cursor-on command.")
-replacement = """  # NOVA: noninteractive-safe setterm
-  [[ -t 1 && -n "${TERM:-}" ]] || return 0
-  setterm -cursor off 2>/dev/null || true"""
-source = source.replace(needle, replacement, 1)
-stop_replacement = """  # NOVA: restoring a cursor must never fail a headless live-build.
-  [[ -t 1 && -n "${TERM:-}" ]] && setterm -cursor on 2>/dev/null || true"""
-source = source.replace(stop_needle, stop_replacement, 1)
-path.write_text(source)
-PY
+# Render original NOVA landscape wallpapers to PNG. Cutefish scans this directory
+# recursively and includes them in its native Wallpaper selector and login BG.
+for source in /usr/share/backgrounds/nova/nova-*.svg; do
+  [[ -s "$source" ]] || { echo "ERROR: falta wallpaper original $source" >&2; exit 1; }
+  name="$(basename "${source%.svg}")"
+  rsvg-convert --width=2560 --height=1440 --format=png \
+    --output="/usr/share/backgrounds/cutefishos/novaos/$name.png" "$source"
+done
+[[ -s /usr/share/backgrounds/cutefishos/novaos/nova-river.png ]]
 
-# The upstream GNOME GTK4 switcher is not used by NOVA (XFCE + Nemo).
-# Skip only its optional app-copy step; retain GTK, XFWM, Cinnamon and Plank
-# theme generation from the same pinned WhiteSur source.
-python3 - "$TMP/gtk/install.sh" <<'PY'
-from pathlib import Path
-import sys
+# Defaults stored in Cutefish's own XDG preferences files:
+# ~/.config/cutefish/shell.conf controls the menu bar and dock compositor.
+cat > /etc/skel/.config/cutefish/shell.conf <<'EOF_SHELL'
+[Dock]
+IconSize=60
+Direction=1
+Visibility=2
+Style=0
+EdgeMargins=12
+GlassTint=0.72
+MinimizedArea=true
+MagnifiedIconSize=104
 
-path = Path(sys.argv[1])
-source = path.read_text()
-old = "  install_app\n"
-new = "  # Skipped by NOVA: GNOME-only GTK4 theme switcher is not part of XFCE.\n"
-if source.count(old) != 1:
-    raise SystemExit("WhiteSur install.sh changed unexpectedly; refusing to patch.")
-path.write_text(source.replace(old, new, 1))
-PY
+[MenuBar]
+ShowWiFi=true
+ShowBattery=true
+ShowSound=true
+ShowBluetooth=true
+EOF_SHELL
 
-if ! bash -x "$TMP/gtk/install.sh" -d /usr/share/themes -c dark -o normal -t blue -a normal -m >"$TMP/whitesur-gtk-install.log" 2>&1; then
-    echo "ERROR: WhiteSur GTK falló; salida del instalador:" >&2
-    tail -n 160 "$TMP/whitesur-gtk-install.log" >&2 || cat "$TMP/whitesur-gtk-install.log" >&2
-    if [[ -s "$TMP/gtk/nova-whitesur-error-log.txt" ]]; then
-        echo "===== WHITE SUR INTERNAL ERROR LOG =====" >&2
-        cat "$TMP/gtk/nova-whitesur-error-log.txt" >&2
-    fi
-    exit 1
-fi
-cp -f "$TMP/gtk/COPYING" /usr/share/doc/ 2>/dev/null || true
-mkdir -p /usr/share/doc/nova-aio-theme-licenses
-cp -f "$TMP/gtk/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-gtk-theme-COPYING 2>/dev/null || true
+# ~/.config/cutefish/services.conf controls appearance, wallpaper and lock screen art.
+cat > /etc/skel/.config/cutefish/services.conf <<'EOF_APPEARANCE'
+[Appearance]
+Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png
+Font=Inter
+FixedFont=Noto Mono
+FontSize=11
+DarkMode=true
+ContinuousCorners=true
+ReduceTransparency=false
+ColoredWindowControls=true
+AccentColor=0
+IconTheme=Cutefish
+EOF_APPEARANCE
 
-if ! download_and_extract WhiteSur-icon-theme 73d8040da51a9ed74e47c7366e7e9ff437601a5c icons; then
-    echo "ERROR: WhiteSur icons son obligatorios para la interfaz NOVA; no se generará una ISO incompleta." >&2
-    exit 1
-fi
-if bash "$TMP/icons/install.sh" -d /usr/share/icons -t default; then
-        mkdir -p /usr/share/doc/nova-aio-theme-licenses
-        cp -f "$TMP/icons/COPYING" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-icon-theme-COPYING 2>/dev/null || true
-else
-    echo 'ERROR: no se pudieron instalar los iconos WhiteSur.' >&2
-    exit 1
-fi
+# The Live ISO deliberately presents the login screen with a password.
+# No /etc/cutefish-dm.conf Autologin section is written. The Live user is:
+#   username: nova
+#   password: live
+# An installed system asks for the password chosen by the person installing it.
+sed -i '/^\[Autologin\]/,$d' /etc/cutefish-dm.conf
 
-chmod 0755 /usr/lib/nova-aio/apply-app-icons
-/usr/lib/nova-aio/apply-app-icons
+# Enable only Cutefish DM. Its own login screen is the compositor's login mode.
+systemctl disable greetd.service lightdm.service sddm.service gdm3.service 2>/dev/null || true
+systemctl enable cutefish-dm.service
+systemctl enable NetworkManager.service
+systemctl enable systemd-timesyncd.service
+systemctl enable zramswap.service 2>/dev/null || true
+systemctl enable novaos-update-check.timer 2>/dev/null || true
+systemctl enable nova-qemu-session-marker.path 2>/dev/null || true
+chmod 0755 /usr/lib/novaos/qemu-session-marker /usr/lib/nova-aio/startup-chime
+systemctl set-default graphical.target
 
-if download_and_extract WhiteSur-cursors e190baf618ed95ee217d2fd45589bd309b37672b cursors; then
-    bash "$TMP/cursors/install.sh" || true
-    mkdir -p /usr/share/doc/nova-aio-theme-licenses
-    cp -f "$TMP/cursors/LICENSE" /usr/share/doc/nova-aio-theme-licenses/WhiteSur-cursors-LICENSE 2>/dev/null || true
-fi
-
-# Build the CrackLib database now; minimal Live images may have no cron run.
-# Calamares links libpwquality and must have the dictionary available before
-# the user-password page is opened.
-if ! command -v update-cracklib >/dev/null 2>&1; then
-    echo "ERROR: falta cracklib-runtime; no se puede validar la contraseña de Calamares." >&2
-    exit 1
-fi
-update-cracklib
-if [[ ! -s /var/cache/cracklib/cracklib_dict.pwd ]]; then
-    echo "ERROR: no se generó /var/cache/cracklib/cracklib_dict.pwd." >&2
-    exit 1
-fi
-
-# Genera logotipo NOVA para Plymouth y tono original de inicio de sesión.
-python3 /usr/lib/nova-aio/generate-assets.py
-if ! command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    echo "ERROR: falta plymouth-set-default-theme; no se puede integrar el splash NOVAOS." >&2
-    exit 1
-fi
-plymouth-set-default-theme --rebuild-initrd novaos
-
-# Preferencias seguras para el hardware de 4–8 GB: ZRAM comprimida, sin tocar discos.
-if [ -f /etc/default/zramswap ]; then
-    cat > /etc/default/zramswap <<'EOF_ZRAM'
+if [[ -f /etc/default/zramswap ]]; then
+  cat > /etc/default/zramswap <<'EOF_ZRAM'
 ALGO=zstd
 PERCENT=50
 PRIORITY=100
 EOF_ZRAM
 fi
 
-if command -v gtk-update-icon-cache >/dev/null 2>&1; then
-    gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
-    gtk-update-icon-cache -f /usr/share/icons/WhiteSur >/dev/null 2>&1 || true
+if command -v locale-gen >/dev/null 2>&1; then
+  locale-gen es_CO.UTF-8 es_ES.UTF-8
 fi
+if command -v update-locale >/dev/null 2>&1; then
+  update-locale LANG=es_CO.UTF-8
+fi
+printf '%s\n' 'America/Bogota' > /etc/timezone
+ln -snf /usr/share/zoneinfo/America/Bogota /etc/localtime
 
-# Permite que el perfil por usuario se aplique automáticamente al abrir XFCE.
-chmod 0755 /usr/lib/nova-aio/apply-desktop-profile
-chmod 0755 /usr/lib/nova-aio/configure-statusbar
-chmod 0755 /usr/lib/nova-aio/generate-assets.py
-chmod 0755 /usr/lib/nova-aio/nova-about.py
-chmod 0755 /usr/lib/nova-aio/panel-status
-chmod 0755 /usr/lib/nova-aio/startup-chime
-chmod 0755 /usr/lib/nova-aio/novaos-update-manager.py
-chmod 0755 /usr/lib/nova-aio/nova-launchpad.py
-chmod 0755 /usr/lib/nova-aio/nova-compositor
-chmod 0755 /usr/lib/nova-aio/disable-live-autologin
+# NOVA application names; the actual file/settings implementations remain native
+# Cutefish apps, while Chromium provides a Linux browser with NOVA branding.
+cat > /usr/share/applications/nova-finder.desktop <<'EOF_FINDER'
+[Desktop Entry]
+Type=Application
+Name=NOVA Finder
+GenericName=File Manager
+Comment=Explorar archivos y carpetas
+Exec=cutefish-filemanager %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileManager;
+EOF_FINDER
+
+cat > /usr/share/applications/nova-browser.desktop <<'EOF_BROWSER'
+[Desktop Entry]
+Type=Application
+Name=NOVA Browser
+GenericName=Web Browser
+Comment=Navegación web de NOVAOS
+Exec=chromium --ozone-platform=wayland --force-dark-mode %U
+Icon=nova-browser
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true
+EOF_BROWSER
+
+cat > /usr/share/applications/nova-settings.desktop <<'EOF_SETTINGS'
+[Desktop Entry]
+Type=Application
+Name=NOVA Settings
+Comment=Configuración del sistema NOVAOS
+Exec=cutefish-settings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;
+EOF_SETTINGS
+
+cat > /usr/share/applications/nova-terminal.desktop <<'EOF_TERMINAL'
+[Desktop Entry]
+Type=Application
+Name=NOVA Terminal
+Comment=Terminal del sistema NOVAOS
+Exec=cutefish-terminal
+Icon=utilities-terminal
+Terminal=false
+Categories=System;TerminalEmulator;
+EOF_TERMINAL
+
+# Keep the upstream application IDs for compatibility, but show only the NOVA
+# aliases in the launcher. NoDisplay belongs in the primary Desktop Entry group.
+python3 - <<'PY'
+from pathlib import Path
+
+for name in (
+    "cutefish-filemanager.desktop",
+    "cutefish-settings.desktop",
+    "cutefish-terminal.desktop",
+    "cutefish-installer.desktop",
+    "chromium.desktop",
+):
+    path = Path("/usr/share/applications") / name
+    if not path.is_file():
+        continue
+    lines = path.read_text(encoding="utf-8").splitlines()
+    try:
+        start = lines.index("[Desktop Entry]")
+    except ValueError:
+        continue
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("[")), len(lines))
+    for i in range(start + 1, end):
+        if lines[i].startswith("NoDisplay="):
+            lines[i] = "NoDisplay=true"
+            break
+    else:
+        lines.insert(end, "NoDisplay=true")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+
+# The NOVA session descriptor is installed above; do not expose a parallel upstream session.
+
+# Startup sound is original NOVA audio and runs in the actual Cutefish session.
+if [[ -f /etc/xdg/autostart/nova-startup-sound.desktop ]]; then
+  sed -i 's/^OnlyShowIn=.*/OnlyShowIn=NOVA;Cutefish;/' /etc/xdg/autostart/nova-startup-sound.desktop
+fi
+# Remove first-run code belonging to the old XFCE/Plank prototype.
+rm -f /etc/xdg/autostart/nova-desktop-first-run.desktop
+rm -rf /usr/share/plank /usr/share/nova-aio
+rm -rf /usr/lib/novaos/__pycache__ /usr/bin/__pycache__
+
 systemctl enable novaos-update-check.timer 2>/dev/null || true
-chmod 0755 /etc/xdg/autostart/nova-desktop-first-run.desktop 2>/dev/null || true
-mkdir -p /usr/share/nova-aio /etc/lightdm
-systemctl enable nova-disable-live-autologin.service 2>/dev/null || true
-printf '%s\n' 'Desktop profile: macOS-inspired NOVA Glass + WhiteSur + LightDM GTK Greeter' >> /usr/share/nova-aio/release
-exit 0
+update-desktop-database /usr/share/applications 2>/dev/null || true
+
+# Build the pinned Cutefish compositor with NOVA's glass menu bar and larger clock.
+chmod 0755 /usr/lib/novaos/build-nova-cutefish-compositor.sh
+/usr/lib/novaos/build-nova-cutefish-compositor.sh
+
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
+
+echo "NOVAOS 1.0.0: NOVA Desktop session, NOVA-patched Cutefish AuthScreen/compositor, glass dock, menu, wallpapers and apps configured."

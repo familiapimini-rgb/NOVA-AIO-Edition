@@ -1,124 +1,170 @@
-name: Build NOVA AIO ISO
+name: NOVAOS — build and verify NOVA desktop
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, redesign/macos-inspired-desktop]
+    branches:
+      - main
+      - redesign/macos-inspired-desktop
+      - architecture/novaos-own-shell
     paths:
       - 'build.sh'
-      - 'config/**'
       - 'install-nova-desktop.sh'
+      - 'config/**'
+      - 'scripts/**'
       - 'VALIDATE-PROJECT.sh'
+      - 'README_ES.md'
+      - 'ARQUITECTURA-NOVAOS-OWN-SHELL.md'
       - '.github/workflows/**'
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - redesign/macos-inspired-desktop
     paths:
       - 'build.sh'
-      - 'config/**'
       - 'install-nova-desktop.sh'
+      - 'config/**'
+      - 'scripts/**'
       - 'VALIDATE-PROJECT.sh'
+      - 'README_ES.md'
+      - 'ARQUITECTURA-NOVAOS-OWN-SHELL.md'
       - '.github/workflows/**'
 
-# Keep one pipeline per branch, but never cancel a build that has already started.
-# GitHub will queue the newest run; the cleanup job removes only old failed/cancelled NOVA runs.
 concurrency:
-  group: novaos-full-pipeline-${{ github.ref }}
-  cancel-in-progress: false
+  group: novaos-native-desktop-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   validate:
-    name: Validate NOVAOS sources and assets
+    name: Validate NOVAOS and Cutefish customizations
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
-      - name: Checkout
+      - name: Checkout exact revision
         uses: actions/checkout@v4
 
-      - name: Install validation runtime dependencies
+      - name: Install validators
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pil cracklib-runtime wamerican shellcheck desktop-file-utils
+          sudo apt-get install -y --no-install-recommends \
+            python3 python3-pil gpg shellcheck desktop-file-utils ruby
 
-      - name: Validate project structure, generated assets and Bash syntax
-        run: |
-          chmod +x VALIDATE-PROJECT.sh
-          ./VALIDATE-PROJECT.sh
-
-      - name: Verify CrackLib dictionary for Calamares
-        run: |
-          sudo update-cracklib
-          test -s /var/cache/cracklib/cracklib_dict.pwd
-          printf 'nova-password-dictionary-check\n' | cracklib-check
-
-      - name: Validate SVG assets
-        run: |
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-          from pathlib import Path
-          files = [
-              Path("config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg"),
-              Path("config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg"),
-          ]
-          for path in files:
-              ET.parse(path)
-              print(f"SVG OK: {path}")
-          PY
-
-  build:
-    name: Build Debian 13 Live ISO
-    needs: validate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout project
-        uses: actions/checkout@v4
-
-      - name: Build and validate in Debian 13 container
+      - name: Validate project structure, package policy and source patches
         shell: bash
         run: |
           set -Eeuo pipefail
+          chmod +x VALIDATE-PROJECT.sh build.sh install-nova-desktop.sh
+          chmod +x config/hooks/live/*.hook.chroot
+          chmod +x config/includes.chroot/usr/lib/novaos/*.sh
+          chmod +x scripts/*.sh
+          ./VALIDATE-PROJECT.sh
+
+      - name: Validate workflow YAML
+        run: |
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/novaos-pipeline.yml", aliases: true); puts "Workflow YAML OK"'
+
+  build:
+    if: github.event_name != 'pull_request'
+    name: Build Debian 13 NOVAOS ISO and inspect Live filesystem
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+
+      - name: Build ISO in Debian 13 Trixie container
+        shell: bash
+        env:
+          NOVA_BUILD_COMMIT: ${{ github.sha }}
+          NOVA_MAX_ISO_BYTES: "3500000000"
+        run: |
+          set -Eeuo pipefail
           docker run --privileged --rm \
-            -e NOVA_BUILD_COMMIT="${GITHUB_SHA}" \
             --platform linux/amd64 \
-            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -e NOVA_BUILD_COMMIT="$NOVA_BUILD_COMMIT" \
+            -e NOVA_MAX_ISO_BYTES="$NOVA_MAX_ISO_BYTES" \
+            -v "$GITHUB_WORKSPACE:/workspace" \
             -w /workspace \
-            debian:trixie \
-            bash -lc 'apt-get update && apt-get install -y --no-install-recommends python3 python3-pil cracklib-runtime wamerican shellcheck desktop-file-utils && chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
+            docker.io/library/debian:trixie \
+            bash -lc '
+              set -Eeuo pipefail
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                python3 python3-pil gpg shellcheck desktop-file-utils ruby
+              chmod +x build.sh VALIDATE-PROJECT.sh install-nova-desktop.sh
+              chmod +x config/hooks/live/*.hook.chroot
+              chmod +x config/includes.chroot/usr/lib/novaos/*.sh
+              chmod +x scripts/*.sh
+              ./VALIDATE-PROJECT.sh
+              ./build.sh
+              test -s output/NOVA-AIO-Edition.iso
+              test -s output/NOVA-AIO-Edition.iso.sha256
+              (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
+            '
+          # The privileged build container leaves output files owned by root.
+          # Restore runner ownership before split/release steps on the host.
+          sudo chown -R "$(id -u):$(id -g)" output
 
-      # Always publish diagnostics, even when live-build fails in a chroot hook.
-      - name: Upload build diagnostics
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVAOS-Build-Diagnostics-${{ github.run_number }}
-          path: output/build.log
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Install ISO inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xorriso squashfs-tools file
 
-      - name: Show build failure tail in job summary
-        if: always()
+      - name: Inspect BIOS/UEFI, SquashFS, login, dock, menu, browser and NOVA apps
+        shell: bash
+        env:
+          NOVA_QA_REPORT: ${{ runner.temp }}/nova-live-report.txt
+        run: |
+          set -Eeuo pipefail
+          chmod +x scripts/test-live-image.sh
+          ./scripts/test-live-image.sh output/NOVA-AIO-Edition.iso
+
+      - name: Prepare split ISO release assets
+        if: always() && hashFiles('output/NOVA-AIO-Edition.iso') != ''
         shell: bash
         run: |
-          if [[ -f output/build.log ]]; then
-            {
-              echo "## NOVAOS build diagnostics"
-              echo 'Last 120 log lines (artifact upload may be unavailable if quota is full):'
-              echo '~~~text'
-              tail -n 120 output/build.log
-              echo '~~~'
-            } >> "${GITHUB_STEP_SUMMARY}"
-          else
-            echo "No output/build.log was generated." >> "${GITHUB_STEP_SUMMARY}"
-          fi
+          set -Eeuo pipefail
+          mkdir -p output/release-assets
+          split --bytes=1800M --numeric-suffixes=0 --suffix-length=2 \
+            output/NOVA-AIO-Edition.iso output/release-assets/NOVA-AIO-Edition.iso.part-
+          cp output/NOVA-AIO-Edition.iso.sha256 output/release-assets/
+          cat > output/release-assets/RECONSTRUIR-ISO.txt <<'EOF'
+          NOVAOS — reconstrucción de la ISO dividida
 
-      - name: Publish ISO and SHA-256 as a GitHub Release
-        if: success() && github.event_name != 'pull_request'
+          Descarga todas las piezas NOVA-AIO-Edition.iso.part-00, -01, etc.
+
+          Linux / macOS (desde la carpeta de las piezas):
+            cat NOVA-AIO-Edition.iso.part-* > NOVA-AIO-Edition.iso
+            sha256sum -c NOVA-AIO-Edition.iso.sha256
+
+          Windows PowerShell:
+            $parts = Get-ChildItem 'NOVA-AIO-Edition.iso.part-*' | Sort-Object Name
+            $out = [IO.File]::Create('NOVA-AIO-Edition.iso')
+            try {
+              $buffer = New-Object byte[] (4MB)
+              foreach ($part in $parts) {
+                $input = [IO.File]::OpenRead($part.FullName)
+                try {
+                  while (($n = $input.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                    $out.Write($buffer, 0, $n)
+                  }
+                } finally { $input.Dispose() }
+              }
+            } finally { $out.Dispose() }
+            Get-FileHash .\NOVA-AIO-Edition.iso -Algorithm SHA256
+
+          Compara el hash de PowerShell con la línea del archivo .sha256.
+          EOF
+
+      - name: Publish verified NOVAOS candidate with split ISO and VM screenshots
+        if: success() && github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/architecture/novaos-own-shell')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -129,159 +175,37 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          ISO="output/NOVA-AIO-Edition.iso"
-          CHECKSUM="output/NOVA-AIO-Edition.iso.sha256"
-          test -s "$ISO"
-          test -s "$CHECKSUM"
-          (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
-          LOCAL_SIZE="$(stat -c '%s' "$ISO")"
-          TAG="novaos-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
+          TAG="novaos-native-build-${RUN_NUMBER}-${RUN_ATTEMPT}"
+          ASSETS=(output/release-assets/NOVA-AIO-Edition.iso.part-* output/release-assets/NOVA-AIO-Edition.iso.sha256 output/release-assets/RECONSTRUIR-ISO.txt "$RUNNER_TEMP/nova-live-report.txt")
+          for asset in "${ASSETS[@]}"; do
+            test -s "$asset" || { echo "Missing release evidence: $asset" >&2; exit 1; }
+          done
+          gh release create "$TAG" "${ASSETS[@]}" \
+            --repo "$GH_REPO" --target "$SOURCE_SHA" \
+            --title "NOVAOS verified desktop candidate #${RUN_NUMBER}" \
+            --notes "NOVAOS Debian 13 Live ISO candidate. The ISO build and static Live-image QA passed: hybrid El Torito boot catalog, SquashFS contents, package policy, NOVA session and desktop entries, file permissions, checksum and 3.5 GB size limit. CI intentionally does not run a graphical login test; boot and desktop behavior must be checked on the target HP hardware before installation. ISO is split into parts; reconstruct using RECONSTRUIR-ISO.txt. Source: ${SOURCE_SHA}. Actions: ${RUN_URL}" \
+            --prerelease
 
-          # Release assets live outside Actions artifact storage, so a full
-          # Actions quota cannot prevent users from downloading the ISO.
-          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ISO" "$CHECKSUM" --repo "$GH_REPO" --clobber
-          else
-            gh release create "$TAG" "$ISO" "$CHECKSUM" \
-              --repo "$GH_REPO" \
-              --target "$SOURCE_SHA" \
-              --title "NOVAOS ISO #${RUN_NUMBER} (intento ${RUN_ATTEMPT})" \
-              --notes "ISO compilada por GitHub Actions.\nCommit: ${SOURCE_SHA}\nEjecución: ${RUN_URL}\nSHA-256 incluido como archivo separado." \
-              --prerelease
-          fi
-
-          RELEASE_JSON="$(gh api "repos/${GH_REPO}/releases/tags/${TAG}")"
-          export NOVA_RELEASE_JSON="$RELEASE_JSON"
-          python3 - "$LOCAL_SIZE" <<'PY'
-          import json
-          import os
-          import sys
-
-          local_size = int(sys.argv[1])
-          release = json.loads(os.environ["NOVA_RELEASE_JSON"])
-          assets = {item["name"]: item for item in release.get("assets", [])}
-          iso_name = "NOVA-AIO-Edition.iso"
-          sha_name = iso_name + ".sha256"
-          if iso_name not in assets or sha_name not in assets:
-              raise SystemExit("ERROR: GitHub Release no contiene la ISO y su SHA-256.")
-          remote_size = int(assets[iso_name]["size"])
-          if remote_size != local_size:
-              raise SystemExit(
-                  f"ERROR: tamaño remoto {remote_size} != tamaño local {local_size}."
-              )
-          print("RELEASE VERIFIED:", release["html_url"])
-          print("ISO BYTES:", remote_size)
-          print("ISO DOWNLOAD:", assets[iso_name]["browser_download_url"])
-          PY
-          {
-            echo "## NOVAOS ISO publicada"
-            echo "- Release: `$(gh api "repos/${GH_REPO}/releases/tags/${TAG}" --jq .html_url)`"
-            echo "- Archivo: `NOVA-AIO-Edition.iso` (${LOCAL_SIZE} bytes)"
-            echo "- Commit: `${SOURCE_SHA}`"
-            echo "- Integridad local: SHA-256 verificado antes de publicar."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload ISO and checksum (optional Actions artifact)
-        if: success()
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: NOVA-AIO-ISO-${{ github.run_number }}-${{ github.run_attempt }}
-          path: |
-            output/NOVA-AIO-Edition.iso
-            output/NOVA-AIO-Edition.iso.sha256
-          if-no-files-found: error
-          retention-days: 7
-
-  cleanup-history:
-    name: Purge obsolete failed/cancelled NOVA runs
-    needs: [validate, build]
-    if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Delete only completed failed or cancelled NOVA runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
+      - name: Add build summary
+        if: always()
+        shell: bash
         run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import urllib.error
-          import urllib.request
-
-          repo = os.environ["GH_REPO"]
-          token = os.environ["GH_TOKEN"]
-          current_id = int(os.environ["CURRENT_RUN_ID"])
-          api = f"https://api.github.com/repos/{repo}/actions/runs"
-          headers = {
-              "Accept": "application/vnd.github+json",
-              "Authorization": f"Bearer {token}",
-              "X-GitHub-Api-Version": "2022-11-28",
-              "User-Agent": "NOVAOS-History-Cleanup",
-          }
-          bad_conclusions = {
-              "failure", "cancelled", "timed_out",
-              "action_required", "startup_failure", "stale",
-          }
-          nova_names = {"Build NOVA AIO ISO", "Validate NOVA project"}
-          candidates = []
-          preserved_success = 0
-          preserved_active = 0
-
-          # The repository currently has fewer than 300 runs. Continue pagination
-          # until the API returns an empty page; never touch other repositories/workflows.
-          for page in range(1, 21):
-              request = urllib.request.Request(
-                  f"{api}?per_page=100&page={page}", headers=headers
-              )
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  payload = json.loads(response.read().decode("utf-8"))
-              runs = payload.get("workflow_runs", [])
-              if not runs:
-                  break
-              for run in runs:
-                  if run.get("name") not in nova_names:
-                      continue
-                  if int(run.get("id", 0)) == current_id:
-                      continue
-                  if run.get("status") != "completed":
-                      preserved_active += 1
-                      continue
-                  conclusion = run.get("conclusion")
-                  if conclusion == "success":
-                      preserved_success += 1
-                  elif conclusion in bad_conclusions:
-                      candidates.append(run)
-              if len(runs) < 100:
-                  break
-
-          deleted = 0
-          already_gone = 0
-          for run in candidates:
-              run_id = int(run["id"])
-              request = urllib.request.Request(
-                  f"{api}/{run_id}", headers=headers, method="DELETE"
-              )
-              try:
-                  with urllib.request.urlopen(request, timeout=30) as response:
-                      if response.status in (200, 202, 204):
-                          deleted += 1
-              except urllib.error.HTTPError as error:
-                  if error.code == 404:
-                      already_gone += 1
-                      continue
-                  raise RuntimeError(
-                      f"No se pudo eliminar la ejecución {run_id}: HTTP {error.code}"
-                  ) from error
-
-          print(f"Ejecuciones fallidas/canceladas NOVA eliminadas: {deleted}")
-          print(f"Ya no existían: {already_gone}")
-          print(f"Ejecuciones exitosas preservadas: {preserved_success}")
-          print(f"Ejecuciones activas/en cola preservadas: {preserved_active}")
-          print("No se eliminó ninguna ejecución exitosa ni la ejecución actual.")
-          PY
+          {
+            echo "## NOVAOS native desktop build"
+            echo "- Revision: $GITHUB_SHA"
+            if [[ -s output/NOVA-AIO-Edition.iso ]]; then
+              echo "- ISO size: $(stat -c '%s' output/NOVA-AIO-Edition.iso) bytes"
+              echo "- SHA-256: $(sha256sum output/NOVA-AIO-Edition.iso | cut -d' ' -f1)"
+            else
+              echo "- ISO: not produced"
+            fi
+            if [[ -s "$RUNNER_TEMP/nova-live-report.txt" ]]; then
+              cat "$RUNNER_TEMP/nova-live-report.txt"
+            fi
+            if [[ -s output/build.log ]]; then
+              echo "### Last 80 build log lines"
+              tail -n 80 output/build.log
+            fi
+            echo "### Validation boundary"
+            echo "CI validates the ISO structure and Live filesystem only; graphical login and real hardware behavior must be tested manually on the target HP before installation."
+          } >> "$GITHUB_STEP_SUMMARY"

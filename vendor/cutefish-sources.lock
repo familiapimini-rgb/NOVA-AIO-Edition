@@ -1,0 +1,12 @@
+# Upstream source revisions used by NOVA Desktop.
+# Revisions are pinned; the build never follows mutable main during an ISO build.
+cutefish-toolkit 99bbba3763f9ea76dceecdacebfa909d8fdab2d2
+cutefish-framework 14c7d5788a48930bf980d84164bdf9721f379e33
+cutefish-core a4c62455ff628dda79d6650bae7be2eddce05099
+cutefish-compositor 1c0a07717e147d625dcd5cc7014a6af329006dcd
+filemanager badb9725fb219f1ed4a6ccc642e05a160a037524
+icons 79e92537a2c67d7023db9fd9395b36f09de18218
+wallpapers d0e37fb7e9a6498b0d5f31c51a7df3facbae15c9
+settings 922afd633dbe938203535475b744b501fee6d25a
+xdg-desktop-portal-cutefish 19765bcce46880e36a8cfb6b7bdcc6bd09076b59
+# icons source: https://github.com/cutefishos/icons
