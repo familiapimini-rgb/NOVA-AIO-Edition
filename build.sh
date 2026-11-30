@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# NOVAOS CI: the ISO is publishable only after static inspection and a real QEMU desktop login.
 set -Eeuo pipefail
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
