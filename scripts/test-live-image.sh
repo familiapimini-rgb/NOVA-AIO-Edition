@@ -65,6 +65,7 @@ required=(
   usr/share/doc/novaos/cutefish-compositor-source-commit.txt
   usr/share/doc/novaos/Cutefish-compositor-BSD-3-Clause.txt
   usr/share/doc/novaos/Cutefish-source-notice.txt
+  usr/share/doc/novaos/session-startup-timeouts.txt
 )
 for path in "${required[@]}"; do
   [[ -s "$ROOT/$path" ]] || { echo "Falta en Live image: $path" >&2; exit 1; }
@@ -118,6 +119,20 @@ grep -q 'cutefish-compositor.cutefish-upstream' "$ROOT/var/lib/dpkg/diversions" 
 }
 [[ "$(cat "$ROOT/usr/share/doc/novaos/cutefish-compositor-source-commit.txt")" == "1c0a07717e147d625dcd5cc7014a6af329006dcd" ]] || {
   echo "La revisión fuente del compositor NOVA no coincide." >&2
+  exit 1
+}
+TIMEOUT_REPORT="$ROOT/usr/share/doc/novaos/session-startup-timeouts.txt"
+grep -Fqx 'Compositor readiness timeout: 150000 ms (upstream: 15000 ms)' "$TIMEOUT_REPORT" || {
+  echo "No se aplicó el límite de arranque del compositor para equipos lentos." >&2
+  exit 1
+}
+grep -Fqx 'VT/session takeover timeout: 150000 ms (upstream: 10000 ms)' "$TIMEOUT_REPORT" || {
+  echo "No se aplicó el límite de toma de VT del gestor de inicio." >&2
+  exit 1
+}
+DM_HELPER_REL="$(sed -n 's#^Display-manager helper: /##p' "$TIMEOUT_REPORT")"
+[[ -n "$DM_HELPER_REL" && -x "$ROOT/$DM_HELPER_REL" ]] || {
+  echo "No se encontró el helper del gestor de inicio recompilado." >&2
   exit 1
 }
 
@@ -186,6 +201,7 @@ REPORT="${NOVA_QA_REPORT:-$TMP/nova-live-report.txt}"
   echo "NOVA apps: Finder, Browser, Settings, Terminal, Update and Hardware Report"
   echo "Wallpapers: river, coast, lake, dunes, waterfall and alpine lake"
   echo "Patched compositor source commit: 1c0a07717e147d625dcd5cc7014a6af329006dcd"
+  echo "Cutefish startup limits: compositor 150s; display-manager VT takeover 150s"
   echo "ISO structure, boot catalog, SquashFS, package, session, permissions and desktop files: PASS"
   echo "VM graphical login: tested separately by scripts/test-boot-qemu.sh"
   echo "Physical HP Ryzen/Vega compatibility: not tested in CI"
