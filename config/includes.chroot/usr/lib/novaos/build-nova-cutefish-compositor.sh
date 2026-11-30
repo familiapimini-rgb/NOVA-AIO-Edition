@@ -137,6 +137,7 @@ Cutefish core source: $CORE_COMMIT
 Compositor readiness timeout: 150000 ms (upstream: 15000 ms)
 Cutefish display manager source: $DM_COMMIT
 VT/session takeover timeout: 150000 ms (upstream: 10000 ms)
+Display-manager helper: $DM_HELPER_PATH
 Only the two timeout constants are changed; compositor exits still fail immediately.
 EOF
 
