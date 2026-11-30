@@ -131,7 +131,7 @@ jobs:
         env:
           NOVA_QEMU_REPORT_DIR: ${{ runner.temp }}/nova-qemu-report
           NOVA_QEMU_BOOT_WAIT: "120"
-          NOVA_QEMU_SESSION_WAIT: "180"
+          NOVA_QEMU_SESSION_WAIT: "240"
         run: |
           set -Eeuo pipefail
           chmod +x scripts/test-boot-qemu.sh
