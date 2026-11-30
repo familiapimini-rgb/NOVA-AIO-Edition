@@ -107,6 +107,9 @@ jobs:
               test -s output/NOVA-AIO-Edition.iso.sha256
               (cd output && sha256sum --check NOVA-AIO-Edition.iso.sha256)
             '
+          # The privileged build container leaves output files owned by root.
+          # Restore runner ownership before split/release steps on the host.
+          sudo chown -R "$(id -u):$(id -g)" output
 
       - name: Install ISO inspection and QEMU graphical test tools
         run: |
