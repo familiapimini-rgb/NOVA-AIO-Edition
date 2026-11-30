@@ -2,7 +2,7 @@
 
 NOVAOS es un sistema GNU/Linux derivado de Debian 13 Trixie amd64. Debian aporta kernel, controladores, firmware, bibliotecas y servicios base. NOVA integra el sistema, la identidad visual, las aplicaciones, la actualización, el diagnóstico y una experiencia de escritorio propia.
 
-El escritorio se construye sobre el código abierto del compositor y shell de Cutefish, **con personalización NOVA en el propio código y configuración**. No es XFCE con un tema ni un montaje de Plank/Picom. La referencia visual combina el lenguaje de macOS (barra de menús, dock, cristal, ventanas, launcher, Finder-like, login con reloj grande) y la interacción nativa de Cutefish.
+El escritorio se construye como un **fork del código fuente de Cutefish**, recompilado con modificaciones NOVA en C++ y configuración. No es XFCE con un tema ni Cutefish sin cambios. La meta es una réplica visual y funcional de macOS con identidad propia NOVA; los nombres internos/API de Cutefish se conservan donde los servicios los necesitan.
 
 NOVAOS no distribuye el código, el logotipo, los fondos propietarios ni Safari de Apple. En Linux, el navegador se llama **NOVA Browser** y usa Chromium; la interfaz y los recursos visuales son propios.
 
@@ -26,7 +26,7 @@ NOVAOS no distribuye el código, el logotipo, los fondos propietarios ni Safari 
 - Launcher de Cutefish en pantalla completa con búsqueda.
 - Gestor de ventanas/compositor Wayland Cutefish con animaciones, sombras y esquinas continuas.
 - Centro de control y ajustes Cutefish integrados y renombrados en la experiencia NOVA.
-- Pantalla de acceso y bloqueo nativa del compositor: fecha, reloj central de 84 pt, avatar, usuario y contraseña.
+- Pantalla de acceso y bloqueo modificada en el código C++ AuthScreen: wordmark NOVA, fecha, reloj central de 96 pt, avatar, usuario y campo `Contraseña`.
 - El fondo de login y bloqueo sigue el wallpaper de la cuenta.
 - Sonido original NOVA al iniciar sesión y splash Plymouth NOVAOS.
 
@@ -49,21 +49,22 @@ La base mantiene firmware amplio AMD/Intel/NVIDIA/Nouveau, microcódigo Intel/AM
 
 La ISO es amd64 para equipos Intel/AMD de 64 bits. No se garantiza compatibilidad universal: cada GPU, Wi-Fi, cámara, suspensión y periférico requiere prueba en el equipo real.
 
-## NOVA compositor — personalización del código Cutefish
+## NOVA Desktop — fork del código Cutefish
 
 El build descarga una revisión fijada del código abierto `cutefish-compositor`, aplica parches NOVA comprobados y lo compila contra las bibliotecas Cutefish de Debian 13. La revisión queda escrita en `/usr/share/doc/novaos/cutefish-compositor-source-commit.txt`.
 
-Parches NOVA aplicados:
-- Barra superior más alta y tipografía más grande.
-- Desenfoque de cristal en la superficie completa de la barra.
-- Dock por defecto flotante, con glass tint 0.72, base de 60 px, magnificación 104 px e Intelligent Hide.
-- Icono propio NOVA en el menú superior izquierdo y etiquetas del menú de sistema en español.
+Parches NOVA aplicados directamente al código fuente:
+- AuthScreen C++ con wordmark NOVA, reloj de 96 pt y prompt en español.
+- Barra de 42 px, tipografía de 13 pt, reloj de estado de 17 pt y blur de cristal en toda su superficie.
+- Dock flotante, tint 0.72, base 60 px, magnificación 104 px e Intelligent Hide.
+- Icono propio NOVA y menú de sistema en español.
+- Sesión visible `NOVA Desktop` (`nova.desktop` / `nova-session`) con entorno `NOVA:Cutefish`.
 
-La pantalla de autenticación de Cutefish ya proporciona reloj y fecha grandes, avatar y campo de contraseña. Los avisos y licencias del compositor upstream se conservan en `/usr/share/doc/cutefish-compositor/copyright` y en `/usr/share/doc/novaos`.
+El Launchpad y algunas aplicaciones aún parten de componentes Cutefish: su rediseño completo forma parte del trabajo pendiente de la réplica. Los avisos/licencias upstream se conservan en `/usr/share/doc/cutefish-compositor/copyright` y en `/usr/share/doc/novaos`.
 
 ## Estado de la versión
 
-La rama `architecture/novaos-own-shell` está construyendo la primera ISO de escritorio NOVA personalizado. La ISO Cutefish anterior #115 tuvo un login loop y **no debe instalarse**. La nueva rama cambia el gestor/sesión Live a Cutefish DM nativo, configura login con clave (sin autologin) y añade inspección de paquetes, archivos, sesión, dock, wallpapers y compositor parcheado.
+La rama `architecture/novaos-own-shell` construye el fork del shell NOVA. La compilación #288 produjo una ISO de diagnóstico, pero la prueba gráfica QEMU falló después de enviar la contraseña; **no está aprobada para instalación**. La nueva identidad de sesión y los parches de AuthScreen deben validarse otra vez en VM y en el HP real antes de declarar NOVAOS 1.0.0 terminado.
 
 Un build correcto o una revisión estática no demuestra por sí sola el inicio gráfico. Antes de declarar una versión estable faltan:
 1. build CI completo con el compositor NOVA parcheado;

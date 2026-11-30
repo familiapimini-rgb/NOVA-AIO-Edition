@@ -285,6 +285,40 @@ new = """    const auto geometry = m_window->geometry();
     ui::RectF plate = {0, 0, double(geometry.width()), double(geometry.height())};
 """
 replace("src/shell/menubar/menu_bar_window.cpp", old, new)
+# NOVAOS 1.0.0 AuthScreen fork: modify the login C++ before compositor compilation.
+replace(
+    "src/auth/auth_view.h",
+    "    RaisedLabel *m_date = nullptr;",
+    "    RaisedLabel *m_brand = nullptr;\n    RaisedLabel *m_date = nullptr;",
+)
+replace(
+    "src/auth/auth_view.cpp",
+    "    m_date = addChild<RaisedLabel>(20, 600, kWhite, kBlack.withAlpha(0.3));",
+    """    m_brand = addChild<RaisedLabel>(15, 600, kWhite, kBlack.withAlpha(0.35));
+    m_brand->setText("NOVAOS");
+    m_brand->setLetterSpacing(2.8);
+    m_date = addChild<RaisedLabel>(20, 600, kWhite, kBlack.withAlpha(0.3));""",
+)
+replace(
+    "src/auth/auth_view.cpp",
+    "    m_time = addChild<RaisedLabel>(84, 600, kWhite, kBlack.withAlpha(0.3));",
+    "    m_time = addChild<RaisedLabel>(96, 600, kWhite, kBlack.withAlpha(0.3));",
+)
+replace(
+    "src/auth/auth_view.cpp",
+    'm_password->setPlaceholder(tr("Enter Password"));',
+    'm_password->setPlaceholder(tr("Contraseña"));',
+    expected=2,
+)
+replace(
+    "src/auth/auth_view.cpp",
+    "    const double height = geometry().height;\n    const ui::SizeF date = m_date->sizeHint();",
+    """    const double height = geometry().height;
+    const ui::SizeF brand = m_brand->sizeHint();
+    m_brand->setGeometry({40, 32, brand.width, brand.height});
+    const ui::SizeF date = m_date->sizeHint();""",
+)
+print("NOVA AuthScreen patch: wordmark, 96pt clock, Spanish password prompt.");
 print("NOVA compositor patches applied to pinned upstream revision.")
 PY
 
@@ -321,9 +355,21 @@ Source commit is recorded in cutefish-compositor-source-commit.txt.
 The upstream BSD-3-Clause license is included in Cutefish-compositor-BSD-3-Clause.txt.
 Third-party notices, including the pointer-acceleration component, remain in
 /usr/share/doc/cutefish-compositor/copyright as supplied by the Debian package.
-NOVA changes: 17pt top-right clock, 42px top bar with full-width glass blur,
-60px floating dock, intelligent edge hiding, 104px magnification and 0.72 glass tint.
+NOVA changes: 17pt status clock, 42px full-width glass menu bar, 60px floating dock,
+intelligent edge hiding, 104px magnification, 0.72 glass tint and modified AuthScreen.
 EOF
+
+cat > /usr/share/doc/novaos/novaos-cutefish-patches.txt <<'EOF_NOVA_PATCHES'
+NOVAOS 1.0.0 — source changes applied to pinned Cutefish code
+Compositor source: 1c0a07717e147d625dcd5cc7014a6af329006dcd
+AuthScreen: NOVAOS wordmark, 96pt centered clock, Spanish password prompt.
+Menu bar: 42px high, 13pt labels, 17pt status clock, full-width glass blur,
+  NOVA menu icon and Spanish system actions.
+Dock: 60px base icons, 104px magnification, floating glass, intelligent hide,
+  default tint 0.72.
+Session startup: 150s compositor-ready and VT-takeover budgets for slow hardware.
+Upstream API and process names are retained only where Cutefish components require them.
+EOF_NOVA_PATCHES
 
 # Remove only build tools installed for this build. Runtime Cutefish libraries remain.
 apt-get purge -y "${BUILD_PACKAGES[@]}" || true

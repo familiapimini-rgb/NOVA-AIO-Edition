@@ -1,9 +1,9 @@
 # Arquitectura de NOVAOS — Debian 13 + Cutefish personalizado como NOVA Desktop
 
 **Producto:** NOVAOS, distribución GNU/Linux propia basada en Debian 13 Trixie amd64.  
-**Experiencia:** escritorio NOVA inspirado en macOS y Cutefish.  
-**Base gráfica:** código abierto del compositor y shell Cutefish, parcheado y configurado por NOVA.  
-**Estado:** rama de integración y primer candidato de prueba; todavía requiere pruebas CI, VM y hardware real.
+**Experiencia:** NOVA Desktop, una réplica visual/funcional de macOS construida como fork del shell Cutefish.  
+**Base gráfica:** código fuente Cutefish fijado y recompilado con parches propios de NOVA; Debian aporta el sistema base.  
+**Estado:** fork en desarrollo. La ISO #288 aún falló la prueba gráfica en VM; no es una versión 1.0.0 terminada ni aprobada para instalación.
 
 ## 1. Definición del producto
 
@@ -22,21 +22,20 @@ La meta es una experiencia visual y funcional muy cercana a macOS + Cutefish, ma
 
 ### Dock
 - Dock centrado, flotante y translúcido, con blur real.
-- Base 56 px, magnificación hasta 96 px, Intelligent Hide y márgenes 12 px.
-- Glass tint 0.34, minimizados disponibles y separación visual limpia.
+- Base 60 px, magnificación hasta 104 px, Intelligent Hide y márgenes 12 px.
+- Glass tint 0.72, minimizados disponibles y separación visual limpia.
 - No instalar Plank ni Picom.
 
 ### Login / Lock
-- Cutefish DM y la pantalla de autenticación del compositor, con sesión Wayland nativa.
-- La pantalla de autenticación de Cutefish incluye fecha, reloj centrado de 84 pt, avatar y contraseña; el fondo proviene del wallpaper del usuario.
+- Cutefish DM aporta autenticación/gestión VT, pero la sesión visible es `NOVA Desktop` (`nova.desktop` y `nova-session`).
+- El AuthScreen C++ está modificado para NOVA: wordmark, reloj centrado de 96 pt, fecha, avatar y prompt `Contraseña`; usa el wallpaper de la cuenta.
 - No activar autologin en el Live: el usuario debe ver y probar la pantalla de acceso.
 - En Live: usuario `nova`, contraseña `live`. En el sistema instalado, utilizar la contraseña establecida durante la instalación.
 
 ### Apps
-- Finder: Cutefish File Manager, presentado como NOVA Finder.
-- Browser: Chromium en Wayland, presentado como NOVA Browser; no es Safari.
-- Settings: Cutefish Settings bajo la marca NOVA.
-- Terminal: Cutefish Terminal bajo la marca NOVA.
+- NOVA Finder, Browser, Settings y Terminal tienen accesos e iconos propios; sus implementaciones todavía parten de Cutefish/Chromium y se irán bifurcando por componentes.
+- NOVA Launcher: usa actualmente la base Cutefish Launchpad; su rediseño completo está pendiente, no se debe anunciar como terminado.
+- Browser: Chromium en Wayland; no es Safari.
 - NOVA Update, NOVA Hardware Report y Cutefish Installer.
 - Sonido de inicio y Plymouth originales de NOVA.
 
@@ -45,17 +44,21 @@ La meta es una experiencia visual y funcional muy cercana a macOS + Cutefish, ma
 La build fija el commit del repositorio público `cutefishos/cutefish-compositor`:
 `1c0a07717e147d625dcd5cc7014a6af329006dcd`.
 
+NOVAOS no pretende distribuir Cutefish con otro nombre. Los binarios internos conservan nombres/API upstream donde otros servicios dependen de ellos, pero la sesión, AuthScreen, barra, dock, menú e identidad visual se modifican antes de compilar.
+
 Durante la fase chroot:
 1. instala las dependencias de compilación necesarias;
 2. descarga la revisión fijada por HTTPS;
 3. verifica que los puntos de parche esperados existan exactamente una vez;
 4. aumenta altura y tipografía de la barra;
 5. aplica blur a la superficie completa de la barra superior;
-6. deja el dock flotante, con auto-hide inteligente, glass tint 0.34 y magnificación 96;
-7. sustituye el icono de cuenta de la barra por el icono NOVA y localiza el menú del sistema;
-8. compila e instala el compositor personalizado;
-9. conserva el binario upstream desviado para recuperación y registra commit/licencias;
-10. purga las herramientas de compilación para no cargarlas en el sistema final.
+6. modifica el dock a flotante, con auto-hide inteligente, glass tint 0.72 y magnificación 104;
+7. modifica AuthScreen en C++: wordmark NOVA, reloj 96 pt y prompt en español;
+8. sustituye el icono de cuenta de la barra por el icono NOVA y localiza el menú;
+9. crea la sesión visible `NOVA Desktop` con `nova-session` y entorno `NOVA:Cutefish`;
+10. compila e instala el compositor personalizado;
+11. conserva el binario upstream desviado para recuperación y registra commit/licencias/parches;
+12. purga las herramientas de compilación para no cargarlas en el sistema final.
 
 La revisión upstream y las licencias se documentan en `/usr/share/doc/novaos`. Los avisos de terceros siguen en `/usr/share/doc/cutefish-compositor/copyright`.
 
@@ -79,11 +82,11 @@ La ISO debe:
 - ser híbrida BIOS/UEFI;
 - caber en 3.500.000.000 bytes para la USB Kingston de 4 GB;
 - pasar checksum, SquashFS, política de paquetes y verificaciones de archivos;
-- contener Cutefish DM, Cutefish Wayland session, compositor parcheado, dock, menú, launcher, login, apps NOVA y fondos;
+- contener `NOVA Desktop` (`nova.desktop`), `nova-session`, Cutefish DM como backend de autenticación, compositor parcheado, dock, menú, launcher, AuthScreen, apps y fondos NOVA;
 - excluir XFCE, Plank, Picom, LightDM, Calamares, labwc y greetd;
 - mostrar un login con clave, sin autologin.
 
-No marcar como terminado hasta que:
+No marcar la réplica NOVAOS 1.0.0 como terminada hasta que:
 1. la build CI compile y verifique el compositor personalizado;
 2. la sesión gráfica entre sin login loop en VM;
 3. exista captura real de login y escritorio;

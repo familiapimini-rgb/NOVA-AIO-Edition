@@ -11,10 +11,32 @@ getent passwd cutefish-greeter >/dev/null || {
     --gecos "NOVA login screen" --quiet cutefish-greeter
 }
 
-# Use the actual Cutefish login/session hand-off, not a second display manager.
+# NOVA Desktop is a real session fork. Preserve Cutefish internal API names only
+# where the runtime requires them; the visible session and environment belong to NOVA.
+test -x /usr/bin/cutefish-wayland-session
+cp -f /usr/bin/cutefish-wayland-session /usr/bin/nova-session
+sed -i \
+  -e 's/XDG_CURRENT_DESKTOP=Cutefish/XDG_CURRENT_DESKTOP=NOVA:Cutefish/' \
+  -e 's/XDG_SESSION_DESKTOP=Cutefish/XDG_SESSION_DESKTOP=NOVA/' \
+  -e 's/DESKTOP_SESSION=Cutefish/DESKTOP_SESSION=nova/' \
+  /usr/bin/nova-session
+chmod 0755 /usr/bin/nova-session
+
+cat > /usr/share/wayland-sessions/nova.desktop <<'EOF_NOVA_SESSION'
+[Desktop Entry]
+Name=NOVA Desktop
+Comment=NOVAOS 1.0.0 — Liquid Glass desktop
+Exec=/usr/bin/nova-session
+TryExec=/usr/bin/cutefish-compositor
+Type=Application
+DesktopNames=NOVA;Cutefish;
+EOF_NOVA_SESSION
+rm -f /usr/share/wayland-sessions/cutefish-wayland.desktop
+
+# Cutefish DM handles authentication/VT switching; NOVA owns the session ID.
 cat > /etc/cutefish-dm.conf <<'EOF_DM'
 [Session]
-Default=cutefish-wayland
+Default=nova
 [Greeter]
 Vt=1
 [Daemon]
@@ -180,15 +202,11 @@ for name in (
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 PY
 
-# The session remains technically compatible with Cutefish while presenting NOVAOS.
-if [[ -f /usr/share/wayland-sessions/cutefish-wayland.desktop ]]; then
-  sed -i 's/^Name=.*/Name=NOVAOS Desktop/' /usr/share/wayland-sessions/cutefish-wayland.desktop
-  sed -i 's/^Comment=.*/Comment=NOVAOS Wayland desktop session/' /usr/share/wayland-sessions/cutefish-wayland.desktop
-fi
+# The NOVA session descriptor is installed above; do not expose a parallel upstream session.
 
 # Startup sound is original NOVA audio and runs in the actual Cutefish session.
 if [[ -f /etc/xdg/autostart/nova-startup-sound.desktop ]]; then
-  sed -i 's/^OnlyShowIn=.*/OnlyShowIn=Cutefish;/' /etc/xdg/autostart/nova-startup-sound.desktop
+  sed -i 's/^OnlyShowIn=.*/OnlyShowIn=NOVA;Cutefish;/' /etc/xdg/autostart/nova-startup-sound.desktop
 fi
 # Remove first-run code belonging to the old XFCE/Plank prototype.
 rm -f /etc/xdg/autostart/nova-desktop-first-run.desktop
@@ -205,4 +223,4 @@ chmod 0755 /usr/lib/novaos/build-nova-cutefish-compositor.sh
 apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb
 
-echo "NOVAOS: Cutefish native compositor, glass dock, app menu, wallpaper, login and NOVA apps configured."
+echo "NOVAOS 1.0.0: NOVA Desktop session, NOVA-patched Cutefish AuthScreen/compositor, glass dock, menu, wallpapers and apps configured."

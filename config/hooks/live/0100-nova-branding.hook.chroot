@@ -3,18 +3,18 @@ set -Eeuo pipefail
 
 install -d -m 0755 /usr/share/novaos /usr/share/applications
 cat > /etc/novaos-release <<'EOF'
-NOVAOS 1.0
+NOVAOS 1.0.0
 Base: Debian 13 Trixie
-Desktop: NOVAOS experience built on the open-source Cutefish compositor and shell
+Desktop: NOVA Desktop 1.0.0 — source-modified Cutefish Wayland shell
 Architecture: amd64
 EOF
 cat > /usr/share/novaos/release <<'EOF'
 NOVAOS — Debian 13 Trixie
-Desktop: NOVAOS / Cutefish native Wayland compositor and shell
-Dock: floating glass, magnification, intelligent auto-hide
-Top bar: global application menus, status controls and clock
-Launcher: native Cutefish launcher
-Login/lock: native Cutefish compositor and Cutefish DM
+Desktop: NOVAOS 1.0.0 / NOVA-patched Cutefish Wayland compositor and shell
+Dock: NOVA Glass floating dock, magnification and intelligent auto-hide
+Top bar: NOVA menu, global app menus, status controls and clock
+Launcher: Cutefish Launchpad base integrated into NOVA (full redesign pending)
+Login/lock: NOVA-patched AuthScreen on Cutefish DM runtime
 File manager: NOVA Finder (Cutefish File Manager)
 Browser: NOVA Browser (Chromium)
 Installer: Cutefish Installer

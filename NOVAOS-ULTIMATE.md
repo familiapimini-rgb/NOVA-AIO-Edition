@@ -1,3 +1,9 @@
+# NOVAOS ULTIMATE — especificación histórica del prototipo XFCE
+
+> **DOCUMENTO LEGADO — NO DEFINE NOVAOS 1.0.0.**
+> Sus referencias a XFCE/XFWM, LightDM, Plank y Picom pertenecen a una etapa anterior del prototipo.
+> La arquitectura vigente es [ARQUITECTURA-NOVAOS-OWN-SHELL.md](ARQUITECTURA-NOVAOS-OWN-SHELL.md), que define el fork del shell Cutefish con identidad NOVA.
+
 # NOVAOS ULTIMATE
 ## Especificación maestra, arquitectura y criterios de aceptación
 
@@ -5,7 +11,7 @@
 **Edición objetivo:** ULTIMATE  
 **Base técnica:** Debian 13 Trixie, amd64, XFCE/XFWM, LightDM, Plank y Picom  
 **Referencia visual:** macOS 27 Golden Gate / Liquid Glass  
-**Documento maestro:** esta especificación reúne los criterios funcionales y visuales solicitados para NOVAOS. Los archivos ejecutables permanecen separados por función para que el sistema sea mantenible, verificable y seguro.
+**Documento maestro histórico:** no usar esta especificación como arquitectura vigente. Los criterios visuales macOS permanecen como referencia, pero la implementación actual se documenta en `ARQUITECTURA-NOVAOS-OWN-SHELL.md`.
 
 ---
 

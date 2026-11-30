@@ -37,10 +37,11 @@ required=(
   usr/bin/cutefish-dm
   usr/bin/cutefish-session
   usr/bin/cutefish-wayland-session
+  usr/bin/nova-session
   usr/bin/cutefish-filemanager
   usr/bin/cutefish-settings
   usr/bin/cutefish-terminal
-  usr/share/wayland-sessions/cutefish-wayland.desktop
+  usr/share/wayland-sessions/nova.desktop
   usr/share/applications/nova-finder.desktop
   usr/share/applications/nova-browser.desktop
   usr/share/applications/nova-settings.desktop
@@ -66,6 +67,7 @@ required=(
   usr/share/doc/novaos/Cutefish-compositor-BSD-3-Clause.txt
   usr/share/doc/novaos/Cutefish-source-notice.txt
   usr/share/doc/novaos/session-startup-timeouts.txt
+  usr/share/doc/novaos/novaos-cutefish-patches.txt
 )
 for path in "${required[@]}"; do
   [[ -s "$ROOT/$path" ]] || { echo "Falta en Live image: $path" >&2; exit 1; }
@@ -77,6 +79,7 @@ for executable in \
   usr/bin/cutefish-dm \
   usr/bin/cutefish-session \
   usr/bin/cutefish-wayland-session \
+  usr/bin/nova-session \
   usr/bin/cutefish-filemanager \
   usr/bin/cutefish-settings \
   usr/bin/cutefish-terminal \
@@ -85,13 +88,18 @@ for executable in \
   [[ -x "$ROOT/$executable" ]] || { echo "No es ejecutable en la ISO: $executable" >&2; exit 1; }
 done
 
-SESSION="$ROOT/usr/share/wayland-sessions/cutefish-wayland.desktop"
-grep -Fqx 'Name=NOVAOS Desktop' "$SESSION"
-grep -Fqx 'Exec=/usr/bin/cutefish-wayland-session' "$SESSION"
+SESSION="$ROOT/usr/share/wayland-sessions/nova.desktop"
+grep -Fqx 'Name=NOVA Desktop' "$SESSION"
+grep -Fqx 'Exec=/usr/bin/nova-session' "$SESSION"
 grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' "$SESSION"
-grep -Fq 'export XDG_CURRENT_DESKTOP=Cutefish' "$ROOT/usr/bin/cutefish-wayland-session"
+grep -Fqx 'DesktopNames=NOVA;Cutefish;' "$SESSION"
+grep -Fq 'export XDG_CURRENT_DESKTOP=NOVA:Cutefish' "$ROOT/usr/bin/nova-session"
+grep -Fq 'export XDG_SESSION_DESKTOP=NOVA' "$ROOT/usr/bin/nova-session"
+grep -Fq 'export DESKTOP_SESSION=nova' "$ROOT/usr/bin/nova-session"
+bash -n "$ROOT/usr/bin/nova-session"
+[[ ! -e "$ROOT/usr/share/wayland-sessions/cutefish-wayland.desktop" ]]
 if command -v desktop-file-validate >/dev/null 2>&1; then desktop-file-validate "$SESSION"; fi
-grep -Fqx 'Default=cutefish-wayland' "$ROOT/etc/cutefish-dm.conf"
+grep -Fqx 'Default=nova' "$ROOT/etc/cutefish-dm.conf"
 grep -Fqx 'GlassTint=0.72' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -Fqx 'MagnifiedIconSize=104' "$ROOT/etc/skel/.config/cutefish/shell.conf"
 grep -Fqx 'IconSize=60' "$ROOT/etc/skel/.config/cutefish/shell.conf"
@@ -100,6 +108,7 @@ grep -Fqx 'Wallpaper=/usr/share/backgrounds/cutefishos/novaos/nova-river.png' "$
 grep -Fqx 'ExecStart=/usr/lib/novaos/qemu-session-marker' "$ROOT/etc/systemd/system/nova-qemu-session-marker.service"
 grep -Fqx 'PathExists=/tmp/novaos-desktop-ready' "$ROOT/etc/systemd/system/nova-qemu-session-marker.path"
 grep -Fqx 'Exec=/usr/lib/nova-aio/startup-chime' "$ROOT/etc/xdg/autostart/nova-startup-sound.desktop"
+grep -Fqx 'OnlyShowIn=NOVA;Cutefish;' "$ROOT/etc/xdg/autostart/nova-startup-sound.desktop"
 grep -Fq 'ConditionKernelCommandLine=boot=live' "$ROOT/etc/systemd/system/nova-qemu-session-marker.service"
 
 if [[ -s "$ROOT/usr/share/applications/chromium.desktop" ]]; then
@@ -192,16 +201,17 @@ REPORT="${NOVA_QA_REPORT:-$TMP/nova-live-report.txt}"
   echo "ISO bytes: $SIZE"
   sha256sum "$ISO"
   echo "Base: Debian 13 Trixie amd64"
-  echo "Desktop: NOVAOS-customized Cutefish native Wayland compositor and shell"
+  echo "Desktop: NOVAOS 1.0.0 source-modified Cutefish Wayland shell"
   echo "Greeter: Cutefish DM; Live credentials nova/live; autologin disabled"
-  echo "Session: cutefish-wayland.desktop -> cutefish-wayland-session -> cutefish-session"
-  echo "Login/lock: native authentication view; 84pt time, 20pt date, 64px avatar and password"
+  echo "Session: nova.desktop -> nova-session -> Cutefish Wayland runtime (NOVA environment identity)"
+  echo "Login/lock: NOVA-patched AuthScreen; NOVA wordmark, 96pt clock, 20pt date, 64px avatar and Spanish password prompt"
   echo "Top bar: NOVA menu icon, global app menus, full-width glass blur, 42px; clock 17pt"
   echo "Dock: floating glass; tint 0.72; 60px base; 104px magnification; intelligent auto-hide"
   echo "NOVA apps: Finder, Browser, Settings, Terminal, Update and Hardware Report"
   echo "Wallpapers: river, coast, lake, dunes, waterfall and alpine lake"
   echo "Patched compositor source commit: 1c0a07717e147d625dcd5cc7014a6af329006dcd"
   echo "Cutefish startup limits: compositor 150s; display-manager VT takeover 150s"
+  echo "NOVA source changes: AuthScreen C++, NOVA session identity, glass menu bar and dock; patch report included"
   echo "ISO structure, boot catalog, SquashFS, package, session, permissions and desktop files: PASS"
   echo "VM graphical login: tested separately by scripts/test-boot-qemu.sh"
   echo "Physical HP Ryzen/Vega compatibility: not tested in CI"

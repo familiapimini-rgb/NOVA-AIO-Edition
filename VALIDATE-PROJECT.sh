@@ -60,7 +60,7 @@ for package in xfce4 xfce4-session xfce4-panel xfwm4 plank picom lightdm \
     fail "legacy desktop package in package-list: $package"
   fi
 done
-(( FAIL == 0 )) && pass "Native Cutefish desktop policy; previous XFCE/labwc/greetd stack excluded"
+(( FAIL == 0 )) && pass "NOVA Desktop source fork; previous XFCE/labwc/greetd stack excluded"
 if grep -Eq "^[[:space:]]*cutefish-icons([[:space:]]|$)" "$PKG"; then fail "nonexistent cutefish-icons package must be built from source"; fi
 
 grep -Fq 'trixie-nightly main' config/archives/cutefish.list.chroot || fail "Cutefish repository line missing."
@@ -100,7 +100,9 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
 fi
 
 grep -Fq 'systemctl enable cutefish-dm.service' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Cutefish DM not enabled"
-grep -Fq 'Default=cutefish-wayland' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Cutefish Wayland default session not configured"
+grep -Fq 'Default=nova' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA Wayland default session not configured"
+grep -Fq 'Name=NOVA Desktop' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA Wayland session descriptor missing"
+grep -Fq 'XDG_CURRENT_DESKTOP=NOVA:Cutefish' config/hooks/live/0200-nova-desktop.hook.chroot || fail "NOVA session environment identity missing"
 grep -Fq 'GlassTint=0.72' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock glass tint not configured"
 grep -Fq 'MagnifiedIconSize=104' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock magnification not configured"
 grep -Fq 'Visibility=2' config/hooks/live/0200-nova-desktop.hook.chroot || fail "Dock intelligent hide not configured"
@@ -117,7 +119,10 @@ grep -Fq 'DM_COMMIT="36abaf4a7e44430b0c3306330d7f80baa55bc052"' config/includes.
 grep -Fq 'm_compositorProcess->start(kCompositor, m_waylandSocket, m_controlSocket, 150000,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Slow compositor readiness timeout patch is missing"
 grep -Fq 'static constexpr int kControlTimeoutMs = 150000;' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Slow display-manager takeover timeout patch is missing"
 grep -Fq 'm_date = addChild<RaisedLabel>(20,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA login date size invariant is missing"
-grep -Fq 'm_time = addChild<RaisedLabel>(84,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA login clock size invariant is missing"
+grep -Fq 'm_time = addChild<RaisedLabel>(96,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA login clock size invariant is missing"
+grep -Fq 'm_brand = addChild<RaisedLabel>(15,' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA AuthScreen wordmark patch is missing"
+grep -Fq 'm_password->setPlaceholder(tr("Contraseña"));' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA Spanish AuthScreen prompt patch is missing"
+grep -Fq 'novaos-cutefish-patches.txt' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "NOVA source patch report is missing"
 grep -Fq 'ICONS_COMMIT="79e92537a2c67d7023db9fd9395b36f09de18218"' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Pinned Cutefish icon theme build is missing"
 grep -Fq 'cutefishos/icons' vendor/cutefish-sources.lock || fail "Cutefish icon theme source is not pinned"
 grep -Fq 'dpkg-divert --local --rename --add' config/includes.chroot/usr/lib/novaos/build-nova-cutefish-compositor.sh || fail "Upstream compositor backup/diversion is missing"
@@ -127,7 +132,7 @@ grep -Fq 'required_configuration=(' config/hooks/live/0100-nova-branding.hook.ch
 grep -Fqx 'Exec=/usr/bin/cutefish-wayland-session' config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop || fail "Cutefish Wayland session Exec is missing"
 grep -Fqx 'TryExec=/usr/bin/cutefish-compositor' config/includes.chroot/usr/share/wayland-sessions/cutefish-wayland.desktop || fail "Cutefish Wayland session TryExec is missing"
 grep -Fq 'user-password=live' build.sh || fail "Live account password is not explicit"
-(( FAIL == 0 )) && pass "Dock glass, magnification, global menu, password greeter and NOVA wallpaper configured"
+(( FAIL == 0 )) && pass "NOVA source fork, NOVA session identity, AuthScreen, Dock Glass, global menu and wallpaper configured"
 
 if (( FAIL != 0 )); then
   echo "NOVAOS validation failed." >&2
