@@ -18,6 +18,7 @@ BUILD_PACKAGES=(
   libseat-dev libdrm-dev libgbm-dev libegl-dev libgles-dev
   libxkbcommon-dev libinput-dev libudev-dev libpam0g-dev
   libpipewire-0.3-dev libspa-0.2-dev libsystemd-dev
+  libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libva-dev libicu-dev
   libharfbuzz-dev libfreetype-dev libfontconfig-dev libicu-dev
   libxcb1-dev libxcb-composite0-dev libxcb-xfixes0-dev
   libxcb-shape0-dev libxcb-sync-dev
@@ -47,6 +48,97 @@ cmake --install "$ICONS_BUILD"
 install -m 0644 "$ICONS_SOURCE/LICENSE" \
   /usr/share/doc/novaos/Cutefish-icons-license.txt
 test -s /usr/share/icons/Cutefish/index.theme
+
+# Fix the two upstream startup budgets that make a healthy Wayland session
+# fall back to the greeter under software rendering / slow first boot.
+# The display manager otherwise gives the compositor only 10s to take VT2,
+# while cutefish-core kills its own compositor after 15s. Both budgets must
+# be raised together; a failed compositor still exits immediately.
+CORE_COMMIT="a4c62455ff628dda79d6650bae7be2eddce05099"
+CORE_ARCHIVE="$WORK/cutefish-core.tar.gz"
+CORE_SOURCE="$WORK/cutefish-core-source"
+CORE_BUILD="$WORK/cutefish-core-build"
+curl --fail --location --retry 3 --connect-timeout 20 \
+  "https://codeload.github.com/cutefishos/cutefish-core/tar.gz/$CORE_COMMIT" \
+  --output "$CORE_ARCHIVE"
+mkdir -p "$CORE_SOURCE"
+tar -xzf "$CORE_ARCHIVE" --strip-components=1 -C "$CORE_SOURCE"
+python3 - "$CORE_SOURCE/session/processmanager.cpp" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old = "m_compositorProcess->start(kCompositor, m_waylandSocket, m_controlSocket, 15000,"
+new = "m_compositorProcess->start(kCompositor, m_waylandSocket, m_controlSocket, 150000,"
+if source.count(old) != 1:
+    raise SystemExit("NOVA core timeout patch refused: expected exactly one upstream 15000ms compositor startup timeout.")
+path.write_text(source.replace(old, new, 1), encoding="utf-8")
+PY
+cmake -S "$CORE_SOURCE" -B "$CORE_BUILD" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF \
+  -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build "$CORE_BUILD" --target cutefish-session --parallel "$(nproc)"
+test -x "$CORE_BUILD/session/cutefish-session"
+install -m 0755 "$CORE_BUILD/session/cutefish-session" /usr/bin/cutefish-session
+test -x /usr/bin/cutefish-session
+
+DM_COMMIT="36abaf4a7e44430b0c3306330d7f80baa55bc052"
+DM_ARCHIVE="$WORK/cutefish-dm.tar.gz"
+DM_SOURCE="$WORK/cutefish-dm-source"
+DM_BUILD="$WORK/cutefish-dm-build"
+curl --fail --location --retry 3 --connect-timeout 20 \
+  "https://codeload.github.com/cutefishos/cutefish-dm/tar.gz/$DM_COMMIT" \
+  --output "$DM_ARCHIVE"
+mkdir -p "$DM_SOURCE"
+tar -xzf "$DM_ARCHIVE" --strip-components=1 -C "$DM_SOURCE"
+python3 - "$DM_SOURCE/daemon/daemon.cpp" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old = "static constexpr int kControlTimeoutMs = 10000;"
+new = "static constexpr int kControlTimeoutMs = 150000;"
+if source.count(old) != 1:
+    raise SystemExit("NOVA display-manager timeout patch refused: expected exactly one upstream 10000ms VT takeover timeout.")
+path.write_text(source.replace(old, new, 1), encoding="utf-8")
+PY
+
+# Preserve the helper's existing Debian package location: the patched DM
+# binary is compiled with that exact absolute path and replaces only the
+# executable files, not the package-owned PAM or systemd configuration.
+DM_HELPER_PATH="$(dpkg-query -L cutefish-dm | awk '/\/cutefish-dm-helper$/ {print; exit}')"
+[[ -n "$DM_HELPER_PATH" && -x "$DM_HELPER_PATH" ]] || {
+  echo "NOVA: cannot identify the installed cutefish-dm-helper path." >&2
+  exit 6
+}
+DM_LIBEXECDIR="${DM_HELPER_PATH#/usr/}"
+DM_LIBEXECDIR="${DM_LIBEXECDIR%/cutefish-dm-helper}"
+cmake -S "$DM_SOURCE" -B "$DM_BUILD" -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_TESTING=OFF \
+  -DCMAKE_INSTALL_PREFIX=/usr \
+  -DCMAKE_INSTALL_LIBEXECDIR="$DM_LIBEXECDIR"
+cmake --build "$DM_BUILD" --target cutefish-dm cutefish-dm-helper --parallel "$(nproc)"
+test -x "$DM_BUILD/cutefish-dm"
+test -x "$DM_BUILD/cutefish-dm-helper"
+install -m 0755 "$DM_BUILD/cutefish-dm" /usr/bin/cutefish-dm
+install -m 0755 "$DM_BUILD/cutefish-dm-helper" "$DM_HELPER_PATH"
+test -x /usr/bin/cutefish-dm
+test -x "$DM_HELPER_PATH"
+
+install -m 0644 "$CORE_SOURCE/LICENSE" /usr/share/doc/novaos/Cutefish-core-BSD-3-Clause.txt
+install -m 0644 "$DM_SOURCE/LICENSE" /usr/share/doc/novaos/Cutefish-dm-BSD-3-Clause.txt
+cat > /usr/share/doc/novaos/session-startup-timeouts.txt <<EOF
+NOVAOS slow-start session fix (both upstream limits raised together)
+Cutefish core source: $CORE_COMMIT
+Compositor readiness timeout: 150000 ms (upstream: 15000 ms)
+Cutefish display manager source: $DM_COMMIT
+VT/session takeover timeout: 150000 ms (upstream: 10000 ms)
+Only the two timeout constants are changed; compositor exits still fail immediately.
+EOF
 
 URL="https://codeload.github.com/cutefishos/cutefish-compositor/tar.gz/$COMMIT"
 curl --fail --location --retry 3 --connect-timeout 20 "$URL" --output "$ARCHIVE"
