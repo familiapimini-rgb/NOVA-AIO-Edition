@@ -80,7 +80,7 @@ lb config \
     --iso-preparer 'NOVAOS Builder' \
     --iso-publisher 'NOVAOS Project — Debian derivative' \
     --iso-volume NOVAOS \
-    --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=novaos nouveau.atomic=1' \
+    --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=novaos nouveau.atomic=1 intel_iommu=on iommu.passthrough=0 lockdown=integrity sysctl.kernel.kexec_load_disabled=1 lsm=landlock,lockdown,yama,integrity,apparmor,bpf apparmor=1 module.sig_enforce=1' \
     2>&1 | tee -a "$LOG_FILE"
 log 'Construyendo el bootstrap limpio de Debian 13.'
 lb bootstrap 2>&1 | tee -a "$LOG_FILE"
