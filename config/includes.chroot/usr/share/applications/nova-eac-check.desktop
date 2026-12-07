@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Fortnite Compatibility Check
+Comment=Comprobar Secure Boot, TPM 2.0, IOMMU y los requisitos EAC Linux v2
+Exec=xfce4-terminal -e sudo /usr/local/sbin/nova-eac-check
+Icon=security-high
+Terminal=false
+Categories=System;Game;
