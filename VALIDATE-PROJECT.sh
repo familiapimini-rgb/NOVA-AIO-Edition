@@ -4,12 +4,12 @@ ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
 FAIL=0
 fail() { echo "FAIL: $*"; FAIL=1; }
 pass() { echo "PASS: $*"; }
-required=(build.sh install-nova-desktop.sh README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md config/package-lists/nova-aio.list.chroot config/archives/cutefish.list.chroot config/archives/cutefish.key.chroot config/hooks/live/0100-nova-branding.hook.chroot config/hooks/live/0200-nova-desktop.hook.chroot config/includes.chroot/usr/lib/live/config/0086-cutefish-dm config/includes.chroot/usr/lib/nova-aio/generate-assets.py config/includes.chroot/usr/lib/nova-aio/nova-hardware-report config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py config/includes.chroot/usr/share/applications/nova-finder.desktop config/includes.chroot/usr/share/applications/nova-settings.desktop config/includes.chroot/usr/share/applications/nova-update.desktop config/includes.chroot/usr/share/applications/nova-hardware-report.desktop config/includes.chroot/etc/skel/Desktop/Instalar-NOVA.desktop config/includes.chroot/etc/novaos-release scripts/test-live-image.sh .github/workflows/novaos-pipeline.yml)
+required=(build.sh install-nova-desktop.sh README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md config/package-lists/nova-aio.list.chroot config/archives/cutefish.list.chroot config/archives/cutefish.key.chroot config/hooks/live/0100-nova-branding.hook.chroot config/hooks/live/0200-nova-desktop.hook.chroot config/includes.chroot/usr/lib/live/config/0086-cutefish-dm config/includes.chroot/usr/lib/nova-aio/generate-assets.py config/includes.chroot/usr/lib/nova-aio/nova-hardware-report config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py config/includes.chroot/usr/share/applications/nova-finder.desktop config/includes.chroot/usr/share/applications/nova-settings.desktop config/includes.chroot/usr/share/applications/nova-update.desktop config/includes.chroot/usr/share/applications/nova-hardware-report.desktop config/includes.chroot/usr/share/applications/nova-fortnite-launcher.desktop config/includes.chroot/usr/share/applications/nova-eac-check.desktop config/includes.chroot/usr/local/sbin/nova-eac-check config/includes.chroot/etc/default/grub.d/99-nova-fortnite-eac.cfg config/includes.chroot/etc/sysctl.d/99-nova-fortnite-eac.conf config/includes.chroot/etc/skel/Desktop/Instalar-NOVA.desktop config/includes.chroot/etc/novaos-release scripts/test-live-image.sh .github/workflows/novaos-pipeline.yml)
 for item in "${required[@]}"; do [[ -s "$ROOT/$item" ]] || fail "Falta: $item"; done
 (( FAIL == 0 )) && pass "Estructura del proyecto NOVAOS Cutefish"
 
 PKG="$ROOT/config/package-lists/nova-aio.list.chroot"
-for pkg in cutefish-desktop cutefish-installer xwayland live-boot live-config network-manager pipewire-audio pipewire-pulse wireplumber firmware-amd-graphics firmware-linux-nonfree amd64-microcode intel-microcode mesa-vulkan-drivers grub-efi-amd64-bin grub-pc-bin squashfs-tools zram-tools firefox-esr; do
+for pkg in cutefish-desktop cutefish-installer xwayland live-boot live-config network-manager pipewire-audio pipewire-pulse wireplumber firmware-amd-graphics firmware-linux-nonfree amd64-microcode intel-microcode mesa-vulkan-drivers grub-efi-amd64-bin grub-efi-amd64-signed shim-signed mokutil tpm2-tools apparmor firmware-mediatek firmware-sof-signed alsa-ucm-conf alsa-topology-conf grub-pc-bin squashfs-tools zram-tools firefox-esr; do
   grep -Eq "^[[:space:]]*$pkg([[:space:]]|$)" "$PKG" || fail "Falta paquete obligatorio: $pkg"
 done
 for pkg in xfce4 xfce4-panel xfwm4 plank picom lightdm lightdm-gtk-greeter calamares nemo; do
@@ -22,7 +22,7 @@ fingerprint="$(gpg --show-keys --with-colons "$ROOT/config/archives/cutefish.key
 [[ "$fingerprint" == 5F527F0CB9764BA0AF99BAE5F4A430BC9E1091A7 ]] || fail "Huella GPG Cutefish inesperada."
 (( FAIL == 0 )) && pass "Repositorio firmado Cutefish verificado"
 
-for script in "$ROOT/build.sh" "$ROOT/install-nova-desktop.sh" "$ROOT/config/hooks/live/"*.hook.chroot "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report"; do
+for script in "$ROOT/build.sh" "$ROOT/install-nova-desktop.sh" "$ROOT/config/hooks/live/"*.hook.chroot "$ROOT/config/includes.chroot/usr/lib/nova-aio/nova-hardware-report" "$ROOT/config/includes.chroot/usr/local/sbin/nova-eac-check"; do
   [[ -f "$script" ]] || continue
   bash -n "$script" || fail "Sintaxis Bash inválida en $script"
 done
@@ -50,7 +50,21 @@ grep -Eq '^Exec=cutefish-settings$' "$ROOT/config/includes.chroot/usr/share/appl
 grep -Eq '^Exec=cutefish-terminal -e ' "$ROOT/config/includes.chroot/usr/share/applications/nova-hardware-report.desktop" || fail "Informe no usa Cutefish Terminal."
 grep -Fq 'nouveau.atomic=1' "$ROOT/build.sh" || fail "Falta modesetting atómico Nouveau."
 grep -Fq 'Cutefish Desktop' "$ROOT/config/includes.chroot/etc/novaos-release" || fail "Identidad NOVAOS incorrecta."
-(( FAIL == 0 )) && pass "Wayland, DM, autologin y apps integrados"
+
+for flag in intel_iommu=on iommu.passthrough=0 lockdown=integrity sysctl.kernel.kexec_load_disabled=1 apparmor=1 module.sig_enforce=1; do
+  grep -Fq "$flag" "$ROOT/build.sh" || fail "Falta parámetro EAC en el arranque Live: $flag"
+  grep -Fq "$flag" "$ROOT/config/includes.chroot/etc/default/grub.d/99-nova-fortnite-eac.cfg" || fail "Falta parámetro EAC en GRUB instalado: $flag"
+done
+grep -Fq 'lsm=landlock,lockdown,yama,integrity,apparmor,bpf' "$ROOT/build.sh" || fail "Falta BPF LSM en el arranque Live."
+grep -Fq 'lsm=landlock,lockdown,yama,integrity,apparmor,bpf' "$ROOT/config/includes.chroot/etc/default/grub.d/99-nova-fortnite-eac.cfg" || fail "Falta BPF LSM en GRUB instalado."
+grep -Fq 'kernel.kexec_load_disabled = 1' "$ROOT/config/includes.chroot/etc/sysctl.d/99-nova-fortnite-eac.conf" || fail "kexec no está deshabilitado de forma persistente."
+grep -Fq 'systemctl enable apparmor.service' "$ROOT/config/hooks/live/0200-nova-desktop.hook.chroot" || fail "AppArmor no se habilita en el arranque."
+grep -Fq 'firmware-mediatek' "$PKG" || fail "Falta firmware para MediaTek MT7902."
+grep -Fq 'firmware-sof-signed' "$PKG" || fail "Falta firmware Intel SOF."
+grep -Fq 'shim-signed' "$PKG" || fail "Falta shim firmado para Secure Boot."
+grep -Fq 'GRUB_PRELOAD_MODULES="tpm"' "$ROOT/config/includes.chroot/etc/default/grub.d/99-nova-fortnite-eac.cfg" || fail "Falta medición TPM desde GRUB."
+
+(( FAIL == 0 )) && pass "Wayland, DM, autologin, firmware y requisitos EAC Linux v2 integrados"
 [[ "$FAIL" -eq 0 ]] || { echo "VALIDACIÓN NOVAOS CUTefish FALLIDA."; exit 1; }
 echo "NOVAOS Cutefish: estructura, paquetes, llave, sintaxis y hooks OK."
 echo "El CI no sustituye las pruebas físicas."
