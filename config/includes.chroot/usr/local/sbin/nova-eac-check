@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -u
+FAIL=0
+pass(){ printf 'PASS  %s\n' "$1"; }
+fail(){ printf 'FAIL  %s\n' "$1"; FAIL=1; }
+note(){ printf 'INFO  %s\n' "$1"; }
+
+echo "NOVAOS — Fortnite / Easy Anti-Cheat Linux v2 readiness"
+echo "======================================================"
+
+if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled'; then
+  pass "UEFI Secure Boot está activado"
+else
+  fail "Secure Boot no está activado o mokutil no pudo verificarlo"
+fi
+
+if [[ -c /dev/tpmrm0 || -c /dev/tpm0 ]]; then
+  if command -v tpm2_getcap >/dev/null 2>&1 && tpm2_getcap properties-fixed >/dev/null 2>&1; then
+    pass "TPM 2.0 responde"
+  else
+    fail "Hay dispositivo TPM, pero tpm2-tools no pudo consultarlo"
+  fi
+else
+  fail "No se detecta /dev/tpm0 ni /dev/tpmrm0; activa Intel PTT/TPM en UEFI"
+fi
+
+CMDLINE="$(cat /proc/cmdline 2>/dev/null || true)"
+for flag in intel_iommu=on iommu.passthrough=0 lockdown=integrity sysctl.kernel.kexec_load_disabled=1 apparmor=1 module.sig_enforce=1; do
+  case " $CMDLINE " in
+    *" $flag "*) pass "Parámetro de kernel: $flag" ;;
+    *) fail "Falta parámetro de kernel: $flag" ;;
+  esac
+done
+
+case " $CMDLINE " in
+  *" lsm="*"bpf"*) pass "BPF LSM solicitado en el arranque" ;;
+  *) fail "La lista LSM del kernel no contiene bpf" ;;
+esac
+
+if [[ -r /sys/kernel/security/lockdown ]] && grep -q '\[integrity\]' /sys/kernel/security/lockdown; then
+  pass "Kernel lockdown en modo integrity"
+else
+  fail "Kernel lockdown no muestra integrity activo"
+fi
+
+if [[ -r /sys/kernel/security/lsm ]] && tr ',' '\n' < /sys/kernel/security/lsm | grep -qx bpf; then
+  pass "BPF Linux Security Module está activo"
+else
+  fail "BPF LSM no aparece activo en /sys/kernel/security/lsm"
+fi
+
+if [[ -r /proc/sys/kernel/kexec_load_disabled ]] && [[ "$(cat /proc/sys/kernel/kexec_load_disabled)" == "1" ]]; then
+  pass "kexec está deshabilitado"
+else
+  fail "kexec_load_disabled no vale 1"
+fi
+
+if [[ -r /proc/sys/kernel/module_sig_enforce ]] && [[ "$(cat /proc/sys/kernel/module_sig_enforce)" == "1" ]]; then
+  pass "La verificación de firmas de módulos está forzada"
+else
+  fail "module_sig_enforce no está activo"
+fi
+
+if [[ -d /sys/kernel/iommu_groups ]] && find /sys/kernel/iommu_groups -mindepth 1 -maxdepth 1 -type d -print -quit | grep -q .; then
+  pass "IOMMU creó grupos de dispositivos"
+else
+  fail "No hay grupos IOMMU; activa Intel VT-d en UEFI"
+fi
+
+if [[ -e /sys/firmware/efi ]]; then
+  pass "El sistema arrancó en modo UEFI"
+else
+  fail "El sistema no arrancó en modo UEFI"
+fi
+
+echo
+if (( FAIL == 0 )); then
+  echo "RESULTADO: requisitos locales EAC Linux v2 detectados."
+  echo "Esto no sustituye la validación de Epic ni garantiza FPS o compatibilidad permanente."
+else
+  echo "RESULTADO: faltan requisitos. Revisa los FAIL y la configuración UEFI."
+fi
+exit "$FAIL"
