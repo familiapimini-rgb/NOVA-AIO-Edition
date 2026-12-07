@@ -113,7 +113,9 @@ required = {
     "live-boot", "live-config", "cutefish-desktop", "cutefish-compositor",
     "cutefish-dm", "cutefish-filemanager", "cutefish-settings",
     "cutefish-terminal", "cutefish-installer", "xwayland",
-    "network-manager", "pipewire-pulse", "wireplumber",
+    "network-manager", "pipewire-pulse", "wireplumber", "apparmor", "shim-signed",
+    "grub-efi-amd64-signed", "mokutil", "tpm2-tools", "firmware-mediatek",
+    "firmware-sof-signed", "alsa-ucm-conf", "alsa-topology-conf",
     "mesa-vulkan-drivers", "firmware-amd-graphics",
     "grub-pc-bin", "grub-efi-amd64-bin", "squashfs-tools",
 }
@@ -142,6 +144,11 @@ parity_files = [
     "usr/share/applications/nova-settings.desktop",
     "usr/share/applications/nova-update.desktop",
     "usr/share/applications/nova-hardware-report.desktop",
+    "usr/share/applications/nova-fortnite-launcher.desktop",
+    "usr/share/applications/nova-eac-check.desktop",
+    "usr/local/sbin/nova-eac-check",
+    "etc/default/grub.d/99-nova-fortnite-eac.cfg",
+    "etc/sysctl.d/99-nova-fortnite-eac.conf",
     "usr/share/backgrounds/nova/nova-river.svg",
     "usr/share/backgrounds/nova/nova-coast.svg",
     "usr/share/backgrounds/nova/nova-waterfall.svg",
@@ -214,6 +221,30 @@ else:
         fail("El commit de origen de la ISO no coincide: " + actual)
     else:
         passed("ISO ligada al commit exacto: " + actual)
+
+eac_grub = rootfs / "etc/default/grub.d/99-nova-fortnite-eac.cfg"
+eac_sysctl = rootfs / "etc/sysctl.d/99-nova-fortnite-eac.conf"
+if eac_grub.is_file() and eac_sysctl.is_file():
+    grub_text = eac_grub.read_text(errors="replace")
+    for flag in ("intel_iommu=on", "iommu.passthrough=0", "lockdown=integrity",
+                 "sysctl.kernel.kexec_load_disabled=1", "module.sig_enforce=1",
+                 "lsm=landlock,lockdown,yama,integrity,apparmor,bpf"):
+        if flag not in grub_text:
+            fail("Falta ajuste EAC de GRUB: " + flag)
+    if 'GRUB_PRELOAD_MODULES="tpm"' not in grub_text:
+        fail("Falta módulo TPM en GRUB para measured boot.")
+    if "kernel.kexec_load_disabled = 1" not in eac_sysctl.read_text(errors="replace"):
+        fail("kexec no está bloqueado en sysctl persistente.")
+    else:
+        passed("EAC Linux v2: IOMMU, lockdown, kexec, BPF LSM, firmas y TPM configurados")
+else:
+    fail("Faltan los archivos de configuración EAC Linux v2.")
+
+eac_checker = rootfs / "usr/local/sbin/nova-eac-check"
+if eac_checker.is_file() and eac_checker.stat().st_mode & 0o111:
+    passed("NOVA Fortnite EAC readiness checker está instalado")
+else:
+    fail("Falta el comprobador ejecutable de Fortnite EAC.")
 
 if failures:
     print(f"\nCUTefish LIVE PARITY FAILED: {len(failures)} problema(s).")
