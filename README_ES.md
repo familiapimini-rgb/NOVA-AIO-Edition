@@ -28,6 +28,39 @@ Se conserva ZRAM zstd con un porcentaje inicial del 50 % y sincronización horar
 
 La ISO se limita a 3.500.000.000 bytes para que pueda escribirse en la memoria USB Kingston de 4 GB. La publicación se bloquea si supera ese límite.
 
+## Fortnite en Linux (beta) — Easy Anti-Cheat v2
+
+Esta rama añade la configuración de plataforma para Fortnite mediante el Epic Games Launcher oficial y Proton. No incluye un cliente nativo de Fortnite.
+
+### Requisitos del portátil antes de jugar
+
+En el firmware ASUS/UEFI, arranca en modo UEFI (no Legacy/CSM) y activa:
+
+- **Secure Boot** con las claves estándar de Microsoft/Debian, sin borrar las claves de fábrica.
+- **Intel PTT / TPM 2.0**.
+- **Intel VT-d** (IOMMU).
+
+NOVAOS utiliza el kernel Debian firmado, shim firmado por Microsoft y GRUB/kernel firmados por Debian. El arranque Live y el sistema instalado aplican IOMMU, kernel lockdown en modo integrity, kexec deshabilitado, BPF LSM y verificación de firmas de módulos.
+
+Después de arrancar NOVAOS, ejecuta:
+
+```bash
+sudo /usr/local/sbin/nova-eac-check
+```
+
+El comprobador muestra qué condición de Secure Boot, TPM, IOMMU o kernel falta. No puede activar funciones deshabilitadas en el firmware; eso se hace desde UEFI.
+
+### Instalar Fortnite
+
+1. Abre el acceso **Epic Games Launcher — Fortnite** del escritorio o entra en https://launcher.epicgames.com/.
+2. Descarga e instala la versión oficial para Debian/Linux e inicia sesión.
+3. Instala Fortnite desde el launcher. Cuando el juego solicite instalar el servicio EAC Linux, acepta y sigue el asistente.
+4. Reinicia si el instalador o la guía oficial lo solicita y vuelve a ejecutar el comprobador NOVA.
+
+Fortnite para Linux está en beta desde el 2 de diciembre de 2026. El juego de Windows se ejecuta mediante Proton. Los torneos todavía no están habilitados en Linux. La configuración de NOVA prepara los requisitos técnicos publicados por Epic, pero no representa certificación de Epic ni una prueba de juego en este portátil.
+
+El firmware de Wi-Fi MediaTek MT7902, Intel SOF y los perfiles ALSA se mantienen incluidos en esta base para conservar la conectividad y el audio del ASUS X1502VA.
+
 ## Instalación
 
 La ISO Live utiliza **Cutefish Installer**. El acceso Instalar NOVAOS abre su instalador nativo; no se usa Calamares. Antes de instalar, inicia el modo Live y comprueba vídeo, Wi-Fi, audio, cámara, Bluetooth, USB, suspensión y el comportamiento de Cutefish.
