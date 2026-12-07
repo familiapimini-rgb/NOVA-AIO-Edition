@@ -240,6 +240,19 @@ if eac_grub.is_file() and eac_sysctl.is_file():
 else:
     fail("Faltan los archivos de configuración EAC Linux v2.")
 
+kernel_configs = sorted((rootfs / "boot").glob("config-*"))
+if not kernel_configs:
+    fail("No se encontró la configuración del kernel instalado.")
+else:
+    config_text = "\\n".join(p.read_text(errors="replace") for p in kernel_configs)
+    for option in ("CONFIG_BPF_LSM=y", "CONFIG_SECURITY_LOCKDOWN_LSM=y",
+                    "CONFIG_SECURITY_APPARMOR=y", "CONFIG_TCG_TPM=y",
+                    "CONFIG_INTEL_IOMMU=y"):
+        if option not in config_text:
+            fail("El kernel Debian no declara la opción requerida para EAC: " + option)
+    else:
+        passed("Kernel Debian incluye BPF LSM, lockdown, AppArmor, TPM e Intel IOMMU")
+
 eac_checker = rootfs / "usr/local/sbin/nova-eac-check"
 if eac_checker.is_file() and eac_checker.stat().st_mode & 0o111:
     passed("NOVA Fortnite EAC readiness checker está instalado")
