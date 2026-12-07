@@ -245,11 +245,12 @@ if not kernel_configs:
     fail("No se encontró la configuración del kernel instalado.")
 else:
     config_text = "\\n".join(p.read_text(errors="replace") for p in kernel_configs)
-    for option in ("CONFIG_BPF_LSM=y", "CONFIG_SECURITY_LOCKDOWN_LSM=y",
-                    "CONFIG_SECURITY_APPARMOR=y", "CONFIG_TCG_TPM=y",
-                    "CONFIG_INTEL_IOMMU=y"):
-        if option not in config_text:
-            fail("El kernel Debian no declara la opción requerida para EAC: " + option)
+    required_kernel_options = ("CONFIG_BPF_LSM=y", "CONFIG_SECURITY_LOCKDOWN_LSM=y",
+                                "CONFIG_SECURITY_APPARMOR=y", "CONFIG_TCG_TPM=y",
+                                "CONFIG_INTEL_IOMMU=y")
+    missing_kernel_options = [option for option in required_kernel_options if option not in config_text]
+    if missing_kernel_options:
+        fail("Opciones del kernel ausentes para EAC: " + ", ".join(missing_kernel_options))
     else:
         passed("Kernel Debian incluye BPF LSM, lockdown, AppArmor, TPM e Intel IOMMU")
 
