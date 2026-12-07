@@ -2,9 +2,11 @@
 set -Eeuo pipefail
 systemctl enable cutefish-dm.service
 systemctl enable systemd-timesyncd.service
+systemctl enable apparmor.service
 install -d -m 0755 /usr/lib/live/config /usr/share/backgrounds/nova \
     /usr/share/backgrounds/NOVA /usr/share/nova-aio /etc/skel/Desktop
 chmod 0755 /usr/lib/live/config/0086-cutefish-dm
+chmod 0755 /usr/local/sbin/nova-eac-check
 chmod 0755 /usr/lib/nova-aio/nova-hardware-report
 chmod 0755 /usr/lib/nova-aio/novaos-update-manager.py
 chmod 0755 /usr/lib/nova-aio/nova-about.py
