@@ -3,7 +3,7 @@ name: NOVAOS — Cutefish Wayland, Build, Verify and Publish ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fortnite-eac-nova-aio]
     paths:
       - 'build.sh'
       - 'install-nova-desktop.sh'
@@ -129,7 +129,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish Cutefish ISO only after automated Live verification
-        if: success() && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        if: success() && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fortnite-eac-nova-aio')))
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -154,15 +154,20 @@ jobs:
             TAG="novaos-cutefish-pr-$PR_NUMBER-run-$RUN_NUMBER-$RUN_ATTEMPT"
             TITLE="NOVAOS Cutefish test ISO — PR #$PR_NUMBER, build #$RUN_NUMBER"
           else
-            TAG="novaos-cutefish-build-$RUN_NUMBER-$RUN_ATTEMPT"
-            TITLE="NOVAOS Cutefish verified Live ISO #$RUN_NUMBER"
+            if [[ "$GITHUB_REF" == "refs/heads/fortnite-eac-nova-aio" ]]; then
+              TAG="novaos-fortnite-eac-build-$RUN_NUMBER-$RUN_ATTEMPT"
+              TITLE="NOVAOS Fortnite EAC Linux v2 ISO #$RUN_NUMBER"
+            else
+              TAG="novaos-cutefish-build-$RUN_NUMBER-$RUN_ATTEMPT"
+              TITLE="NOVAOS Cutefish verified Live ISO #$RUN_NUMBER"
+            fi
           fi
 
           gh release create "$TAG" "$ISO" "$CHECKSUM" "$REPORT" \
             --repo "$GH_REPO" \
             --target "$SOURCE_SHA" \
             --title "$TITLE" \
-            --notes "NOVAOS Debian 13 amd64 candidate using the native Cutefish Wayland desktop and Cutefish Installer. Source commit: $SOURCE_SHA. Automated ISO, BIOS/UEFI, Live package, Cutefish session, and installer checks passed. Physical boot, peripherals, graphics and performance still require tests on real computers. Actions run: $RUN_URL" \
+            --notes "NOVAOS Debian 13 amd64 candidate using the native Cutefish Wayland desktop and Cutefish Installer. Source commit: $SOURCE_SHA. This branch adds Debian-signed shim/GRUB/kernel boot, TPM measured-boot preparation, Secure Boot, Intel IOMMU, kernel lockdown, kexec disablement, BPF LSM, MediaTek MT7902 firmware, and Intel SOF/ALSA profiles for Fortnite EAC Linux v2. Automated ISO and static checks must pass; firmware settings and Fortnite still require tests on the target laptop. Actions run: $RUN_URL" \
             --prerelease
 
           echo "## NOVAOS Cutefish test ISO published" >> "$GITHUB_STEP_SUMMARY"
