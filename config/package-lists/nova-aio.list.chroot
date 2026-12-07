@@ -114,6 +114,8 @@ grub2-common
 grub-efi-amd64-bin
 grub-efi-amd64-signed
 shim-signed
+mokutil
+tpm2-tools
 grub-pc-bin
 efibootmgr
 os-prober
