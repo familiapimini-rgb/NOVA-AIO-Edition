@@ -124,17 +124,11 @@ if [[ ! -s "$ISO_SQUASHFS" ]] || ! cmp -s "$SQUASHFS_SOURCE" "$ISO_SQUASHFS"; th
 fi
 
 # Debian squashfs-tools 4.6.1 has no "unsquashfs -t" switch.
-# A full extraction forces every compressed data block to be read and decompressed.
-SOURCE_VERIFY_DIR="$VERIFY_DIR/source-root"
-ISO_VERIFY_DIR="$VERIFY_DIR/iso-root"
-mkdir -p "$SOURCE_VERIFY_DIR" "$ISO_VERIFY_DIR"
-unsquashfs -no-progress -d "$SOURCE_VERIFY_DIR" "$SQUASHFS_SOURCE" 2>&1 | tee -a "$LOG_FILE"
+# The ISO copy is byte-identical to the build source; fully extract it once to
+# force every compressed block to be read/decompressed without duplicating 4+ GB.
+ISO_VERIFY_DIR="$VERIFY_DIR/rootfs"
+mkdir -p "$ISO_VERIFY_DIR"
 unsquashfs -no-progress -d "$ISO_VERIFY_DIR" "$ISO_SQUASHFS" 2>&1 | tee -a "$LOG_FILE"
-if ! diff -qr "$SOURCE_VERIFY_DIR" "$ISO_VERIFY_DIR" >> "$LOG_FILE" 2>&1; then
-    echo "ERROR: el contenido extraído del SquashFS de la ISO difiere del original." | tee -a "$LOG_FILE" >&2
-    exit 25
-fi
-rm -rf -- "$SOURCE_VERIFY_DIR" "$ISO_VERIFY_DIR"
 
 # Confirm the live installer, network stack, EAC checker and MT7902 firmware survived packaging.
 for required_path in \
@@ -147,11 +141,12 @@ for required_path in \
     usr/bin/nm-applet \
     usr/lib/firmware/mediatek/WIFI_MT7902_patch_mcu_1_1_hdr.bin \
     usr/lib/firmware/mediatek/WIFI_RAM_CODE_MT7902_1.bin; do
-    if ! unsquashfs -cat "$ISO_SQUASHFS" "$required_path" >/dev/null 2>&1; then
+    if [[ ! -e "$ISO_VERIFY_DIR/$required_path" ]]; then
         echo "ERROR: falta en SquashFS el archivo requerido: $required_path" | tee -a "$LOG_FILE" >&2
         exit 24
     fi
 done
+rm -rf -- "$ISO_VERIFY_DIR"
 
 (
     cd "$OUTPUT_DIR"
