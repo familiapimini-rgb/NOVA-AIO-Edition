@@ -1,0 +1,4 @@
+# Keep the MediaTek-compatible Debian backports kernel and firmware current.
+Package: linux-image-amd64 linux-image-*-amd64 firmware-intel-graphics firmware-intel-sound firmware-mediatek firmware-misc-nonfree
+Pin: release n=trixie-backports
+Pin-Priority: 501
