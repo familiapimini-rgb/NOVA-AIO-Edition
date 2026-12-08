@@ -3,10 +3,14 @@ set -uo pipefail
 
 pass=0
 fail=0
-warn=0
+info=0
 ok(){ printf 'PASS  %s\n' "$1"; pass=$((pass+1)); }
 bad(){ printf 'FAIL  %s\n' "$1"; fail=$((fail+1)); }
-note(){ printf 'INFO  %s\n' "$1"; warn=$((warn+1)); }
+note(){ printf 'INFO  %s\n' "$1"; info=$((info+1)); }
+
+has_cmdline_arg() {
+  grep -Eq "(^| )${1}( |$)" /proc/cmdline
+}
 
 echo "NOVA — Diagnóstico local EAC Linux v2"
 echo "Equipo: $(uname -a)"
@@ -15,13 +19,22 @@ echo
 if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled'; then
   ok "UEFI Secure Boot habilitado"
 else
-  bad "Secure Boot no aparece habilitado"
+  bad "Secure Boot no aparece habilitado; actívalo en UEFI"
 fi
 
-if [[ -c /dev/tpmrm0 ]] && command -v tpm2_getcap >/dev/null 2>&1 && tpm2_getcap properties-fixed >/dev/null 2>&1; then
-  ok "TPM 2.0 responde"
+TPM_VERSION=""
+for version_file in /sys/class/tpm/tpm*/tpm_version_major; do
+  if [[ -r "$version_file" ]]; then
+    TPM_VERSION="$(cat "$version_file" 2>/dev/null || true)"
+    [[ "$TPM_VERSION" == "2" ]] && break
+  fi
+done
+if [[ "$TPM_VERSION" == "2" ]] && [[ -c /dev/tpmrm0 || -c /dev/tpm0 ]]; then
+  ok "TPM 2.0 detectado en el hardware"
+elif command -v tpm2_getcap >/dev/null 2>&1 && tpm2_getcap properties-fixed >/dev/null 2>&1; then
+  ok "TPM 2.0 responde a comandos"
 else
-  bad "TPM 2.0 no está disponible o no responde"
+  bad "TPM 2.0 no está disponible; revisa PTT/fTPM en UEFI"
 fi
 
 if [[ -s /sys/kernel/security/tpm0/binary_bios_measurements || -s /sys/kernel/security/tpm/binary_bios_measurements ]]; then
@@ -30,13 +43,28 @@ else
   bad "No se ve el registro de arranque medido TPM"
 fi
 
-if grep -qw 'intel_iommu=on' /proc/cmdline &&
-   grep -qw 'iommu.passthrough=0' /proc/cmdline &&
+CPU_VENDOR="$(awk -F': ' '/^vendor_id[[:space:]]*:/ {print $2; exit}' /proc/cpuinfo)"
+case "$CPU_VENDOR" in
+  GenuineIntel)
+    IOMMU_ARG="intel_iommu=on"
+    IOMMU_NAME="Intel VT-d"
+    ;;
+  AuthenticAMD)
+    IOMMU_ARG="amd_iommu=on"
+    IOMMU_NAME="AMD-Vi"
+    ;;
+  *)
+    IOMMU_ARG=""
+    IOMMU_NAME="IOMMU del fabricante"
+    ;;
+esac
+if [[ -n "$IOMMU_ARG" ]] && has_cmdline_arg "$IOMMU_ARG" &&
+   has_cmdline_arg "iommu.passthrough=0" &&
    [[ -d /sys/kernel/iommu_groups ]] &&
    find /sys/kernel/iommu_groups -mindepth 1 -maxdepth 1 -type d -print -quit 2>/dev/null | grep -q .; then
-  ok "Intel VT-d / IOMMU activo, passthrough deshabilitado"
+  ok "$IOMMU_NAME activo, passthrough deshabilitado"
 else
-  bad "IOMMU no está activo; revisa VT-d en UEFI y la línea de arranque"
+  bad "$IOMMU_NAME no está activo; habilítalo en UEFI y confirma los parámetros del kernel"
 fi
 
 if grep -q '\[integrity\]' /sys/kernel/security/lockdown 2>/dev/null; then
@@ -52,34 +80,50 @@ else
 fi
 
 if grep -qw bpf /sys/kernel/security/lsm 2>/dev/null; then
-  ok "BPF LSM cargado"
+  ok "BPF LSM cargado y activo"
 else
-  bad "BPF LSM no aparece activo"
+  bad "BPF LSM no aparece activo; revisa lsm= en la línea de arranque"
 fi
 
 sig=""
 [[ -r /sys/module/module/parameters/sig_enforce ]] && sig="$(cat /sys/module/module/parameters/sig_enforce 2>/dev/null || true)"
-if grep -qw 'module.sig_enforce=1' /proc/cmdline && [[ "$sig" =~ ^(Y|1)$ ]]; then
+if has_cmdline_arg "module.sig_enforce=1" && [[ "$sig" =~ ^(Y|1)$ ]]; then
   ok "Verificación de firmas de módulos forzada"
 else
   bad "La verificación de firmas de módulos no está forzada"
 fi
 
-kernel="/boot/vmlinuz-$(uname -r)"
-if command -v sbverify >/dev/null 2>&1 && [[ -s "$kernel" ]] && sbverify --list "$kernel" >/dev/null 2>&1; then
-  ok "El archivo del kernel contiene una firma PE verificable"
+# Installed systems and Live sessions place the signed kernel in different paths.
+kernel_candidates=(
+  "/boot/vmlinuz-$(uname -r)"
+  "/run/live/medium/live/vmlinuz"
+  "/lib/live/mount/medium/live/vmlinuz"
+  "/live/vmlinuz"
+)
+kernel_verified=0
+if command -v sbverify >/dev/null 2>&1; then
+  for kernel in "${kernel_candidates[@]}"; do
+    if [[ -s "$kernel" ]] && sbverify --list "$kernel" >/dev/null 2>&1; then
+      kernel_verified=1
+      break
+    fi
+  done
+fi
+if [[ "$kernel_verified" -eq 1 ]]; then
+  ok "Se encontró una copia del kernel en uso con firma PE verificable"
 else
-  bad "No se pudo verificar la firma PE del kernel en /boot"
+  note "No se encontró una copia del kernel en una ruta verificable; en Live puede estar cargado desde otro punto. No se marca como aprobado."
 fi
 
 if command -v aa-status >/dev/null 2>&1 && aa-status --enabled >/dev/null 2>&1; then
   ok "AppArmor activo (refuerzo adicional)"
 else
-  note "AppArmor no está activo; no sustituye los requisitos EAC"
+  note "AppArmor no está activo; es refuerzo adicional, no sustituye los requisitos EAC"
 fi
 
 echo
-printf 'Resultado local: %s PASS, %s FAIL, %s INFO\n' "$pass" "$fail" "$warn"
-echo "Este diagnóstico no valida la cadena de confianza UEFI ni certifica aceptación de Epic."
-echo "Epic Games Launcher/EAC realiza sus propias comprobaciones al iniciar Fortnite."
+printf 'Resultado local: %s PASS, %s FAIL, %s INFO\n' "$pass" "$fail" "$info"
+echo "Este diagnóstico no puede certificar el reconocimiento de la clave de firma por Epic."
+echo "EAC Linux v2 requiere una clave de Secure Boot que Epic reconozca y puede rechazar distribuciones no validadas."
+echo "La beta de Fortnite y el reconocimiento de NOVA deben confirmarse con Epic en el hardware UEFI real."
 [[ "$fail" -eq 0 ]]
