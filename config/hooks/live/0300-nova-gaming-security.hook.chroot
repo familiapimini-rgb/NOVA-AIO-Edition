@@ -56,19 +56,76 @@ if [ "$SIGNED_KERNEL" -ne 1 ]; then
 fi
 
 # MT7902 usa el driver PCIe mt7921e del kernel principal desde Linux 7.1.
-KERNEL_PACKAGE_VERSION="$(dpkg-query -W -f='%{Version}' linux-image-amd64 2>/dev/null || true)"
+KERNEL_PACKAGE_VERSION="$(dpkg-query -W -f='${Version}' linux-image-amd64 2>/dev/null || true)"
 if [ -z "$KERNEL_PACKAGE_VERSION" ] || ! dpkg --compare-versions "$KERNEL_PACKAGE_VERSION" ge "7.1"; then
   echo "ERROR: se requiere kernel Debian >= 7.1 para MediaTek MT7902." >&2
   exit 1
 fi
-if ! grep -Eq '^CONFIG_MT7921E=(m|y)$' "$KERNEL_CONFIG"; then
+KERNEL_RELEASE="${KERNEL_CONFIG##*/config-}"
+if ! grep -Eq '^CONFIG_MT7921E=(m|y)
+# Signed UEFI chain must be installed explicitly because APT recommendations are disabled.
+for package in grub-efi-amd64-signed shim-signed; do
+  package_status="$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)"
+  if [ "$package_status" != "install ok installed" ]; then
+    echo "ERROR: falta el paquete firmado requerido: $package" >&2
+    exit 1
+  fi
+done
+for required_file in \
+  /etc/calamares/modules/bootloader.conf \
+  /etc/default/grub.d/99-nova-gaming.cfg \
+  /etc/sysctl.d/90-nova-eac.conf; do
+  if [ ! -s "$required_file" ]; then
+    echo "ERROR: falta configuración EAC persistente: $required_file" >&2
+    exit 1
+  fi
+done
+
+# Habilita los servicios nativos de seguridad, energía y gestión térmica.
+systemctl enable apparmor.service 2>/dev/null || true
+systemctl enable thermald.service 2>/dev/null || true
+systemctl enable power-profiles-daemon.service 2>/dev/null || true
+systemctl enable nova-asus-control.service
+chmod 0755 /usr/bin/nova-eac-check /usr/bin/nova-epic-setup
+chmod 0755 /usr/bin/nova-asus-control /usr/lib/nova-aio/nova-asus-control.py
+
+# Registra exactamente lo que fue comprobado en la construcción.
+install -d -m 0755 /usr/share/nova-aio
+cat > /usr/share/nova-aio/gaming-security.txt <<'EOF'
+NOVA Gaming profile:
+- Debian 13 Trixie amd64
+- Signed Debian kernel from trixie-backports
+- Secure Boot live and installed boot chains use Debian-signed shim and GRUB packages\n- Calamares passes EAC kernel parameters to the installed GRUB configuration\n- Installed GRUB keeps IOMMU, lockdown, BPF LSM and module signature enforcement enabled\n- systemd-sysctl disables kexec_load on installed systems
+- TPM 2.0, measured boot, Intel VT-d / AMD-Vi IOMMU
+- Lockdown integrity, kexec disabled and BPF LSM requested at boot
+- Intel graphics/audio and MediaTek MT7902 Wi-Fi firmware
+- In-tree mt7921e kernel driver and MT7902 firmware checked during build
+- NOVA ASUS Control uses ACPI profiles, Intel RAPL when writable, thermald and fwupd
+Epic acceptance still requires a physical UEFI test. This ISO is not certified by Epic.
+EOF
+
+echo "NOVA: kernel, EAC checks, MT7902 firmware and ASUS tools installed."
+ "$KERNEL_CONFIG"; then
   echo "ERROR: el kernel no incluye el driver PCIe mt7921e para MT7902." >&2
   exit 1
 fi
-if ! find /usr/lib/firmware/mediatek -maxdepth 1 -type f -iname '*MT7902*' -print -quit 2>/dev/null | grep -q .; then
-  echo "ERROR: falta firmware MediaTek MT7902 de Trixie Backports." >&2
+if ! modinfo -k "$KERNEL_RELEASE" -F alias mt7921e 2>/dev/null | grep -Eiq 'v000014C3d00007902'; then
+  echo "ERROR: mt7921e no declara el PCI ID 14c3:7902 en el kernel $KERNEL_RELEASE." >&2
   exit 1
 fi
+for firmware in \
+  WIFI_MT7902_patch_mcu_1_1_hdr.bin \
+  WIFI_RAM_CODE_MT7902_1.bin; do
+  if [ ! -s "/usr/lib/firmware/mediatek/$firmware" ]; then
+    echo "ERROR: falta el firmware Wi-Fi MT7902: $firmware." >&2
+    exit 1
+  fi
+done
+
+# Ensure the in-tree driver is present at startup and NetworkManager is started in Live.
+install -d -m 0755 /etc/modules-load.d
+printf '%s\\n' 'mt7921e' > /etc/modules-load.d/nova-mt7902.conf
+systemctl enable NetworkManager.service 2>/dev/null || true
 
 # Signed UEFI chain must be installed explicitly because APT recommendations are disabled.
 for package in grub-efi-amd64-signed shim-signed; do
