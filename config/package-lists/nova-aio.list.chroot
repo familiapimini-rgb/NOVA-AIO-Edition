@@ -42,6 +42,13 @@ network-manager-gnome
 wpasupplicant
 udisks2
 
+# Intel / ASUS X1502VA + AMD Vega / firmware y microcode
+firmware-intel-graphics
+firmware-intel-sound
+firmware-sof-signed
+firmware-mediatek
+firmware-misc-nonfree
+intel-microcode
 # AMD Vega / Mesa / firmware de red
 firmware-linux-free
 firmware-amd-graphics
@@ -108,3 +115,17 @@ parted
 dosfstools
 ntfs-3g
 btrfs-progs
+
+# Secure Boot / TPM 2.0 / diagnóstico EAC Linux v2
+mokutil
+tpm2-tools
+sbsigntool
+apparmor
+apparmor-utils
+bpftool
+kexec-tools
+pciutils
+usbutils
+rfkill
+iw
+alsa-utils
