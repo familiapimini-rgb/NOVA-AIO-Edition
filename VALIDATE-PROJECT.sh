@@ -7,6 +7,9 @@ required=(
   build.sh install-nova-desktop.sh nova-debug.sh
   README_ES.md ESPECIFICACIONES.md BUILD-AND-TEST-STATUS.md
   config/package-lists/nova-aio.list.chroot
+  config/includes.chroot/etc/calamares/modules/bootloader.conf
+  config/includes.chroot/etc/default/grub.d/99-nova-gaming.cfg
+  config/includes.chroot/etc/sysctl.d/90-nova-eac.conf
   config/hooks/live/0100-nova-branding.hook.chroot
   config/hooks/live/0200-nova-desktop.hook.chroot
   config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile
@@ -101,7 +104,7 @@ for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
 done
 
 # Gaming profile requirements and explicit no-bloat guard.
-for pkg in firmware-intel-graphics firmware-intel-sound firmware-sof-signed firmware-mediatek firmware-misc-nonfree intel-microcode mokutil tpm2-tools sbsigntool apparmor bpftool kexec-tools pciutils usbutils rfkill iw alsa-utils steam-devices; do
+for pkg in firmware-intel-graphics firmware-intel-sound firmware-sof-signed firmware-mediatek firmware-misc-nonfree intel-microcode mokutil tpm2-tools sbsigntool apparmor bpftool kexec-tools pciutils usbutils rfkill iw alsa-utils steam-devices grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
     echo "FALTA PAQUETE GAMING: $pkg"
     FAIL=1
@@ -135,7 +138,7 @@ if ! grep -Fq 'intel_iommu=on' "$ROOT/build.sh" || ! grep -Fq 'amd_iommu=on' "$R
    ! grep -Fq 'iommu.passthrough=0' "$ROOT/build.sh" || \
    ! grep -Fq 'module.sig_enforce=1' "$ROOT/build.sh" || \
    ! grep -Fq 'lockdown=integrity' "$ROOT/build.sh" || \
-   ! grep -Fq 'lsm=landlock,lockdown,yama,integrity,apparmor,bpf' "$ROOT/build.sh"; then
+   ! grep -Fq 'lsm=capability,landlock,lockdown,yama,integrity,apparmor,bpf' "$ROOT/build.sh"; then
   echo "FALTAN parámetros de seguridad del perfil Gaming."
   FAIL=1
 fi
@@ -146,6 +149,24 @@ fi
 if ! grep -Fq "CONFIG_BPF_LSM=y" "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot" || \
    ! grep -Fq "sbverify --list" "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot"; then
   echo "FALTAN controles de BPF LSM o firma PE del kernel en el hook Gaming."
+  FAIL=1
+fi
+
+# Secure Boot and EAC must persist after Calamares installs NOVA to disk.
+if ! grep -Fq 'efiBootloaderId: "debian"' "$ROOT/config/includes.chroot/etc/calamares/modules/bootloader.conf" || \
+   ! grep -Fq 'kernelParams:' "$ROOT/config/includes.chroot/etc/calamares/modules/bootloader.conf" || \
+   ! grep -Fq 'module.sig_enforce=1' "$ROOT/config/includes.chroot/etc/calamares/modules/bootloader.conf"; then
+  echo "FALTAN parámetros persistentes de arranque en Calamares."
+  FAIL=1
+fi
+if ! grep -Fq 'lsm=capability,landlock,lockdown,yama,integrity,apparmor,bpf' "$ROOT/config/includes.chroot/etc/default/grub.d/99-nova-gaming.cfg" || \
+   ! grep -Fq 'intel_iommu=on' "$ROOT/config/includes.chroot/etc/default/grub.d/99-nova-gaming.cfg" || \
+   ! grep -Fq 'module.sig_enforce=1' "$ROOT/config/includes.chroot/etc/default/grub.d/99-nova-gaming.cfg"; then
+  echo "FALTAN parámetros EAC en GRUB del sistema instalado."
+  FAIL=1
+fi
+if ! grep -Fqx 'kernel.kexec_load_disabled=1' "$ROOT/config/includes.chroot/etc/sysctl.d/90-nova-eac.conf"; then
+  echo "FALTA kexec_load_disabled persistente en sysctl.d."
   FAIL=1
 fi
 
