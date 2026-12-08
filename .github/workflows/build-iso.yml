@@ -1,8 +1,19 @@
 name: Build NOVA AIO ISO
 
-# Temporary manual-only gate while the Gaming release files are updated.
 on:
   workflow_dispatch:
+  push:
+    branches: [main, novaos-gaming-eac]
+    paths:
+      - 'build.sh'
+      - 'config/**'
+      - 'install-nova-desktop.sh'
+      - 'VALIDATE-PROJECT.sh'
+      - '.github/workflows/build-iso.yml'
+
+concurrency:
+  group: novaos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -11,15 +22,20 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
+
       - name: Diagnose runner and available disk
+        shell: bash
         run: |
           set -euxo pipefail
           uname -a
           df -h /
           docker version
+          docker info --format 'Docker root: {{.DockerRootDir}}' || true
+
       - name: Build in Debian 13 container
         shell: bash
         run: |
@@ -31,7 +47,8 @@ jobs:
             -w /workspace \
             debian:trixie \
             bash -lc 'apt-get update && apt-get install -y --no-install-recommends python3 && chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
-      - name: Upload build log on failure or success
+
+      - name: Upload build log even when build fails
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -39,6 +56,7 @@ jobs:
           path: output/build.log
           if-no-files-found: warn
           retention-days: 14
+
       - name: Upload ISO and checksum
         if: success()
         uses: actions/upload-artifact@v4
@@ -49,7 +67,8 @@ jobs:
             output/NOVA-AIO-Edition.iso.sha256
           if-no-files-found: error
           retention-days: 30
-      - name: Publish prerelease
+
+      - name: Publish ISO as a permanent prerelease
         if: success()
         uses: softprops/action-gh-release@v2
         with:
