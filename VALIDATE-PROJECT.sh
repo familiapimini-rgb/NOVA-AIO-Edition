@@ -104,7 +104,7 @@ for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
 done
 
 # Gaming profile requirements and explicit no-bloat guard.
-for pkg in firmware-intel-graphics firmware-intel-sound firmware-sof-signed firmware-mediatek firmware-misc-nonfree intel-microcode mokutil tpm2-tools sbsigntool apparmor bpftool kexec-tools pciutils usbutils rfkill iw alsa-utils steam-devices grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr; do
+for pkg in firmware-intel-graphics firmware-intel-sound firmware-sof-signed firmware-mediatek firmware-misc-nonfree intel-microcode amd64-microcode mokutil tpm2-tools sbsigntool apparmor bpftool kexec-tools pciutils usbutils rfkill iw alsa-utils steam-devices grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr; do
   if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
     echo "FALTA PAQUETE GAMING: $pkg"
     FAIL=1
