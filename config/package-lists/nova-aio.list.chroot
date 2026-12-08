@@ -49,6 +49,7 @@ firmware-sof-signed
 firmware-mediatek
 firmware-misc-nonfree
 intel-microcode
+amd64-microcode
 # AMD Vega / Mesa / firmware de red
 firmware-linux-free
 firmware-amd-graphics
