@@ -27,6 +27,70 @@ apt-get install -y --no-install-recommends -t trixie-backports \
 # Rebuild every initramfs after the final kernel and firmware have been installed.
 update-initramfs -u -k all
 
+# MT7902 uses the in-tree mt7921e driver on Linux 7.1+.
+KERNEL_PACKAGE_VERSION="$(dpkg-query -W -f='%{Version}' linux-image-amd64 2>/dev/null || true)"
+if [ -z "$KERNEL_PACKAGE_VERSION" ] || ! dpkg --compare-versions "$KERNEL_PACKAGE_VERSION" ge "7.1"; then
+  echo "ERROR: se requiere kernel firmado Debian >= 7.1 para MediaTek MT7902." >&2
+  exit 1
+fi
+if ! grep -Eq '^CONFIG_MT7921E=(m|y)
+# Fail the ISO build if the selected signed Debian kernel cannot provide BPF LSM.
+KERNEL_CONFIG="$(find /boot -maxdepth 1 -type f -name 'config-*' -print | sort -V | tail -n 1)"
+if [ -z "$KERNEL_CONFIG" ] || ! grep -qx 'CONFIG_BPF_LSM=y' "$KERNEL_CONFIG"; then
+  echo "ERROR: el kernel instalado no expone CONFIG_BPF_LSM=y; EAC Linux v2 no puede cumplir ese requisito." >&2
+  exit 1
+fi
+if ! command -v sbverify >/dev/null 2>&1; then
+  echo "ERROR: falta sbverify; no se puede verificar la firma del kernel." >&2
+  exit 1
+fi
+SIGNED_KERNEL=0
+for KERNEL_IMAGE in /boot/vmlinuz-*; do
+  if [ -s "$KERNEL_IMAGE" ] && sbverify --list "$KERNEL_IMAGE" >/dev/null 2>&1; then
+    SIGNED_KERNEL=1
+    break
+  fi
+done
+if [ "$SIGNED_KERNEL" -ne 1 ]; then
+  echo "ERROR: no se encontró un kernel PE firmado verificable en /boot." >&2
+  exit 1
+fi
+
+# AppArmor is additional hardening; EAC still performs its own platform checks.
+systemctl enable apparmor.service 2>/dev/null || true
+
+# Record what this image is configured to support without claiming Epic approval.
+install -d -m 0755 /usr/share/nova-aio
+chmod 0755 /usr/bin/nova-eac-check /usr/bin/nova-epic-setup
+cat > /usr/share/nova-aio/gaming-security.txt <<'EOF'
+NOVA Gaming profile:
+- Debian 13 Trixie amd64
+- Debian signed kernel from trixie-backports
+- Secure Boot boot chain via Debian live-build/shim
+- TPM 2.0, measured boot, Intel VT-d / AMD-Vi IOMMU, lockdown integrity, kexec disabled and BPF LSM requested at boot
+- Intel graphics/audio, MediaTek Wi-Fi firmware and Intel microcode included
+El kernel se comprueba durante la compilación: BPF LSM debe estar habilitado y el binario debe tener firma PE.
+El cargador Secure Boot se exige durante la configuración de live-build.
+La aceptación de la clave de firma depende de la lista de claves reconocidas por Epic; esta ISO no está certificada ni aprobada por Epic.
+Los diagnósticos locales no certifican aceptación EAC. Validar en UEFI real y solicitar reconocimiento de clave a Epic.
+EOF
+
+echo "NOVA: kernel, firmware and gaming security profile installed."
+ "$KERNEL_CONFIG"; then
+  echo "ERROR: el kernel no incluye el driver PCIe mt7921e para MT7902." >&2
+  exit 1
+fi
+if ! find /usr/lib/firmware/mediatek -maxdepth 1 -type f -iname '*MT7902*' -print -quit 2>/dev/null | grep -q .; then
+  echo "ERROR: falta firmware MediaTek MT7902 de Trixie Backports." >&2
+  exit 1
+fi
+
+# Herramientas nativas Linux; no se copian utilidades Windows.
+systemctl enable thermald.service 2>/dev/null || true
+systemctl enable power-profiles-daemon.service 2>/dev/null || true
+systemctl enable nova-asus-control.service
+chmod 0755 /usr/bin/nova-asus-control /usr/lib/nova-aio/nova-asus-control.py
+
 # Fail the ISO build if the selected signed Debian kernel cannot provide BPF LSM.
 KERNEL_CONFIG="$(find /boot -maxdepth 1 -type f -name 'config-*' -print | sort -V | tail -n 1)"
 if [ -z "$KERNEL_CONFIG" ] || ! grep -qx 'CONFIG_BPF_LSM=y' "$KERNEL_CONFIG"; then

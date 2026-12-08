@@ -1,0 +1,5 @@
+# NOVA ASUS Control defaults
+PL1_W=18
+PL2_W=30
+DEFAULT_PROFILE=balanced
+APPLY_LIMITS_ON_BOOT=1

@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+CONF=/etc/default/nova-asus-control
+STATE_DIR=/var/lib/nova-asus-control
+ORIGINALS=$STATE_DIR/rapl-original.tsv
+PL1_W=18
+PL2_W=30
+DEFAULT_PROFILE=balanced
+APPLY_LIMITS_ON_BOOT=1
+if [[ -r "$CONF" ]]; then . "$CONF"; fi
+msg() { printf '%s\n' "$*"; }
+warn() { printf 'AVISO: %s\n' "$*" >&2; }
+
+find_package_zone() {
+  local base path label
+  for base in /sys/class/powercap /sys/devices/virtual/powercap; do
+    [[ -d "$base" ]] || continue
+    while IFS= read -r path; do
+      [[ -r "$path/name" ]] || continue
+      label="$(cat "$path/name" 2>/dev/null || true)"
+      if [[ "$label" == package-0 ]]; then printf '%s\n' "$path"; return 0; fi
+    done < <(find -L "$base" -maxdepth 6 -type d -name 'intel-rapl:*' -print 2>/dev/null | sort -u)
+  done
+  return 1
+}
+find_constraint_namefile() {
+  local zone="$1" wanted="$2" file
+  for file in "$zone"/constraint_*_name; do
+    [[ -r "$file" ]] || continue
+    [[ "$(cat "$file" 2>/dev/null || true)" == "$wanted" ]] && { printf '%s\n' "$file"; return 0; }
+  done
+  return 1
+}
+set_profile() {
+  local requested="$1" platform=/sys/firmware/acpi/platform_profile choices= selected=
+  case "$requested" in
+    quiet|cool) selected=quiet ;;
+    balanced) selected=balanced ;;
+    performance|gaming) selected=performance ;;
+    *) warn "Perfil no válido: $requested"; return 2 ;;
+  esac
+  if [[ -r "$platform" ]]; then
+    choices="$(cat /sys/firmware/acpi/platform_profile_choices 2>/dev/null || true)"
+    if [[ " $choices " == *" $selected "* ]] && [[ -w "$platform" ]]; then
+      printf '%s\n' "$selected" > "$platform"; msg "Perfil ACPI aplicado: $selected"; return 0
+    fi
+    if [[ "$requested" == quiet || "$requested" == cool ]] && [[ " $choices " == *" low-power "* ]] && [[ -w "$platform" ]]; then
+      printf '%s\n' low-power > "$platform"; msg "Perfil ACPI aplicado: low-power"; return 0
+    fi
+  fi
+  if command -v powerprofilesctl >/dev/null 2>&1; then
+    case "$requested" in
+      quiet|cool) selected=power-saver ;;
+      balanced) selected=balanced ;;
+      performance|gaming) selected=performance ;;
+    esac
+    powerprofilesctl set "$selected"; msg "Perfil aplicado mediante power-profiles-daemon: $selected"; return 0
+  fi
+  warn "El firmware no expone platform_profile y power-profiles-daemon no está disponible."
+  return 0
+}
+apply_limits() {
+  local zone long_name short_name long_file short_file long_uw short_uw
+  local current max min namefile target prefix maxfile minfile
+  [[ "$PL1_W" =~ ^[0-9]+$ && "$PL2_W" =~ ^[0-9]+$ ]] || { warn "PL1/PL2 deben ser enteros en vatios."; return 2; }
+  (( PL1_W > 0 && PL2_W >= PL1_W )) || { warn "PL2 debe ser igual o mayor que PL1."; return 2; }
+  zone="$(find_package_zone || true)"
+  if [[ -z "$zone" ]]; then warn "Intel RAPL no está expuesto. Se conservan los límites del fabricante."; return 0; fi
+  long_name="$(find_constraint_namefile "$zone" long_term || true)"
+  short_name="$(find_constraint_namefile "$zone" short_term || true)"
+  if [[ -z "$long_name" || -z "$short_name" ]]; then warn "No se encuentran ambas restricciones RAPL; no se aplicó ningún límite."; return 0; fi
+  long_file="$(printf '%s' "$long_name" | sed 's/_name$//')_power_limit_uw"
+  short_file="$(printf '%s' "$short_name" | sed 's/_name$//')_power_limit_uw"
+  if [[ ! -w "$long_file" || ! -w "$short_file" ]]; then warn "El firmware/kernel no permite escribir PL1/PL2. No se modificaron."; return 0; fi
+  long_uw=$((PL1_W * 1000000)); short_uw=$((PL2_W * 1000000))
+  for namefile in "$long_name" "$short_name"; do
+    if [[ "$namefile" == "$long_name" ]]; then target="$long_uw"; else target="$short_uw"; fi
+    prefix="$(printf '%s' "$namefile" | sed 's/_name$//')"
+    maxfile="$prefix"_max_power_uw; minfile="$prefix"_min_power_uw
+    if [[ -r "$maxfile" ]]; then max="$(cat "$maxfile")"; (( target <= max )) || { warn "Límite solicitado superior al máximo RAPL."; return 2; }; fi
+    if [[ -r "$minfile" ]]; then min="$(cat "$minfile")"; (( target >= min )) || { warn "Límite solicitado inferior al mínimo RAPL."; return 2; }; fi
+  done
+  install -d -m 0700 "$STATE_DIR"
+  if [[ ! -s "$ORIGINALS" ]]; then
+    umask 077
+    printf '%s\t%s\n' "$long_file" "$(cat "$long_file")" > "$ORIGINALS"
+    printf '%s\t%s\n' "$short_file" "$(cat "$short_file")" >> "$ORIGINALS"
+    chmod 0600 "$ORIGINALS"
+  fi
+  printf '%s\n' "$long_uw" > "$long_file"; printf '%s\n' "$short_uw" > "$short_file"
+  current="$(cat "$long_file")"; msg "PL1 aplicado: $((current / 1000000)) W"
+  current="$(cat "$short_file")"; msg "PL2 aplicado: $((current / 1000000)) W"
+  msg "No se modifica PROCHOT, voltaje ni curvas de ventilador."
+}
+restore_limits() {
+  local path value
+  if [[ ! -s "$ORIGINALS" ]]; then warn "No hay valores RAPL originales guardados."; return 0; fi
+  while IFS=$'\t' read -r path value; do
+    if [[ -w "$path" ]]; then printf '%s\n' "$value" > "$path"; msg "Restaurado: $path"; else warn "No se pudo restaurar $path"; fi
+  done < "$ORIGINALS"
+  rm -f "$ORIGINALS"
+}
+status() {
+  msg "NOVA ASUS Control"; msg "Kernel: $(uname -r)"
+  msg "CPU: $(awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || echo 'No detectada')"
+  if [[ -r /sys/firmware/acpi/platform_profile ]]; then
+    msg "Perfil ACPI: $(cat /sys/firmware/acpi/platform_profile)"
+    msg "Perfiles: $(cat /sys/firmware/acpi/platform_profile_choices 2>/dev/null || echo 'no publicados')"
+  else msg "Perfil ACPI: no expuesto por firmware"; fi
+  local zone file name powerfile
+  zone="$(find_package_zone || true)"
+  if [[ -n "$zone" ]]; then
+    msg "RAPL: $zone"
+    for file in "$zone"/constraint_*_name; do
+      [[ -r "$file" ]] || continue; name="$(cat "$file")"
+      case "$name" in
+        long_term|short_term)
+          powerfile="$(printf '%s' "$file" | sed 's/_name$//')_power_limit_uw"
+          [[ -r "$powerfile" ]] && msg "$name: $(( $(cat "$powerfile") / 1000000 )) W"
+          ;;
+      esac
+    done
+  else msg "RAPL: interfaz no disponible"; fi
+  msg ""; msg "Memoria y swap:"; free -h 2>/dev/null || true
+  command -v zramctl >/dev/null 2>&1 && zramctl 2>/dev/null || true
+  systemctl is-active thermald.service 2>/dev/null | sed 's/^/thermald: /' || true
+  systemctl is-active power-profiles-daemon.service 2>/dev/null | sed 's/^/power-profiles-daemon: /' || true
+  command -v sensors >/dev/null 2>&1 && sensors 2>/dev/null || true
+}
+need_root() {
+  if (( EUID != 0 )); then
+    command -v pkexec >/dev/null 2>&1 || { echo "Esta operación requiere permisos de administrador." >&2; exit 3; }
+    exec pkexec /usr/bin/nova-asus-control "$@"
+  fi
+}
+cmd=status
+if (( $# > 0 )); then cmd="$1"; shift; fi
+case "$cmd" in
+  status) status ;;
+  profile)
+    arg=balanced; if (( $# > 0 )); then arg="$1"; fi
+    need_root profile "$arg"; set_profile "$arg"
+    ;;
+  gaming) need_root gaming; set_profile performance; apply_limits ;;
+  cool) need_root cool; set_profile quiet ;;
+  limits)
+    arg=apply; if (( $# > 0 )); then arg="$1"; fi
+    case "$arg" in
+      apply) need_root limits apply; apply_limits ;;
+      restore) need_root limits restore; restore_limits ;;
+      *) echo "Uso: nova-asus-control limits [apply|restore]" >&2; exit 2 ;;
+    esac
+    ;;
+  apply-defaults) need_root apply-defaults; set_profile "$DEFAULT_PROFILE"; if [[ "$APPLY_LIMITS_ON_BOOT" == 1 ]]; then apply_limits; fi ;;
+  firmware-check)
+    need_root firmware-check
+    command -v fwupdmgr >/dev/null 2>&1 || { warn "fwupd no está instalado."; exit 1; }
+    fwupdmgr refresh --force; fwupdmgr get-updates
+    ;;
+  restore) need_root restore; restore_limits; set_profile balanced ;;
+  *) echo "Uso: nova-asus-control {status|profile|gaming|cool|limits|firmware-check|restore}" >&2; exit 2 ;;
+esac

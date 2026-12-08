@@ -18,6 +18,12 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
   config/includes.chroot/usr/bin/nova-eac-check
   config/includes.chroot/usr/bin/nova-epic-setup
+  config/includes.chroot/usr/bin/nova-asus-control
+  config/includes.chroot/usr/lib/nova-aio/nova-asus-control.py
+  config/includes.chroot/usr/share/applications/nova-asus-control.desktop
+  config/includes.chroot/etc/default/nova-asus-control
+  config/includes.chroot/etc/systemd/system/nova-asus-control.service
+  NOVA-ASUS-GAMING.md
   config/includes.chroot/usr/share/applications/nova-eac-check.desktop
   config/includes.chroot/usr/share/applications/nova-epic-setup.desktop
   config/hooks/live/0300-nova-gaming-security.hook.chroot
@@ -46,6 +52,7 @@ done
 for script in "$ROOT"/*.sh "$ROOT"/config/hooks/live/*.hook.chroot \
               "$ROOT"/config/includes.chroot/usr/bin/nova-eac-check \
               "$ROOT"/config/includes.chroot/usr/bin/nova-epic-setup \
+              "$ROOT"/config/includes.chroot/usr/bin/nova-asus-control \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/apply-desktop-profile \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/configure-statusbar \
               "$ROOT"/config/includes.chroot/usr/lib/nova-aio/panel-status \
@@ -104,6 +111,22 @@ if grep -Eiq '^[[:space:]]*(cutefish|lordos)([-[:alnum:]]*)?([[:space:]]|$)' "$R
   echo "ERROR: el perfil básico no debe instalar Cutefish ni LordOS."
   FAIL=1
 fi
+for pkg in power-profiles-daemon thermald gamemode mangohud lm-sensors; do
+  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
+    echo "FALTA PAQUETE ASUS/GAMING: $pkg"
+    FAIL=1
+  fi
+done
+if ! grep -Fq 'MT7902' "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot" || \
+   ! grep -Fq 'CONFIG_MT7921E' "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot"; then
+  echo "FALTA VALIDACIÓN DEL DRIVER/FIRMWARE MT7902."
+  FAIL=1
+fi
+if ! grep -Fq 'PL1_W=18' "$ROOT/config/includes.chroot/etc/default/nova-asus-control" || \
+   ! grep -Fq 'PL2_W=30' "$ROOT/config/includes.chroot/etc/default/nova-asus-control"; then
+  echo "FALTAN LOS LÍMITES RAPL NOVA 18/30 W."
+  FAIL=1
+fi
 if ! grep -Fq 'steam-installer' "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot"; then
   echo "FALTA: instalación Steam/Proton en el hook Gaming."
   FAIL=1
@@ -112,7 +135,7 @@ if ! grep -Fq 'intel_iommu=on' "$ROOT/build.sh" || ! grep -Fq 'amd_iommu=on' "$R
    ! grep -Fq 'iommu.passthrough=0' "$ROOT/build.sh" || \
    ! grep -Fq 'module.sig_enforce=1' "$ROOT/build.sh" || \
    ! grep -Fq 'lockdown=integrity' "$ROOT/build.sh" || \
-   ! grep -Fq 'lsm=landlock,lockdown,yama,apparmor,bpf' "$ROOT/build.sh"; then
+   ! grep -Fq 'lsm=landlock,lockdown,yama,integrity,apparmor,bpf' "$ROOT/build.sh"; then
   echo "FALTAN parámetros de seguridad del perfil Gaming."
   FAIL=1
 fi
