@@ -70,6 +70,24 @@ if ! find /usr/lib/firmware/mediatek -maxdepth 1 -type f -iname '*MT7902*' -prin
   exit 1
 fi
 
+# Signed UEFI chain must be installed explicitly because APT recommendations are disabled.
+for package in grub-efi-amd64-signed shim-signed; do
+  package_status="$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)"
+  if [ "$package_status" != "install ok installed" ]; then
+    echo "ERROR: falta el paquete firmado requerido: $package" >&2
+    exit 1
+  fi
+done
+for required_file in \
+  /etc/calamares/modules/bootloader.conf \
+  /etc/default/grub.d/99-nova-gaming.cfg \
+  /etc/sysctl.d/90-nova-eac.conf; do
+  if [ ! -s "$required_file" ]; then
+    echo "ERROR: falta configuración EAC persistente: $required_file" >&2
+    exit 1
+  fi
+done
+
 # Habilita los servicios nativos de seguridad, energía y gestión térmica.
 systemctl enable apparmor.service 2>/dev/null || true
 systemctl enable thermald.service 2>/dev/null || true
@@ -84,7 +102,7 @@ cat > /usr/share/nova-aio/gaming-security.txt <<'EOF'
 NOVA Gaming profile:
 - Debian 13 Trixie amd64
 - Signed Debian kernel from trixie-backports
-- Secure Boot boot chain via Debian live-build/shim
+- Secure Boot live and installed boot chains use Debian-signed shim and GRUB packages\n- Calamares passes EAC kernel parameters to the installed GRUB configuration\n- Installed GRUB keeps IOMMU, lockdown, BPF LSM and module signature enforcement enabled\n- systemd-sysctl disables kexec_load on installed systems
 - TPM 2.0, measured boot, Intel VT-d / AMD-Vi IOMMU
 - Lockdown integrity, kexec disabled and BPF LSM requested at boot
 - Intel graphics/audio and MediaTek MT7902 Wi-Fi firmware
