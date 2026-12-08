@@ -47,6 +47,8 @@ jobs:
             -w /workspace \
             debian:trixie \
             bash -lc 'apt-get update && apt-get install -y --no-install-recommends python3 && chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
+          # build.sh runs as root inside Docker; restore runner ownership before release packaging.
+          sudo chown -R "$(id -u):$(id -g)" "${GITHUB_WORKSPACE}/output"
 
       - name: Upload build log even when build fails
         if: always()
