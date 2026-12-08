@@ -20,16 +20,26 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
 
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Diagnose runner and available disk
+        shell: bash
+        run: |
+          set -euxo pipefail
+          uname -a
+          df -h /
+          docker version
+          docker info --format 'Docker root: {{.DockerRootDir}}' || true
+
       - name: Build in Debian 13 container
         shell: bash
         run: |
+          set -Eeuo pipefail
           docker run --privileged --rm \
             -e NOVA_BUILD_COMMIT="${GITHUB_SHA}" \
             --platform linux/amd64 \
@@ -38,7 +48,17 @@ jobs:
             debian:trixie \
             bash -lc 'apt-get update && apt-get install -y --no-install-recommends python3 && chmod +x build.sh VALIDATE-PROJECT.sh && ./VALIDATE-PROJECT.sh && ./build.sh'
 
+      - name: Upload build log even when build fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-AIO-build-log
+          path: output/build.log
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload ISO and checksum
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: NOVA-AIO-ISO
