@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -46,4 +46,16 @@ jobs:
             output/NOVA-AIO-Edition.iso
             output/NOVA-AIO-Edition.iso.sha256
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
+
+      - name: Publish ISO as a permanent prerelease
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: novaos-gaming-${{ github.run_id }}-${{ github.run_attempt }}
+          name: NOVA AIO Gaming build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            output/NOVA-AIO-Edition.iso
+            output/NOVA-AIO-Edition.iso.sha256
