@@ -69,13 +69,13 @@ lb config \
     --firmware-chroot true \
     --debian-installer none \
     --memtest none \
-    --uefi-secure-boot auto \
+    --uefi-secure-boot enable \
     --image-name nova-aio \
     --iso-application 'NOVA AIO Edition' \
     --iso-preparer 'NOVA AIO Builder' \
     --iso-publisher 'NOVA Project - unofficial Debian derivative' \
     --iso-volume NOVA_AIO \
-    --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=nova-aio intel_iommu=on iommu.passthrough=0 lockdown=integrity sysctl.kernel.kexec_load_disabled=1 lsm=landlock,lockdown,yama,apparmor,bpf apparmor=1 module.sig_enforce=1' \
+    --bootappend-live 'boot=live components splash quiet locales=es_CO.UTF-8 keyboard-layouts=latam timezone=America/Bogota username=nova hostname=nova-aio intel_iommu=on amd_iommu=on iommu.passthrough=0 lockdown=integrity sysctl.kernel.kexec_load_disabled=1 lsm=landlock,lockdown,yama,apparmor,bpf apparmor=1 module.sig_enforce=1' \
     2>&1 | tee -a "$LOG_FILE"
 
 log 'Construyendo la ISO. Se necesita Internet y espacio temporal suficiente.'
