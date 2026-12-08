@@ -129,3 +129,6 @@ usbutils
 rfkill
 iw
 alsa-utils
+
+# Steam / Proton (Warframe) y bibliotecas Vulkan OpenGL de 32 bits
+steam-devices
