@@ -27,6 +27,7 @@ ISLC es una utilidad Windows. Linux administra caché y memoria recuperable. NOV
 
 ## BIOS y drivers
 - Kernel y firmware Intel/MediaTek/Mesa desde Debian Trixie y Trixie Backports, paquetes firmados.
+- El sistema instalado conserva un pin APT para que el kernel y los firmwares Intel/MediaTek/SOF de Trixie Backports sigan recibiendo actualizaciones; se incluye microcódigo Intel y AMD.
 - BIOS/UEFI mediante fwupd/LVFS solo si ASUS publica una cápsula compatible con el modelo.
 - MT7902 usa driver mainline mt7921e en Linux 7.1+ y firmware MediaTek; el hook exige versión/kernel config y archivos MT7902.
 - No se instalan .exe Windows ni BIOS de otro modelo.
