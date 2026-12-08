@@ -91,6 +91,26 @@ for pkg in firmware-amd-graphics calamares plank pipewire-pulse zram-tools \
   fi
 done
 
+# Gaming profile requirements and explicit no-bloat guard.
+for pkg in firmware-intel-graphics firmware-intel-sound firmware-sof-signed firmware-mediatek firmware-misc-nonfree intel-microcode mokutil tpm2-tools sbsigntool apparmor bpftool kexec-tools pciutils usbutils rfkill iw alsa-utils steam-devices; do
+  if ! grep -qx "$pkg" "$ROOT/config/package-lists/nova-aio.list.chroot"; then
+    echo "FALTA PAQUETE GAMING: $pkg"
+    FAIL=1
+  fi
+done
+if grep -Eiq '^[[:space:]]*(cutefish|lordos)([-[:alnum:]]*)?([[:space:]]|$)' "$ROOT/config/package-lists/nova-aio.list.chroot"; then
+  echo "ERROR: el perfil básico no debe instalar Cutefish ni LordOS."
+  FAIL=1
+fi
+if ! grep -Fq 'steam-installer' "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot"; then
+  echo "FALTA: instalación Steam/Proton en el hook Gaming."
+  FAIL=1
+fi
+if ! grep -Fq 'intel_iommu=on' "$ROOT/build.sh" || ! grep -Fq 'module.sig_enforce=1' "$ROOT/build.sh"; then
+  echo "FALTA: parámetros de seguridad del perfil Gaming."
+  FAIL=1
+fi
+
 if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
   exit 1
