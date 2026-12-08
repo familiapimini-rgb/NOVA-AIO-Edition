@@ -16,6 +16,11 @@ required=(
   config/includes.chroot/usr/lib/nova-aio/panel-status
   config/includes.chroot/usr/lib/nova-aio/startup-chime
   config/includes.chroot/usr/lib/nova-aio/novaos-update-manager.py
+  config/includes.chroot/usr/bin/nova-eac-check
+  config/includes.chroot/usr/bin/nova-epic-setup
+  config/includes.chroot/usr/share/applications/nova-eac-check.desktop
+  config/includes.chroot/usr/share/applications/nova-epic-setup.desktop
+  config/hooks/live/0300-nova-gaming-security.hook.chroot
   config/includes.chroot/usr/share/applications/nova-update.desktop
   config/includes.chroot/etc/systemd/system/novaos-update-check.service
   config/includes.chroot/etc/systemd/system/novaos-update-check.timer
