@@ -54,7 +54,8 @@ set_profile() {
       balanced) selected=balanced ;;
       performance|gaming) selected=performance ;;
     esac
-    powerprofilesctl set "$selected"; msg "Perfil aplicado mediante power-profiles-daemon: $selected"; return 0
+    if ! powerprofilesctl set "$selected"; then warn "power-profiles-daemon no acepta el perfil $selected en este equipo."; return 0; fi
+    msg "Perfil aplicado mediante power-profiles-daemon: $selected"; return 0
   fi
   warn "El firmware no expone platform_profile y power-profiles-daemon no está disponible."
   return 0
