@@ -28,3 +28,15 @@ ISLC es una utilidad Windows. Linux administra caché y memoria recuperable. NOV
 - BIOS/UEFI mediante fwupd/LVFS solo si ASUS publica una cápsula compatible con el modelo.
 - MT7902 usa driver mainline mt7921e en Linux 7.1+ y firmware MediaTek; el hook exige versión/kernel config y archivos MT7902.
 - No se instalan .exe Windows ni BIOS de otro modelo.
+
+
+## Hardware específico del X1502VA
+
+- ASUS publica BIOS 306 para EZ Flash con fecha 27-06-2025. Como el equipo indicado ya usa BIOS 306, NOVA no debe intentar reflashearla ni degradarla. La página de ASUS también ofrece el paquete Windows; no se incorpora el ejecutable Windows a Linux.
+- ASUS publica los controladores de este modelo para Windows, no un conjunto de controladores Linux. NOVA usa los controladores del kernel Debian y firmware redistribuible compatible, sin forzar instaladores Windows.
+- El lector ELAN USB 04f3:0c90 no figura en la lista actual de dispositivos USB admitidos por libfprint. Por eso no se promete inicio de sesión por huella ni se instala un driver Windows bajo Linux.
+- El Centro de actualizaciones puede consultar fwupd/LVFS, pero solo instalará cápsulas de firmware compatibles que el propio dispositivo publique.
+
+## Actualizaciones NOVA
+
+El repositorio de NOVA es privado. Debian/firmware/fwupd se pueden consultar independientemente, pero la consulta y actualización remota del propio NOVA necesita un token de lectura local en `/etc/novaos-updater-token`. No se incrustan credenciales en la ISO.
