@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+URL="https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncher-x86_64.deb"
+CACHE="/var/cache/nova-aio/epic"
+
+if dpkg-query -W -f='${Status}' epic-games-launcher 2>/dev/null | grep -q 'install ok installed'; then
+  exec EpicGamesLauncher
+fi
+if [[ "${1:-}" != "--install" ]]; then
+  exec pkexec /usr/bin/nova-epic-setup --install
+fi
+if (( EUID != 0 )); then
+  echo "Se requieren permisos de administrador." >&2
+  exit 2
+fi
+[[ "$(dpkg --print-architecture)" == "amd64" ]] || { echo "Epic Games Launcher requiere amd64." >&2; exit 3; }
+mkdir -p "$CACHE"
+tmp="$(mktemp "$CACHE/epic.XXXXXX.deb")"
+trap 'rm -f "$tmp"' EXIT
+echo "Descargando Epic Games Launcher desde el servidor oficial..."
+curl -fL --retry 3 --connect-timeout 20 "$URL" -o "$tmp"
+pkg="$(dpkg-deb -f "$tmp" Package)"
+arch="$(dpkg-deb -f "$tmp" Architecture)"
+[[ "$pkg" == "epic-games-launcher" && "$arch" == "amd64" ]] || {
+  echo "Paquete inesperado: $pkg ($arch)." >&2; exit 4;
+}
+apt-get update
+apt-get install -y --no-install-recommends "$tmp"
+rm -f "$tmp"
+trap - EXIT
+echo "Epic Games Launcher instalado. Inícialo desde el menú NOVA."
+echo "Después instala Fortnite y sigue la guía oficial EAC Linux v2 para Debian."
