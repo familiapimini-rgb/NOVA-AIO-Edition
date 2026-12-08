@@ -122,6 +122,10 @@ ntfs-3g
 btrfs-progs
 
 # Secure Boot / TPM 2.0 / diagnóstico EAC Linux v2
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
 mokutil
 tpm2-tools
 sbsigntool
