@@ -170,6 +170,12 @@ if ! grep -Fqx 'kernel.kexec_load_disabled=1' "$ROOT/config/includes.chroot/etc/
   FAIL=1
 fi
 
+if ! grep -Fq 'Pin: release n=trixie-backports' "$ROOT/config/includes.chroot/etc/apt/preferences.d/nova-trixie-backports.pref" || \
+   ! grep -Fq 'Pin-Priority: 501' "$ROOT/config/includes.chroot/etc/apt/preferences.d/nova-trixie-backports.pref"; then
+  echo "FALTA mantener kernel/firmware actualizados desde Trixie Backports."
+  FAIL=1
+fi
+
 if [[ "$FAIL" -ne 0 ]]; then
   echo "VALIDACIÓN FALLIDA."
   exit 1
