@@ -22,6 +22,13 @@ Un temporizador systemd ejecuta comprobaciones diarias. Las comprobaciones no in
 
 Como el repositorio de NOVAOS es privado, la búsqueda/actualización de su rama requiere un token Fine-grained de solo lectura (Contents: Read) guardado localmente en `/etc/novaos-updater-token` con permisos 0600. El token nunca se incluye en GitHub ni en la ISO.
 
+## Fortnite y Warframe
+- Fortnite está en beta para Linux desde el 2 de diciembre de 2026 mediante Epic Games Launcher + Proton + EAC Linux v2. NOVA incorpora los parámetros de seguridad y un diagnóstico local, pero Epic debe aceptar la cadena Secure Boot/TPM del equipo. No se promete acceso a torneos ni aceptación automática.
+- Warframe se instala desde Steam y se ejecuta mediante Proton. NOVA incluye Steam, integración de dispositivos y bibliotecas gráficas Vulkan/OpenGL de 32 bits.
+- El perfil Gaming incorpora kernel Debian firmado de trixie-backports, firmware Intel/MediaTek y herramientas de verificación. La prueba final debe hacerse en el ASUS X1502VA.
+
+Guías oficiales: [Fortnite en Linux](https://www.epicgames.com/help/c-34254770/c-38015632/puedo-jugar-fortnite-en-linux-a22610900) · [Epic EAC Linux v2](https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2) · [Warframe en Steam](https://store.steampowered.com/app/230410/Warframe/).
+
 ## Construcción de la ISO
 Abre GitHub Actions y ejecuta **Build NOVA AIO ISO**. El workflow prepara Python, valida scripts y estructura y compila una ISO híbrida BIOS/UEFI de Debian 13. El artefacto incluye ISO y SHA-256 solo cuando el build termina correctamente y la imagen queda por debajo de 3.500.000.000 bytes.
 
