@@ -27,6 +27,28 @@ apt-get install -y --no-install-recommends -t trixie-backports \
 # Rebuild every initramfs after the final kernel and firmware have been installed.
 update-initramfs -u -k all
 
+# Fail the ISO build if the selected signed Debian kernel cannot provide BPF LSM.
+KERNEL_CONFIG="$(find /boot -maxdepth 1 -type f -name 'config-*' -print | sort -V | tail -n 1)"
+if [ -z "$KERNEL_CONFIG" ] || ! grep -qx 'CONFIG_BPF_LSM=y' "$KERNEL_CONFIG"; then
+  echo "ERROR: el kernel instalado no expone CONFIG_BPF_LSM=y; EAC Linux v2 no puede cumplir ese requisito." >&2
+  exit 1
+fi
+if ! command -v sbverify >/dev/null 2>&1; then
+  echo "ERROR: falta sbverify; no se puede verificar la firma del kernel." >&2
+  exit 1
+fi
+SIGNED_KERNEL=0
+for KERNEL_IMAGE in /boot/vmlinuz-*; do
+  if [ -s "$KERNEL_IMAGE" ] && sbverify --list "$KERNEL_IMAGE" >/dev/null 2>&1; then
+    SIGNED_KERNEL=1
+    break
+  fi
+done
+if [ "$SIGNED_KERNEL" -ne 1 ]; then
+  echo "ERROR: no se encontró un kernel PE firmado verificable en /boot." >&2
+  exit 1
+fi
+
 # AppArmor is additional hardening; EAC still performs its own platform checks.
 systemctl enable apparmor.service 2>/dev/null || true
 
@@ -38,9 +60,12 @@ NOVA Gaming profile:
 - Debian 13 Trixie amd64
 - Debian signed kernel from trixie-backports
 - Secure Boot boot chain via Debian live-build/shim
-- TPM 2.0, measured boot, IOMMU, lockdown integrity, kexec disabled and BPF LSM requested at boot
+- TPM 2.0, measured boot, Intel VT-d / AMD-Vi IOMMU, lockdown integrity, kexec disabled and BPF LSM requested at boot
 - Intel graphics/audio, MediaTek Wi-Fi firmware and Intel microcode included
-Local checks do not certify Epic/EAC acceptance. Validate on the target UEFI hardware.
+El kernel se comprueba durante la compilación: BPF LSM debe estar habilitado y el binario debe tener firma PE.
+El cargador Secure Boot se exige durante la configuración de live-build.
+La aceptación de la clave de firma depende de la lista de claves reconocidas por Epic; esta ISO no está certificada ni aprobada por Epic.
+Los diagnósticos locales no certifican aceptación EAC. Validar en UEFI real y solicitar reconocimiento de clave a Epic.
 EOF
 
 echo "NOVA: kernel, firmware and gaming security profile installed."
