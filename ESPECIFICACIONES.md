@@ -15,15 +15,18 @@
 | Boot | Plymouth NOVA con marca original y barra de progreso |
 | Sonido | Tono original generado localmente al iniciar XFCE |
 | Componentes | CPU, hilos, RAM total/libre, GPU/driver, discos, BIOS, red y batería |
-| Gráficos | AMDGPU, Mesa y firmware AMD |
-| Red | NetworkManager, nm-applet y firmware común |
+| Gráficos | AMDGPU + Intel iGPU, Mesa y firmware AMD/Intel |
+| Red | NetworkManager, nm-applet y firmware común, incluido MediaTek |
 | Audio | PipeWire, WirePlumber y Pavucontrol |
 | Memoria | ZRAM zstd, porcentaje inicial 50 |
 | Aplicaciones | Firefox ESR, Thunar, Terminal, App Finder, Pavucontrol, Mousepad |
 | Idioma | es_CO.UTF-8 |
 | Zona horaria | America/Bogota |
 | Instalador | Calamares |
-| ISO | Live híbrida BIOS + UEFI |
+| ISO | Live híbrida BIOS + UEFI, Calamares, kernel Debian firmado desde backports |
+
+## Perfil Gaming / EAC Linux v2
+Incluye herramientas locales para revisar Secure Boot, TPM 2.0, registro de arranque medido, IOMMU, Lockdown integrity, kexec, BPF LSM y firma del kernel; incorpora firmware Intel/MediaTek y microcódigo. El resultado del script es diagnóstico, no certificación. Epic debe aceptar la cadena de confianza y el equipo al iniciar Fortnite.
 
 ## Comparación con familias Mac
 
