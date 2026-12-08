@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+pass=0
+fail=0
+warn=0
+ok(){ printf 'PASS  %s\n' "$1"; pass=$((pass+1)); }
+bad(){ printf 'FAIL  %s\n' "$1"; fail=$((fail+1)); }
+note(){ printf 'INFO  %s\n' "$1"; warn=$((warn+1)); }
+
+echo "NOVA — Diagnóstico local EAC Linux v2"
+echo "Equipo: $(uname -a)"
+echo
+
+if command -v mokutil >/dev/null 2>&1 && mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled'; then
+  ok "UEFI Secure Boot habilitado"
+else
+  bad "Secure Boot no aparece habilitado"
+fi
+
+if [[ -c /dev/tpmrm0 ]] && command -v tpm2_getcap >/dev/null 2>&1 && tpm2_getcap properties-fixed >/dev/null 2>&1; then
+  ok "TPM 2.0 responde"
+else
+  bad "TPM 2.0 no está disponible o no responde"
+fi
+
+if [[ -s /sys/kernel/security/tpm0/binary_bios_measurements || -s /sys/kernel/security/tpm/binary_bios_measurements ]]; then
+  ok "Registro de arranque medido TPM disponible"
+else
+  bad "No se ve el registro de arranque medido TPM"
+fi
+
+if grep -qw 'intel_iommu=on' /proc/cmdline &&
+   grep -qw 'iommu.passthrough=0' /proc/cmdline &&
+   [[ -d /sys/kernel/iommu_groups ]] &&
+   find /sys/kernel/iommu_groups -mindepth 1 -maxdepth 1 -type d -print -quit 2>/dev/null | grep -q .; then
+  ok "Intel VT-d / IOMMU activo, passthrough deshabilitado"
+else
+  bad "IOMMU no está activo; revisa VT-d en UEFI y la línea de arranque"
+fi
+
+if grep -q '\[integrity\]' /sys/kernel/security/lockdown 2>/dev/null; then
+  ok "Kernel Lockdown en modo integrity"
+else
+  bad "Kernel Lockdown integrity no está activo"
+fi
+
+if [[ "$(sysctl -n kernel.kexec_load_disabled 2>/dev/null || echo 0)" == "1" ]]; then
+  ok "kexec deshabilitado en ejecución"
+else
+  bad "kexec no está deshabilitado"
+fi
+
+if grep -qw bpf /sys/kernel/security/lsm 2>/dev/null; then
+  ok "BPF LSM cargado"
+else
+  bad "BPF LSM no aparece activo"
+fi
+
+sig=""
+[[ -r /sys/module/module/parameters/sig_enforce ]] && sig="$(cat /sys/module/module/parameters/sig_enforce 2>/dev/null || true)"
+if grep -qw 'module.sig_enforce=1' /proc/cmdline && [[ "$sig" =~ ^(Y|1)$ ]]; then
+  ok "Verificación de firmas de módulos forzada"
+else
+  bad "La verificación de firmas de módulos no está forzada"
+fi
+
+kernel="/boot/vmlinuz-$(uname -r)"
+if command -v sbverify >/dev/null 2>&1 && [[ -s "$kernel" ]] && sbverify --list "$kernel" >/dev/null 2>&1; then
+  ok "El archivo del kernel contiene una firma PE verificable"
+else
+  bad "No se pudo verificar la firma PE del kernel en /boot"
+fi
+
+if command -v aa-status >/dev/null 2>&1 && aa-status --enabled >/dev/null 2>&1; then
+  ok "AppArmor activo (refuerzo adicional)"
+else
+  note "AppArmor no está activo; no sustituye los requisitos EAC"
+fi
+
+echo
+printf 'Resultado local: %s PASS, %s FAIL, %s INFO\n' "$pass" "$fail" "$warn"
+echo "Este diagnóstico no valida la cadena de confianza UEFI ni certifica aceptación de Epic."
+echo "Epic Games Launcher/EAC realiza sus propias comprobaciones al iniciar Fortnite."
+[[ "$fail" -eq 0 ]]
