@@ -15,12 +15,15 @@ permissions:
 
 jobs:
   validate:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate project structure and Bash syntax
+      - name: Validate project structure and Bash/Python syntax
+        shell: bash
         run: |
+          set -Eeuo pipefail
           chmod +x VALIDATE-PROJECT.sh
           ./VALIDATE-PROJECT.sh
       - name: Validate SVG assets
