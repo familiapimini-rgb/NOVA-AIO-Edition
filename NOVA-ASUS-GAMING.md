@@ -39,4 +39,4 @@ ISLC es una utilidad Windows. Linux administra caché y memoria recuperable. NOV
 
 ## Actualizaciones NOVA
 
-El repositorio de NOVA es privado. Debian/firmware/fwupd se pueden consultar independientemente, pero la consulta y actualización remota del propio NOVA necesita un token de lectura local en `/etc/novaos-updater-token`. No se incrustan credenciales en la ISO.
+El repositorio de NOVA está público en esta revisión: la comprobación de commits y la descarga de las fuentes no requieren token. El archivo `/etc/novaos-updater-token` queda como opción para instalaciones futuras si el repositorio vuelve a ser privado; nunca se incrustan credenciales en la ISO.
