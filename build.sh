@@ -113,8 +113,6 @@ if [[ ! -s "$SQUASHFS_SOURCE" ]]; then
     echo "ERROR: live-build no dejó binary/live/filesystem.squashfs." | tee -a "$LOG_FILE" >&2
     exit 22
 fi
-unsquashfs -t "$SQUASHFS_SOURCE" 2>&1 | tee -a "$LOG_FILE"
-
 VERIFY_DIR="$WORK_DIR/nova-iso-verification"
 mkdir -p "$VERIFY_DIR"
 ISO_SQUASHFS="$VERIFY_DIR/filesystem.squashfs"
@@ -124,7 +122,19 @@ if [[ ! -s "$ISO_SQUASHFS" ]] || ! cmp -s "$SQUASHFS_SOURCE" "$ISO_SQUASHFS"; th
     echo "ERROR: el SquashFS dentro de la ISO no coincide con el original." | tee -a "$LOG_FILE" >&2
     exit 23
 fi
-unsquashfs -t "$ISO_SQUASHFS" 2>&1 | tee -a "$LOG_FILE"
+
+# Debian squashfs-tools 4.6.1 has no "unsquashfs -t" switch.
+# A full extraction forces every compressed data block to be read and decompressed.
+SOURCE_VERIFY_DIR="$VERIFY_DIR/source-root"
+ISO_VERIFY_DIR="$VERIFY_DIR/iso-root"
+mkdir -p "$SOURCE_VERIFY_DIR" "$ISO_VERIFY_DIR"
+unsquashfs -no-progress -d "$SOURCE_VERIFY_DIR" "$SQUASHFS_SOURCE" 2>&1 | tee -a "$LOG_FILE"
+unsquashfs -no-progress -d "$ISO_VERIFY_DIR" "$ISO_SQUASHFS" 2>&1 | tee -a "$LOG_FILE"
+if ! diff -qr "$SOURCE_VERIFY_DIR" "$ISO_VERIFY_DIR" >> "$LOG_FILE" 2>&1; then
+    echo "ERROR: el contenido extraído del SquashFS de la ISO difiere del original." | tee -a "$LOG_FILE" >&2
+    exit 25
+fi
+rm -rf -- "$SOURCE_VERIFY_DIR" "$ISO_VERIFY_DIR"
 
 # Confirm the live installer, network stack, EAC checker and MT7902 firmware survived packaging.
 for required_path in \
