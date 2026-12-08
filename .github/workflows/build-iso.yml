@@ -3,7 +3,7 @@ name: Build NOVA AIO ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, novaos-gaming-eac]
     paths:
       - 'build.sh'
       - 'config/**'
