@@ -57,7 +57,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Upload ISO and checksum
+      - name: Upload complete ISO and checksum as workflow artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
@@ -68,7 +68,61 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish ISO as a permanent prerelease
+      - name: Split ISO into GitHub Release-compatible assets
+        if: success()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ISO="output/NOVA-AIO-Edition.iso"
+          RELEASE_DIR="output/release"
+          mkdir -p "${RELEASE_DIR}"
+          # GitHub Releases rejects a single asset at or above 2 GiB.
+          # 1800 MiB keeps every piece safely below that limit.
+          split --bytes=1800M --numeric-suffixes=0 --suffix-length=3 \
+            "${ISO}" "${RELEASE_DIR}/NOVA-AIO-Edition.iso.part-"
+          cp output/NOVA-AIO-Edition.iso.sha256 "${RELEASE_DIR}/"
+          cat > "${RELEASE_DIR}/RECONSTRUIR-ISO.ps1" <<'POWERSHELL'
+          $ErrorActionPreference = 'Stop'
+          $parts = @(Get-ChildItem -LiteralPath . -File -Filter 'NOVA-AIO-Edition.iso.part-*' | Sort-Object Name)
+          if ($parts.Count -lt 2) { throw "No se encontraron las partes de la ISO." }
+          $outputPath = Join-Path (Get-Location) 'NOVA-AIO-Edition.iso'
+          $output = [System.IO.File]::Create($outputPath)
+          try {
+              foreach ($part in $parts) {
+                  $inputStream = [System.IO.File]::OpenRead($part.FullName)
+                  try { $inputStream.CopyTo($output) } finally { $inputStream.Dispose() }
+              }
+          } finally {
+              $output.Dispose()
+          }
+          $expectedLine = Get-Content -LiteralPath '.\NOVA-AIO-Edition.iso.sha256' -Raw
+          $expected = ($expectedLine -split '\s+')[0].ToLowerInvariant()
+          $actual = (Get-FileHash -LiteralPath $outputPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+              Remove-Item -LiteralPath $outputPath -Force
+              throw "SHA-256 no coincide. La ISO reconstruida se eliminó."
+          }
+          Write-Host "ISO reconstruida y verificada: $outputPath"
+          Write-Host "SHA-256: $actual"
+          POWERSHELL
+          cat > "${RELEASE_DIR}/LEEME.txt" <<'TEXT'
+          NOVA AIO Gaming ISO
+          1. Descarga todas las partes NOVA-AIO-Edition.iso.part-* y los archivos RECONSTRUIR-ISO.ps1 y NOVA-AIO-Edition.iso.sha256.
+          2. Coloca todos los archivos en una misma carpeta.
+          3. Abre PowerShell en esa carpeta y ejecuta:
+             powershell -ExecutionPolicy Bypass -File .\RECONSTRUIR-ISO.ps1
+          4. El script une las partes y verifica SHA-256 antes de conservar la ISO.
+          TEXT
+          ls -lh "${RELEASE_DIR}"
+          while IFS= read -r -d '' part; do
+            bytes="$(stat -c '%s' "$part")"
+            if (( bytes >= 2147483648 )); then
+              echo "Parte demasiado grande para GitHub Release: $part ($bytes bytes)" >&2
+              exit 1
+            fi
+          done < <(find "${RELEASE_DIR}" -type f -name 'NOVA-AIO-Edition.iso.part-*' -print0)
+
+      - name: Publish ISO parts as a permanent prerelease
         if: success()
         uses: softprops/action-gh-release@v2
         with:
@@ -77,5 +131,7 @@ jobs:
           prerelease: true
           generate_release_notes: false
           files: |
-            output/NOVA-AIO-Edition.iso
-            output/NOVA-AIO-Edition.iso.sha256
+            output/release/NOVA-AIO-Edition.iso.part-*
+            output/release/NOVA-AIO-Edition.iso.sha256
+            output/release/RECONSTRUIR-ISO.ps1
+            output/release/LEEME.txt
