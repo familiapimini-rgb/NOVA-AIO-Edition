@@ -9,6 +9,12 @@ NOVAOS es un sistema independiente basado en Debian 13 Trixie amd64, XFCE y Plan
 - WhiteSur, Inter, wallpaper NOVA original, LightDM y Plymouth con logo y animación propios.
 - Atajos Super+E Finder, Super+Enter Terminal, Super+Espacio Launchpad, Super+L bloqueo, Super+Q cerrar y Super+Shift+3/4 capturas.
 
+## Perfil NOVA Gaming / ASUS
+- Mantiene la base NOVA AIO (Debian 13 Trixie, XFCE, Calamares, escritorio y actualizador).
+- Añade kernel Debian firmado desde trixie-backports y firmware Intel, MediaTek, SOF, microcódigo Intel y firmware gráfico/audio.
+- Añade diagnóstico local de TPM 2.0, Secure Boot, arranque medido, IOMMU/VT-d, Lockdown integrity, kexec y BPF LSM.
+- Incluye acceso al instalador oficial de Epic Games Launcher. La aceptación de Fortnite/EAC depende de la validación real de Epic en el equipo; el diagnóstico local no equivale a certificación.
+
 ## NOVA Update
 Centro gráfico que muestra versiones NOVAOS, Debian y kernel, busca paquetes del sistema, kernel, firmware, Mesa y drivers, comprueba firmware compatible mediante fwupd y consulta la revisión de NOVAOS en GitHub.
 
@@ -28,4 +34,4 @@ La guía completa de USB, arranque HP, prueba Live y Calamares está en [GRABAR_
     sudo ./install-nova-desktop.sh
 
 ## Límites
-El menú global depende de AppMenu en cada aplicación. XFCE/Plank no implementan Genie exacto de macOS. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado.
+El menú global depende de AppMenu en cada aplicación. XFCE/Plank no implementan Genie exacto de macOS. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado. El perfil Gaming usa la rama `novaos-gaming-eac`.
