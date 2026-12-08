@@ -108,10 +108,10 @@ if ! grep -Fq 'steam-installer' "$ROOT/config/hooks/live/0300-nova-gaming-securi
   echo "FALTA: instalación Steam/Proton en el hook Gaming."
   FAIL=1
 fi
-if ! grep -Fq 'intel_iommu=on' "$ROOT/build.sh" || ! grep -Fq 'amd_iommu=on' "$ROOT/build.sh" || \\
-   ! grep -Fq 'iommu.passthrough=0' "$ROOT/build.sh" || \\
-   ! grep -Fq 'module.sig_enforce=1' "$ROOT/build.sh" || \\
-   ! grep -Fq 'lockdown=integrity' "$ROOT/build.sh" || \\
+if ! grep -Fq 'intel_iommu=on' "$ROOT/build.sh" || ! grep -Fq 'amd_iommu=on' "$ROOT/build.sh" || \
+   ! grep -Fq 'iommu.passthrough=0' "$ROOT/build.sh" || \
+   ! grep -Fq 'module.sig_enforce=1' "$ROOT/build.sh" || \
+   ! grep -Fq 'lockdown=integrity' "$ROOT/build.sh" || \
    ! grep -Fq 'lsm=landlock,lockdown,yama,apparmor,bpf' "$ROOT/build.sh"; then
   echo "FALTAN parámetros de seguridad del perfil Gaming."
   FAIL=1
@@ -120,7 +120,7 @@ if ! grep -Fq -- '--uefi-secure-boot enable' "$ROOT/build.sh"; then
   echo "ERROR: Secure Boot debe ser obligatorio, no opcional, para el perfil EAC."
   FAIL=1
 fi
-if ! grep -Fq "CONFIG_BPF_LSM=y" "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot" || \\
+if ! grep -Fq "CONFIG_BPF_LSM=y" "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot" || \
    ! grep -Fq "sbverify --list" "$ROOT/config/hooks/live/0300-nova-gaming-security.hook.chroot"; then
   echo "FALTAN controles de BPF LSM o firma PE del kernel en el hook Gaming."
   FAIL=1
