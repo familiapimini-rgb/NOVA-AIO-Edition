@@ -28,7 +28,7 @@ log() { printf '\n[%s] %s\n' "$(date -Is)" "$*" | tee -a "$LOG_FILE"; }
 log 'Instalando herramientas del constructor desde los repositorios del sistema.'
 apt-get update 2>&1 | tee -a "$LOG_FILE"
 apt-get install -y --no-install-recommends \
-    live-build debootstrap xorriso squashfs-tools \
+    live-build debootstrap xorriso squashfs-tools zstd \
     grub-pc-bin grub-efi-amd64-bin grub2-common \
     isolinux syslinux-common mtools dosfstools rsync \
     ca-certificates curl gpg file 2>&1 | tee -a "$LOG_FILE"
@@ -105,6 +105,48 @@ install -m 0644 "$SOURCE_ISO" "$FINAL_ISO"
     cd "$OUTPUT_DIR"
     sha256sum 'NOVA-AIO-Edition.iso' > 'NOVA-AIO-Edition.iso.sha256'
 )
+
+# Independently verify both the source SquashFS and the copy embedded in the final ISO.
+log 'Validando integridad de SquashFS y contenido del medio Live.'
+SQUASHFS_SOURCE="$WORK_DIR/binary/live/filesystem.squashfs"
+if [[ ! -s "$SQUASHFS_SOURCE" ]]; then
+    echo "ERROR: live-build no dejó binary/live/filesystem.squashfs." | tee -a "$LOG_FILE" >&2
+    exit 22
+fi
+unsquashfs -t "$SQUASHFS_SOURCE" 2>&1 | tee -a "$LOG_FILE"
+
+VERIFY_DIR="$WORK_DIR/nova-iso-verification"
+mkdir -p "$VERIFY_DIR"
+ISO_SQUASHFS="$VERIFY_DIR/filesystem.squashfs"
+xorriso -osirrox on -indev "$SOURCE_ISO" \
+    -extract /live/filesystem.squashfs "$ISO_SQUASHFS" 2>&1 | tee -a "$LOG_FILE"
+if [[ ! -s "$ISO_SQUASHFS" ]] || ! cmp -s "$SQUASHFS_SOURCE" "$ISO_SQUASHFS"; then
+    echo "ERROR: el SquashFS dentro de la ISO no coincide con el original." | tee -a "$LOG_FILE" >&2
+    exit 23
+fi
+unsquashfs -t "$ISO_SQUASHFS" 2>&1 | tee -a "$LOG_FILE"
+
+# Confirm the live installer, network stack, EAC checker and MT7902 firmware survived packaging.
+for required_path in \
+    etc/calamares/settings.conf \
+    etc/calamares/modules/bootloader.conf \
+    etc/default/grub.d/99-nova-gaming.cfg \
+    usr/bin/calamares \
+    usr/bin/nova-eac-check \
+    usr/bin/nmcli \
+    usr/bin/nm-applet \
+    usr/lib/firmware/mediatek/WIFI_MT7902_patch_mcu_1_1_hdr.bin \
+    usr/lib/firmware/mediatek/WIFI_RAM_CODE_MT7902_1.bin; do
+    if ! unsquashfs -cat "$ISO_SQUASHFS" "$required_path" >/dev/null 2>&1; then
+        echo "ERROR: falta en SquashFS el archivo requerido: $required_path" | tee -a "$LOG_FILE" >&2
+        exit 24
+    fi
+done
+
+(
+    cd "$OUTPUT_DIR"
+    sha256sum --check 'NOVA-AIO-Edition.iso.sha256'
+) 2>&1 | tee -a "$LOG_FILE"
 
 log "LISTO: $FINAL_ISO"
 log "Tamaño apto para el límite configurado: $ISO_BYTES / $MAX_ISO_BYTES bytes."
