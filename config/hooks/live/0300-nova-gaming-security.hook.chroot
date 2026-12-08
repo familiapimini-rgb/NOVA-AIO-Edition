@@ -26,6 +26,7 @@ systemctl enable apparmor.service 2>/dev/null || true
 
 # Record what this image is configured to support without claiming Epic approval.
 install -d -m 0755 /usr/share/nova-aio
+chmod 0755 /usr/bin/nova-eac-check /usr/bin/nova-epic-setup
 cat > /usr/share/nova-aio/gaming-security.txt <<'EOF'
 NOVA Gaming profile:
 - Debian 13 Trixie amd64
