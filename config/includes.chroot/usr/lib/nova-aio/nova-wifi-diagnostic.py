@@ -136,7 +136,7 @@ def collect_report():
     modinfo = run_cmd(["modinfo", "mt7921e"])
     modparams = run_cmd(["modinfo", "-p", "mt7921e"])
     kernel = run_cmd(["uname", "-r"])
-    firmware, firmware_symlink = firmware_status()
+    firmware, firmware_invalid = firmware_status()
     logs = relevant_logs()
 
     interface = None
@@ -174,11 +174,11 @@ def collect_report():
     elif not pci_found:
         summary = "NO SE DETECTA LA MT7902"
         detail = "La tarjeta PCI 14c3:7902 no aparece en el bus."
-    elif firmware_symlink:
-        summary = "FIRMWARE MT7902 REDIRIGIDO POR ENLACE"
-        detail = ("Se encontró un enlace simbólico en lugar del blob MT7902 directo. "
-                  "No uses los enlaces MT7922 del instalador comunitario; reinstala "
-                  "firmware-mediatek desde trixie-backports.")
+    elif firmware_invalid:
+        summary = "FIRMWARE MT7902 AUSENTE O ALTERADO"
+        detail = ("Uno o más blobs no coinciden con los binarios oficiales (SHA-256/tamaño), "
+                  "faltan o son enlaces simbólicos. El informe identifica cada archivo; "
+                  "reinstala firmware-mediatek de trixie-backports.")
     elif not driver_bound:
         summary = "TARJETA DETECTADA; DRIVER NO ENLAZADO"
         detail = "El kernel ve el hardware, pero mt7921e no aparece como driver activo."
