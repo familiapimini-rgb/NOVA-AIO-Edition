@@ -68,10 +68,11 @@ jobs:
             echo "SHA-256 de la ISO reconstruida: $actual"
           } > output/RECONSTRUIR-ISO.txt
           {
+            echo "NOVAOS ISO parts verification"
             echo "Download parts: ${#parts[@]}"
             echo "Reassembled ISO SHA-256: $actual"
             echo "Part concatenation: PASS"
-          } >> output/BUILD-VERIFICATION.txt
+          } > output/PARTS-VERIFICATION.txt
 
       - name: Upload verified ISO and NOVA updater package
         if: success()
@@ -86,6 +87,7 @@ jobs:
             output/novaos-core-*.pkg.tar.zst
             output/novaos-core-*.pkg.tar.zst.sha256
             output/BUILD-VERIFICATION.txt
+            output/PARTS-VERIFICATION.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -105,3 +107,4 @@ jobs:
             output/novaos-core-*.pkg.tar.zst
             output/novaos-core-*.pkg.tar.zst.sha256
             output/BUILD-VERIFICATION.txt
+            output/PARTS-VERIFICATION.txt
