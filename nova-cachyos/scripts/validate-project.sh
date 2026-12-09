@@ -3,6 +3,7 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 PROFILE="$ROOT/nova-cachyos"
 fail(){ echo "FAIL: $*" >&2; exit 1; }
+grep -qx 'mkinitcpio-archiso' "$PROFILE/packages.x86_64" || fail "mkinitcpio-archiso hooks package missing"
 grep -qx 'linux-cachyos' "$PROFILE/packages.x86_64" || fail "linux-cachyos kernel missing"
 grep -qx 'linux-cachyos-eac' "$PROFILE/packages.x86_64" || fail "EAC kernel missing"
 grep -qx 'linux-firmware-mediatek' "$PROFILE/packages.x86_64" || fail "MediaTek firmware package missing"
