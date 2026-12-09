@@ -16,6 +16,7 @@ pacman -Syu --noconfirm
 pacman -S --noconfirm --needed archiso git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel
 
 "$PROFILE/scripts/validate-project.sh"
+python "$PROFILE/scripts/generate-assets.py"
 
 git clone --filter=blob:none https://github.com/CachyOS/CachyOS-Live-ISO.git "$UPSTREAM"
 git -C "$UPSTREAM" fetch --depth 1 origin "$CACHY_COMMIT"
@@ -41,9 +42,8 @@ repo-add "$REPO/novaos.db.tar.gz" "$REPO/$(basename "$PKG_OUT")"
 ARCHISO="$UPSTREAM/archiso"
 cp "$PROFILE/profiledef.sh" "$ARCHISO/profiledef.sh"
 cp "$PROFILE/packages.x86_64" "$ARCHISO/packages.x86_64"
-cp -a "$PROFILE/airootfs/." "$ARCHISO/airootfs/"
 cp -a "$PROFILE/rootfs/." "$ARCHISO/airootfs/"
-cp -a "$PROFILE/rootfs/etc/skel/." "$ARCHISO/airootfs/etc/skel/"
+cp -a "$PROFILE/airootfs/." "$ARCHISO/airootfs/"
 
 # The Live system needs a local package repository so Calamares can install the exact NOVA core.
 install -d "$ARCHISO/airootfs/usr/share/novaos/repo"
