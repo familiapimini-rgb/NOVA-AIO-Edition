@@ -17,7 +17,7 @@ EOF
 dpkg --add-architecture i386
 apt-get update
 apt-get install -y --no-install-recommends \
-  steam-installer steam-devices \
+  steam-installer steam-devices pciutils iw rfkill wireless-regdb \
   libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 libvulkan1:i386
 
 # Kernel y firmware del portátil desde Debian Trixie Backports.
@@ -172,6 +172,17 @@ chmod 0755 /usr/bin/nova-eac-check /usr/bin/nova-epic-setup
 chmod 0755 /usr/lib/nova-aio/nova-wifi-diagnostic.py
 chmod 0755 /usr/lib/nova-aio/nova-wifi-prepare
 chmod 0755 /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop
+
+# Validate the shipped MT7902 recovery/diagnostic code during ISO construction.
+if ! sh -n /usr/lib/nova-aio/nova-wifi-prepare; then
+  echo "ERROR: sintaxis inválida en nova-wifi-prepare." >&2
+  exit 1
+fi
+if ! python3 -m py_compile /usr/lib/nova-aio/nova-wifi-diagnostic.py; then
+  echo "ERROR: sintaxis inválida en nova-wifi-diagnostic.py." >&2
+  exit 1
+fi
+rm -rf /usr/lib/nova-aio/__pycache__
 chmod 0755 /usr/bin/nova-asus-control /usr/lib/nova-aio/nova-asus-control.py
 
 install -d -m 0755 /usr/share/nova-aio
