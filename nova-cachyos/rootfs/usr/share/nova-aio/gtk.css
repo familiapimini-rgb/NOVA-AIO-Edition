@@ -1,0 +1,9 @@
+@define-color nova-bg #101a2c;
+@define-color nova-panel rgba(19,32,55,.94);
+@define-color nova-accent #8acfff;
+@define-color nova-text #edf5ff;
+window, .background { background-color: @nova-bg; color: @nova-text; }
+headerbar, .titlebar { background: #172b4a; color: @nova-text; border-bottom: 1px solid rgba(190,220,255,.22); }
+button { border-radius: 9px; border: 1px solid rgba(190,220,255,.18); color: @nova-text; }
+button:hover { background-color: #294a78; }
+entry, textview, treeview { border-radius: 8px; }

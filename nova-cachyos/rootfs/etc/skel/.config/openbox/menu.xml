@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+ <menu id="root-menu" label="NOVAOS">
+  <item label="NOVA Settings"><action name="Execute"><command>nova-settings</command></action></item>
+  <item label="NOVA Update"><action name="Execute"><command>nova-update-manager</command></action></item>
+  <item label="Wi-Fi MT7902"><action name="Execute"><command>/usr/bin/python /usr/lib/nova-aio/nova-wifi-diagnostic.py</command></action></item>
+  <item label="Performance"><action name="Execute"><command>nova-performance</command></action></item>
+  <item label="NOVA Thermal"><action name="Execute"><command>/usr/bin/python /usr/lib/nova-aio/nova-asus-control.py</command></action></item>
+  <separator/>
+  <item label="NOVA Finder"><action name="Execute"><command>thunar</command></action></item>
+  <item label="Firefox"><action name="Execute"><command>firefox</command></action></item>
+  <item label="Terminal"><action name="Execute"><command>lxterminal</command></action></item>
+  <separator/>
+  <item label="Restart"><action name="Execute"><command>systemctl reboot</command></action></item>
+  <item label="Power off"><action name="Execute"><command>systemctl poweroff</command></action></item>
+ </menu>
+</openbox_menu>

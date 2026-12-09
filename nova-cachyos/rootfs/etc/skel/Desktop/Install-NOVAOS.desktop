@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Install NOVAOS
+Exec=pkexec calamares
+Icon=system-software-install
+Terminal=false

@@ -1,0 +1,10 @@
+#!/bin/sh
+# NOVAOS lightweight Openbox session
+xsetroot -solid "#0b1224" &
+feh --bg-fill /usr/share/backgrounds/nova/nova-wallpaper.svg >/dev/null 2>&1 &
+picom --backend xrender --vsync -b >/dev/null 2>&1 &
+tint2 >/dev/null 2>&1 &
+sleep 1
+plank >/dev/null 2>&1 &
+sleep 3
+/usr/bin/nova-startup-chime >/dev/null 2>&1 &

@@ -1,0 +1,12 @@
+[Unit]
+Description=NOVAOS first boot initialisation
+After=local-fs.target
+ConditionPathExists=!/var/lib/novaos/firstboot-complete
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nova-firstboot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
