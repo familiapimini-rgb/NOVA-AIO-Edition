@@ -3,7 +3,7 @@ name: Build NOVAOS CachyOS ISO
 on:
   workflow_dispatch:
   push:
-    branches: [novaos-cachyos-eac, novaos-cachyos-eac-v2, novaos-cachyos-eac-v3]
+    branches: [novaos-cachyos-eac, novaos-cachyos-eac-v2, novaos-cachyos-eac-v3, novaos-cachyos-eac-v4]
     paths:
       - 'nova-cachyos/**'
       - '.github/workflows/build-iso.yml'
@@ -36,14 +36,53 @@ jobs:
             archlinux:base-devel \
             bash -Eeuo pipefail /workspace/nova-cachyos/scripts/build-iso.sh
 
+      - name: Split ISO into download parts and verify reconstruction
+        if: success()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          split -b 1024M -d -a 2 output/NOVAOS-CachyOS.iso output/NOVAOS-CachyOS.iso.part-
+          mapfile -t parts < <(printf '%s\\n' output/NOVAOS-CachyOS.iso.part-* | sort)
+          [[ ${#parts[@]} -ge 2 ]] || { echo "Expected multiple ISO parts" >&2; exit 41; }
+          expected="$(awk 'NR==1 {print $1}' output/NOVAOS-CachyOS.iso.sha256)"
+          actual="$(cat "${parts[@]}" | sha256sum | awk '{print $1}')"
+          [[ "$actual" == "$expected" ]] || { echo "ISO part reconstruction SHA-256 mismatch" >&2; exit 42; }
+          (cd output && sha256sum NOVAOS-CachyOS.iso.part-* > NOVAOS-CachyOS.parts.sha256)
+          {
+            echo "NOVAOS CachyOS ISO — reconstrucción"
+            echo
+            echo "Descarga todos los archivos NOVAOS-CachyOS.iso.part-* en una misma carpeta."
+            echo
+            echo "Windows CMD:"
+            printf 'copy /b '
+            printf '%s+' "${parts[@]##*/}" | sed 's/+$//'
+            echo ' NOVAOS-CachyOS.iso'
+            echo
+            echo "Linux:"
+            echo "cat NOVAOS-CachyOS.iso.part-* > NOVAOS-CachyOS.iso"
+            echo
+            echo "Después verifica:"
+            echo "Windows: certutil -hashfile NOVAOS-CachyOS.iso SHA256"
+            echo "Linux:   sha256sum -c NOVAOS-CachyOS.iso.sha256"
+            echo
+            echo "SHA-256 de la ISO reconstruida: $actual"
+          } > output/RECONSTRUIR-ISO.txt
+          {
+            echo "Download parts: ${#parts[@]}"
+            echo "Reassembled ISO SHA-256: $actual"
+            echo "Part concatenation: PASS"
+          } >> output/BUILD-VERIFICATION.txt
+
       - name: Upload verified ISO and NOVA updater package
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: NOVAOS-CachyOS-${{ github.run_number }}
           path: |
-            output/NOVAOS-CachyOS.iso
+            output/NOVAOS-CachyOS.iso.part-*
             output/NOVAOS-CachyOS.iso.sha256
+            output/NOVAOS-CachyOS.parts.sha256
+            output/RECONSTRUIR-ISO.txt
             output/novaos-core-*.pkg.tar.zst
             output/novaos-core-*.pkg.tar.zst.sha256
             output/BUILD-VERIFICATION.txt
@@ -59,8 +98,10 @@ jobs:
           prerelease: true
           generate_release_notes: false
           files: |
-            output/NOVAOS-CachyOS.iso
+            output/NOVAOS-CachyOS.iso.part-*
             output/NOVAOS-CachyOS.iso.sha256
+            output/NOVAOS-CachyOS.parts.sha256
+            output/RECONSTRUIR-ISO.txt
             output/novaos-core-*.pkg.tar.zst
             output/novaos-core-*.pkg.tar.zst.sha256
             output/BUILD-VERIFICATION.txt
