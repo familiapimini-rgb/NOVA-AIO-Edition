@@ -81,8 +81,8 @@ scan_count() {
     nmcli --wait 15 device wifi list ifname "$iface" --rescan yes >/dev/null 2>&1 || true
     sleep 5
     scan_output=$(nmcli -t -f SSID device wifi list ifname "$iface" 2>&1 || true)
-    log "Resultado SSID para $iface:"
-    printf '%s\n' "$scan_output"
+    log "Resultado SSID para $iface:" >&2
+    printf '%s\n' "$scan_output" >&2
     printf '%s\n' "$scan_output" | awk '
         NF && $0 !~ /^Error:/ && $0 !~ /^Device / { n++ }
         END { print n + 0 }
@@ -139,9 +139,14 @@ recover_one() {
                 log "Desenlazando $bdf para reiniciar el controlador bloqueado."
                 printf '%s' "$bdf" > "$driver_dir/unbind" 2>/dev/null || true
                 sleep 1
+                if [ "$(driver_name "$devpath")" = "mt7921e" ]; then
+                    log "ERROR: no se pudo desenlazar $bdf; se omite reset PCI para evitar tocar el dispositivo enlazado."
+                    attempt=$((attempt + 1))
+                    continue
+                fi
             fi
 
-            # Reset only this Wi-Fi function, and only after unbinding it.
+            # Reset only this Wi-Fi function, and only after it is unbound.
             if [ -w "$devpath/reset" ]; then
                 if printf '1' > "$devpath/reset" 2>/dev/null; then
                     log "Reset PCI de $bdf completado."
