@@ -28,7 +28,11 @@ class App:
             ("Balanced", ["profile", "balanced"]),
             ("Quiet", ["cool"]),
             ("Apply PL1/PL2", ["limits", "apply"]),
-            ("Restore limits", ["limits", "restore"])
+            ("Restore limits", ["limits", "restore"]),
+            ("Fans: automatic", ["fans", "auto"]),
+            ("Fan 50%", ["fans", "set", "50"]),
+            ("Fan 75%", ["fans", "set", "75"]),
+            ("Fan 100%", ["fans", "set", "100"])
         ]
         for label, args in buttons:
             ttk.Button(bar, text=label, command=lambda a=args: self.action(a)).pack(side="left", padx=3)
