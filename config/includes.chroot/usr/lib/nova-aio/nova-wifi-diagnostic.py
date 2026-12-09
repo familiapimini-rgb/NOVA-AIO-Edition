@@ -118,8 +118,44 @@ def relevant_logs():
                         ("\n".join(matches[-90:]) if matches else "(sin mensajes coincidentes)"))
     return "\n\n".join(sections)
 
+def pci_runtime_status():
+    root = pathlib.Path("/sys/bus/pci/devices")
+    lines = []
+    try:
+        devices = sorted(root.glob("*"))
+    except OSError:
+        return "(no se pudo leer sysfs PCI)"
+    for device in devices:
+        try:
+            vendor = (device / "vendor").read_text().strip().lower()
+            product = (device / "device").read_text().strip().lower()
+        except OSError:
+            continue
+        if vendor != "0x14c3" or product != "0x7902":
+            continue
+        driver_link = device / "driver"
+        driver = driver_link.resolve().name if driver_link.exists() else "none"
+        net_dir = device / "net"
+        interfaces = ", ".join(p.name for p in net_dir.glob("*")) if net_dir.exists() else "(ninguna)"
+        power = []
+        for name in ("control", "runtime_status", "runtime_suspended_time"):
+            try:
+                power.append(name + "=" + (device / "power" / name).read_text().strip())
+            except OSError:
+                pass
+        lines.append("{} driver={} interfaces={} {}".format(
+            device.name, driver, interfaces, " ".join(power)
+        ))
+    return "\\n".join(lines) if lines else "(no aparece 14c3:7902 en sysfs)"
+
 def collect_report():
     pci = run_cmd(["lspci", "-nnk", "-d", TARGET_PCI])
+    pci_sysfs = pci_runtime_status()
+    prepare_log_path = pathlib.Path("/var/log/nova-wifi-prepare.log")
+    try:
+        prepare_log = prepare_log_path.read_text(encoding="utf-8", errors="replace")[-14000:]
+    except OSError:
+        prepare_log = "(no existe todavía el registro del servicio de recuperación)")
     nm_devices = run_cmd(["nmcli", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"])
     nm_radio = run_cmd(["nmcli", "radio", "all"])
     nm_general = run_cmd(["nmcli", "general", "status"])
@@ -156,7 +192,10 @@ def collect_report():
     wifi_disabled = bool(re.search(r"WIFI:\s+disabled", nm_radio, re.I))
     scan_lines = [
         line for line in networks.splitlines()
-        if line.strip() and "SSID" not in line and not set(line.strip()) <= set("-")
+        if line.strip()
+        and "SSID" not in line
+        and not line.lower().startswith(("error:", "[stderr]", "device "))
+        and not set(line.strip()) <= set("-")
     ]
     scan_empty = len(scan_lines) == 0
     network_seen = "nisa 5g" in networks.lower()
@@ -215,34 +254,37 @@ def collect_report():
         "1. HARDWARE PCI MT7902",
         pci,
         "",
-        "2. INTERFACES Y ESTADO DE NETWORKMANAGER",
+        "2. ESTADO PCI EN SYSFS (driver, interfaz y energía)",
+        pci_sysfs,
+        "",
+        "3. INTERFACES Y ESTADO DE NETWORKMANAGER",
         nm_devices,
         "",
-        "3. RADIO NETWORKMANAGER",
+        "4. RADIO NETWORKMANAGER",
         nm_radio,
         "",
-        "4. ESTADO GENERAL DE RED",
+        "5. ESTADO GENERAL DE RED",
         nm_general,
         "",
-        "5. REDES WI-FI CERCANAS",
+        "6. REDES WI-FI CERCANAS",
         networks,
         "",
-        "6. BLOQUEOS RFKILL",
+        "7. BLOQUEOS RFKILL",
         rfkill,
         "",
-        "7. INTERFAZ WI-FI (iw dev)",
+        "8. INTERFAZ WI-FI (iw dev)",
         iw_links,
         "",
-        "8. ENLACE ACTUAL",
+        "9. ENLACE ACTUAL",
         link_state,
         "",
-        "9. DETALLES NETWORKMANAGER",
+        "10. DETALLES NETWORKMANAGER",
         device_detail,
         "",
-        "10. DOMINIO REGULATORIO",
+        "11. DOMINIO REGULATORIO",
         regdom,
         "",
-        "11. MODULO MT7921E",
+        "12. MODULO MT7921E",
         "Modulo cargado: " + ("SI" if module_loaded else "NO CONFIRMADO"),
         "Driver enlazado: " + ("SI" if driver_bound else "NO"),
         modinfo[:5000],
@@ -250,15 +292,20 @@ def collect_report():
         "Parametros del modulo:",
         modparams,
         "",
-        "12. FIRMWARE MT7902",
+        "13. FIRMWARE MT7902",
         firmware,
         "",
-        "13. LOGS DE KERNEL Y NETWORKMANAGER",
+        "14. LOGS DE KERNEL Y NETWORKMANAGER",
         logs,
         "",
-        "Ajustes NOVA: region CO, radio unblock, escaneo sin MAC aleatoria, "
+        "15. REGISTRO DEL SERVICIO DE RECUPERACION MT7902",
+        prepare_log,
+        "",
+        "Ajustes NOVA: región CO, radio desbloqueada, escaneo sin MAC aleatoria, "
         "ahorro Wi-Fi desactivado y ASPM desactivado para mt7921e.",
-        "No se instalan drivers de otros fabricantes sobre la MT7902; no son compatibles."
+        "Este Live usa el controlador oficial mt7921e del kernel 7.3.4. "
+        "Los parches MT7902 de MediaTek ya están integrados en esa rama; "
+        "no se mezclan módulos PCIe alternativos que competirían por el mismo dispositivo."
     ]
     return summary, detail, "\n".join(sections)
 
@@ -286,7 +333,8 @@ class WifiDiagnosticApp:
         ttk.Label(
             outer,
             text=("Diagnóstico y reparación local. No necesita Internet ni escribir comandos. "
-                  "La reparación reactiva radio, desbloquea Wi-Fi y aplica el dominio CO."),
+                  "Comprueba si el controlador realmente crea la interfaz y detecta redes; "
+                  "la reparación reintenta el enlace PCI cuando la MT7902 queda bloqueada."),
             style="Info.TLabel", wraplength=900
         ).pack(anchor="w", pady=(5, 12))
 
@@ -326,8 +374,8 @@ class WifiDiagnosticApp:
             "PRUEBA SIN INTERNET\n\n"
             "1. Pulsa «Diagnosticar Wi-Fi» para ver si la MT7902 está enlazada, "
             "si aparece la interfaz inalámbrica y si se detecta NISA 5G.\n\n"
-            "2. Pulsa «Reparar Wi-Fi ahora» para desbloquear el radio, activar Wi-Fi "
-            "y establecer el dominio regulatorio de Colombia.\n\n"
+            "2. Pulsa «Reparar Wi-Fi ahora» para desbloquear el radio, establecer Colombia "
+            "y reinicializar la MT7902 si el controlador quedó enlazado pero no responde.\n\n"
             "3. Guarda el informe y compártelo desde Windows si la conexión sigue fallando."
         )
 
