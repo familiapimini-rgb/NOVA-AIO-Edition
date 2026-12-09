@@ -2,7 +2,7 @@
 from PIL import Image, ImageDraw, ImageFont
 import math, os, struct, wave
 root = "/workspace/nova-cachyos"
-brand = root + "/airootfs/etc/calamares/branding/novaos"
+brand = root + "/airootfs/usr/share/calamares/branding/novaos"
 os.makedirs(brand, exist_ok=True)
 
 def draw_logo(size, output):
