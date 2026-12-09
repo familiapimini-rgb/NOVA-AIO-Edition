@@ -45,8 +45,8 @@ cp "$PROFILE/packages.x86_64" "$ARCHISO/packages.x86_64"
 cp -a "$PROFILE/rootfs/." "$ARCHISO/airootfs/"
 cp -a "$PROFILE/airootfs/." "$ARCHISO/airootfs/"
 
-# Trust the official CachyOS repository key before pacstrap resolves signed packages.
-# The public keyring file is SHA-512 pinned to the official cachyos-keyring PKGBUILD.
+# Bootstrap the official CachyOS keyring before pacstrap synchronizes its repository.
+# Keyring bytes and ownertrust files are SHA-512 pinned to CachyOS' published PKGBUILD.
 KEYRING_SOURCE=/tmp/novaos-cachyos-keyring
 KEYRING_SHARE=/usr/share/pacman/keyrings
 KEYRING_GPG="$ARCHISO/airootfs/etc/pacman.d/gnupg"
@@ -63,17 +63,17 @@ curl -fL --retry 3 --connect-timeout 20 \
   -o "$KEYRING_SOURCE/cachyos-revoked"
 echo "4c2677da43b2032453346605cdf869f8c584c6f7d22009cd47f1585fc01c81e91917db237c383dc64ef90baa901a40e887a8a8e693fb97d1851040a16d6b8b62  $KEYRING_SOURCE/cachyos-trusted" | sha512sum --check -
 echo "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e  $KEYRING_SOURCE/cachyos-revoked" | sha512sum --check -
-install -m 0644 "$KEYRING_SOURCE/cachyos.gpg" "$KEYRING_SHARE/cachyos.gpg"
-install -m 0644 "$KEYRING_SOURCE/cachyos-trusted" "$KEYRING_SHARE/cachyos-trusted"
-install -m 0644 "$KEYRING_SOURCE/cachyos-revoked" "$KEYRING_SHARE/cachyos-revoked"
-install -m 0644 "$KEYRING_SOURCE/cachyos.gpg" "$ARCHISO/airootfs/usr/share/pacman/keyrings/cachyos.gpg"
-install -m 0644 "$KEYRING_SOURCE/cachyos-trusted" "$ARCHISO/airootfs/usr/share/pacman/keyrings/cachyos-trusted"
-install -m 0644 "$KEYRING_SOURCE/cachyos-revoked" "$ARCHISO/airootfs/usr/share/pacman/keyrings/cachyos-revoked"
-pacman-key --init
-pacman-key --populate archlinux cachyos
+for name in cachyos.gpg cachyos-trusted cachyos-revoked; do
+  install -m 0644 "$KEYRING_SOURCE/$name" "$KEYRING_SHARE/$name"
+  install -m 0644 "$KEYRING_SOURCE/$name" "$ARCHISO/airootfs/usr/share/pacman/keyrings/$name"
+done
 install -d -m 0700 "$KEYRING_GPG"
-cp -a /etc/pacman.d/gnupg/. "$KEYRING_GPG/"
-chmod 0700 "$KEYRING_GPG"
+pacman-key --gpgdir "$KEYRING_GPG" --init
+pacman-key --gpgdir "$KEYRING_GPG" --populate archlinux cachyos
+gpg --homedir "$KEYRING_GPG" --batch --with-colons --list-keys 882DCFE48E2051D48E2562ABF3B607488DB35A47 | grep -q '^fpr:::::::::882DCFE48E2051D48E2562ABF3B607488DB35A47:' || {
+  echo "CachyOS signing key fingerprint was not imported into the Live package keyring" >&2
+  exit 19
+}
 
 # The Live system needs a local package repository so Calamares can install the exact NOVA core.
 install -d "$ARCHISO/airootfs/usr/share/novaos/repo"
