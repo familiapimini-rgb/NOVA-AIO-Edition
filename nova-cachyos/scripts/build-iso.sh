@@ -14,7 +14,8 @@ export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
 
 pacman -Syu --noconfirm
-pacman -S --noconfirm --needed archiso git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel grub syslinux
+pacman -S --noconfirm --needed archiso mkinitcpio git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel grub syslinux
+command -v lsinitcpio >/dev/null || { echo "lsinitcpio is required for boot verification" >&2; exit 12; }
 
 "$PROFILE/scripts/validate-project.sh"
 python "$PROFILE/scripts/generate-assets.py"
