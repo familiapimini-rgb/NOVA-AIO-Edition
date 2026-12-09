@@ -146,7 +146,7 @@ def pci_runtime_status():
         lines.append("{} driver={} interfaces={} {}".format(
             device.name, driver, interfaces, " ".join(power)
         ))
-    return "\\n".join(lines) if lines else "(no aparece 14c3:7902 en sysfs)"
+    return "\n".join(lines) if lines else "(no aparece 14c3:7902 en sysfs)"
 
 def collect_report():
     pci = run_cmd(["lspci", "-nnk", "-d", TARGET_PCI])
