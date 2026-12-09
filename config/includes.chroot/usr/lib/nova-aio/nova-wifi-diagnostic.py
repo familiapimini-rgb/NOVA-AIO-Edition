@@ -38,12 +38,20 @@ def run_cmd(args, timeout=20):
         return "[Error ejecutando {}: {}]".format(args[0], exc)
 
 def firmware_status():
+    # SHA-256 from the official linux-firmware blobs pinned by KingAkeem/mt7902.
+    expected = {
+        "WIFI_RAM_CODE_MT7902_1.bin":
+            ("b5958ac72c71fb8405e080f52d378d02b484812b9f1010c8843727056bbfc998", 716944),
+        "WIFI_MT7902_patch_mcu_1_1_hdr.bin":
+            ("d73ba9e982f781221a2b9f10c42031f20a9dce046929fc0d55c791a417efe30a", 119328),
+    }
     base_dirs = (
         pathlib.Path("/lib/firmware/mediatek"),
         pathlib.Path("/usr/lib/firmware/mediatek"),
     )
     lines = []
     has_symlink = False
+    bad_firmware = False
     for filename in FIRMWARE_FILES:
         found = None
         for directory in base_dirs:
@@ -56,25 +64,40 @@ def firmware_status():
                 break
         if found is None:
             lines.append("{}: NO ENCONTRADO".format(filename))
+            bad_firmware = True
             continue
         if found.is_symlink():
             has_symlink = True
+            bad_firmware = True
             try:
                 target = str(found.resolve(strict=True))
             except OSError:
                 target = "(destino roto)"
-            lines.append("{}: ENLACE SIMBÓLICO -> {} [NO ES EL BLOB MT7902 DIRECTO]".format(
-                filename, target
+            lines.append("{}: ENLACE SIMBÓLICO -> {} [RECHAZADO]".format(filename, target))
+            continue
+        if found.suffix in (".zst", ".xz", ".gz"):
+            lines.append("{}: comprimido; presente, hash sin verificar".format(filename))
+            continue
+        digest = run_cmd(["sha256sum", str(found)], 8).split()
+        actual_hash = digest[0] if digest else ""
+        expected_hash, expected_size = expected[filename]
+        actual_size = found.stat().st_size
+        if actual_hash != expected_hash or actual_size != expected_size:
+            bad_firmware = True
+            lines.append("{}: HASH/TAMAÑO INCORRECTO ({} bytes, SHA256 {})".format(
+                filename, actual_size, actual_hash or "no disponible"
             ))
         else:
-            lines.append("{}: archivo presente ({})".format(
-                filename, found.stat().st_size
+            lines.append("{}: OFICIAL VERIFICADO ({} bytes, SHA256 OK)".format(
+                filename, actual_size
             ))
     package = run_cmd(["dpkg-query", "-W", "firmware-mediatek"], 8)
     lines.append("Paquete firmware-mediatek: " + package)
     if has_symlink:
-        lines.append("ALERTA: se detectó firmware enlazado; no se acepta como firmware MT7902 oficial.")
-    return "\n".join(lines), has_symlink
+        lines.append("ALERTA: firmware enlazado; se rechaza.")
+    if bad_firmware:
+        lines.append("ALERTA: firmware ausente, modificado o sin verificación.")
+    return "\n".join(lines), bad_firmware
 
 def relevant_logs():
     terms = (
