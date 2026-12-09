@@ -1,0 +1,136 @@
+name: Split verified NOVAOS ISO into download parts
+
+on:
+  push:
+    branches:
+      - novaos-cachyos-parts-v5
+    paths:
+      - .github/workflows/split-prebuilt-iso.yml
+
+permissions:
+  contents: write
+
+jobs:
+  split:
+    name: Split and verify previously built NOVAOS ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Prepare output directory
+        run: mkdir -p output
+
+      - name: Download and verify build 191 ISO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          base="https://github.com/familiapimini-rgb/NOVA-AIO-Edition/releases/download/novaos-cachyos-48411147931-1"
+          iso_url="$base/NOVAOS-CachyOS.iso"
+          ready=0
+          for attempt in $(seq 1 60); do
+            if curl -fsSIL --max-time 30 "$iso_url" >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 10
+          done
+          [[ "$ready" == "1" ]] || { echo "Build 191 ISO asset was not published" >&2; exit 51; }
+
+          curl -fL --retry 3 "$iso_url" -o output/NOVAOS-CachyOS.iso
+          curl -fL --retry 3 "$base/NOVAOS-CachyOS.iso.sha256" -o output/NOVAOS-CachyOS.iso.sha256
+          curl -fL --retry 3 "$base/BUILD-VERIFICATION.txt" -o output/BUILD-VERIFICATION.txt
+          curl -fL --retry 3 "$base/novaos-core-0.1.0-191-any.pkg.tar.zst" -o output/novaos-core-0.1.0-191-any.pkg.tar.zst
+          curl -fL --retry 3 "$base/novaos-core-0.1.0-191-any.pkg.tar.zst.sha256" -o output/novaos-core-0.1.0-191-any.pkg.tar.zst.sha256
+
+          iso_bytes="$(stat -c '%s' output/NOVAOS-CachyOS.iso)"
+          [[ "$iso_bytes" -le 3758096384 ]] || { echo "ISO exceeds the 3.5 GiB size limit: $iso_bytes" >&2; exit 52; }
+          (cd output && sha256sum --check NOVAOS-CachyOS.iso.sha256)
+          (cd output && sha256sum --check novaos-core-0.1.0-191-any.pkg.tar.zst.sha256)
+          grep -q 'mt7921e module and PCI alias 14c3:7902: PASS' output/BUILD-VERIFICATION.txt
+          grep -q 'MT7902 patch MCU SHA-256/size: PASS' output/BUILD-VERIFICATION.txt
+          grep -q 'MT7902 RAM code SHA-256/size: PASS' output/BUILD-VERIFICATION.txt
+          echo "Downloaded verified ISO: $iso_bytes bytes"
+
+      - name: Split ISO and verify exact reconstruction
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          split -b 1024M -d -a 2 output/NOVAOS-CachyOS.iso output/NOVAOS-CachyOS.iso.part-
+          mapfile -t parts < <(find output -maxdepth 1 -type f -name 'NOVAOS-CachyOS.iso.part-*' -print | sort)
+          [[ ${#parts[@]} -ge 2 ]] || { echo "Expected multiple ISO parts" >&2; exit 53; }
+
+          expected="$(awk 'NR==1 {print $1}' output/NOVAOS-CachyOS.iso.sha256)"
+          actual="$(cat "${parts[@]}" | sha256sum | awk '{print $1}')"
+          [[ "$actual" == "$expected" ]] || { echo "ISO part reconstruction SHA-256 mismatch" >&2; exit 54; }
+
+          (cd output && sha256sum NOVAOS-CachyOS.iso.part-* > NOVAOS-CachyOS.parts.sha256)
+          (cd output && sha256sum --check NOVAOS-CachyOS.parts.sha256)
+
+          {
+            echo "NOVAOS CachyOS ISO — reconstrucción"
+            echo
+            echo "Descarga todos los archivos NOVAOS-CachyOS.iso.part-* en una misma carpeta."
+            echo
+            echo "Windows CMD:"
+            printf 'copy /b '
+            printf '%s+' "${parts[@]##*/}" | sed 's/+$//'
+            echo ' NOVAOS-CachyOS.iso'
+            echo
+            echo "Linux:"
+            echo "cat NOVAOS-CachyOS.iso.part-* > NOVAOS-CachyOS.iso"
+            echo
+            echo "Windows SHA-256:"
+            echo "certutil -hashfile NOVAOS-CachyOS.iso SHA256"
+            echo "Linux SHA-256:"
+            echo "sha256sum -c NOVAOS-CachyOS.iso.sha256"
+            echo
+            echo "ISO SHA-256: $actual"
+          } > output/RECONSTRUIR-ISO.txt
+
+          {
+            echo "NOVAOS ISO parts verification"
+            echo "Source: build 191, commit 154ce79a3d294ebb4c9f5bf15df73f21501077a9"
+            echo "Download parts: ${#parts[@]}"
+            echo "Reassembled ISO SHA-256: $actual"
+            echo "Part concatenation: PASS"
+          } > output/PARTS-VERIFICATION.txt
+
+      - name: Upload verified parts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVAOS-CachyOS-parts-build-191
+          path: |
+            output/NOVAOS-CachyOS.iso.part-*
+            output/NOVAOS-CachyOS.iso.sha256
+            output/NOVAOS-CachyOS.parts.sha256
+            output/RECONSTRUIR-ISO.txt
+            output/PARTS-VERIFICATION.txt
+            output/BUILD-VERIFICATION.txt
+            output/novaos-core-0.1.0-191-any.pkg.tar.zst
+            output/novaos-core-0.1.0-191-any.pkg.tar.zst.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Publish multipart release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: novaos-cachyos-parts-191-${{ github.run_id }}
+          name: NOVAOS CachyOS — ISO por partes (build 191)
+          body: |
+            Publicación por partes del ISO NOVAOS CachyOS build 191.
+            La ISO original pasó la verificación del controlador MT7902 y ambos archivos de firmware.
+            La suma SHA-256 de la concatenación de los fragmentos se comparó con la ISO original.
+            Descarga todos los archivos .part-*, reconstruye con RECONSTRUIR-ISO.txt y verifica el SHA-256 antes de grabar.
+          draft: false
+          prerelease: true
+          files: |
+            output/NOVAOS-CachyOS.iso.part-*
+            output/NOVAOS-CachyOS.iso.sha256
+            output/NOVAOS-CachyOS.parts.sha256
+            output/RECONSTRUIR-ISO.txt
+            output/PARTS-VERIFICATION.txt
+            output/BUILD-VERIFICATION.txt
+            output/novaos-core-0.1.0-191-any.pkg.tar.zst
+            output/novaos-core-0.1.0-191-any.pkg.tar.zst.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
