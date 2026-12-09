@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 REPO = "familiapimini-rgb/NOVA-AIO-Edition"
 PREFIX = "novaos-cachyos-"
-STATE = pathlib.Path("/var/lib/novaos-updater/status.json")
+STATE = pathlib.Path(os.environ.get("XDG_STATE_HOME", str(pathlib.Path.home() / ".local/state"))) / "novaos-updater/status.json"
 LOG = pathlib.Path("/var/log/novaos-updater.log")
 API = "https://api.github.com"
 
