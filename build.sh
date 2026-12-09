@@ -153,6 +153,51 @@ for required_path in \
         exit 24
     fi
 done
+
+log 'Verificando el controlador MT7902 nativo y el firmware oficial dentro de la ISO final.'
+
+MT7921E_MODULE="$(find "$ISO_VERIFY_DIR/lib/modules" -type f -name 'mt7921e.ko*' -print -quit)"
+if [[ -z "$MT7921E_MODULE" ]]; then
+    echo 'ERROR: la ISO no contiene el módulo nativo mt7921e.' | tee -a "$LOG_FILE" >&2
+    exit 25
+fi
+
+MT7902_ALIAS="$(
+    find "$ISO_VERIFY_DIR/lib/modules" -type f -name 'modules.alias' \
+        -exec grep -E 'pci:v000014C3d00007902' {} + 2>/dev/null |
+        grep -E '[[:space:]]mt7921e
+(
+    cd "$OUTPUT_DIR"
+    sha256sum --check 'NOVA-AIO-Edition.iso.sha256'
+) 2>&1 | tee -a "$LOG_FILE"
+
+log "LISTO: $FINAL_ISO"
+log "Tamaño apto para el límite configurado: $ISO_BYTES / $MAX_ISO_BYTES bytes."
+log 'SHA-256 creado en output/NOVA-AIO-Edition.iso.sha256.'
+
+# Elimina los temporales solo después de una compilación y exportación exitosas.
+rm -rf -- "$WORK_DIR"
+log 'Árbol temporal de compilación eliminado para recuperar espacio.'
+exit 0
+ || true
+)"
+if [[ -z "$MT7902_ALIAS" ]]; then
+    echo 'ERROR: modules.alias de la ISO no enlaza 14c3:7902 con mt7921e.' | tee -a "$LOG_FILE" >&2
+    exit 26
+fi
+
+for firmware in \
+    WIFI_MT7902_patch_mcu_1_1_hdr.bin \
+    WIFI_RAM_CODE_MT7902_1.bin; do
+    firmware_path="$ISO_VERIFY_DIR/usr/lib/firmware/mediatek/$firmware"
+    if [[ ! -s "$firmware_path" || -L "$firmware_path" ]]; then
+        echo "ERROR: falta el firmware MT7902 real o es un enlace simbólico: $firmware_path" | tee -a "$LOG_FILE" >&2
+        exit 27
+    fi
+done
+
+log 'OK: mt7921e está empaquetado, el alias PCI 14c3:7902 apunta a él y ambos blobs MT7902 son archivos reales.'
+
 rm -rf -- "$ISO_VERIFY_DIR"
 
 (
