@@ -42,7 +42,7 @@ repo-add "$REPO/novaos.db.tar.gz" "$REPO/$(basename "$PKG_OUT")"
 ARCHISO="$UPSTREAM/archiso"
 cp "$PROFILE/profiledef.sh" "$ARCHISO/profiledef.sh"
 cp "$PROFILE/packages.x86_64" "$ARCHISO/packages.x86_64"
-cp -a "$PROFILE/rootfs/." "$ARCHISO/airootfs/"
+# NOVA core files are installed by the signed Arch package; never pre-copy them into pacstrap root.
 cp -a "$PROFILE/airootfs/." "$ARCHISO/airootfs/"
 
 # Bootstrap the official CachyOS keyring before pacstrap synchronizes its repository.
