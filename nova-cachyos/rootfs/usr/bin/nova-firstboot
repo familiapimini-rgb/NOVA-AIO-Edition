@@ -2,8 +2,16 @@
 set -Eeuo pipefail
 install -d -m 0755 /var/lib/novaos
 install -m 0644 /usr/share/nova-aio/os-release /etc/os-release
+if [[ -f /etc/locale.gen ]]; then
+  sed -i 's/^# *es_CO.UTF-8 UTF-8/es_CO.UTF-8 UTF-8/' /etc/locale.gen
+  locale-gen es_CO.UTF-8 || true
+fi
+ln -snf /usr/share/zoneinfo/America/Bogota /etc/localtime
+printf '%s\n' America/Bogota > /etc/timezone
+timedatectl set-timezone America/Bogota 2>/dev/null || true
 systemctl enable NetworkManager.service 2>/dev/null || true
 systemctl enable lightdm.service 2>/dev/null || true
 systemctl enable power-profiles-daemon.service 2>/dev/null || true
 systemctl enable nova-wifi-prepare.service 2>/dev/null || true
+systemctl enable systemd-timesyncd.service 2>/dev/null || true
 touch /var/lib/novaos/firstboot-complete
