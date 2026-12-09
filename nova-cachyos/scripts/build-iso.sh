@@ -17,7 +17,7 @@ pacman -Syu --noconfirm
 pacman -S --noconfirm --needed archiso mkinitcpio git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel grub syslinux
 command -v lsinitcpio >/dev/null || { echo "lsinitcpio is required for boot verification" >&2; exit 12; }
 
-"$PROFILE/scripts/validate-project.sh"
+bash "$PROFILE/scripts/validate-project.sh"
 python "$PROFILE/scripts/generate-assets.py"
 
 git clone --filter=blob:none https://github.com/CachyOS/CachyOS-Live-ISO.git "$UPSTREAM"
