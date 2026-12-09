@@ -11,10 +11,25 @@ if grep -Eqi '^(apt|apt-get|dpkg|live-build|debian|firmware-mediatek)$' "$PROFIL
   fail "Debian packages/build system found in Arch package list"
 fi
 for file in "$PROFILE"/scripts/*.sh; do bash -n "$file" || fail "shell syntax: $file"; done
+for file in "$PROFILE"/rootfs/usr/bin/nova-*; do
+  [[ -f "$file" ]] || continue
+  if head -n 1 "$file" | grep -q 'bash'; then bash -n "$file" || fail "shell syntax: $file"; fi
+done
+sh -n "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Openbox autostart shell syntax"
 python -m compileall -q "$PROFILE/rootfs/usr/lib/nova-aio" || fail "Python syntax error"
+python - "$PROFILE/rootfs/etc/skel/.config/openbox/rc.xml" "$PROFILE/rootfs/etc/skel/.config/openbox/menu.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+for path in sys.argv[1:]:
+    ET.parse(path)
+print("Openbox XML syntax: PASS")
+PY
 grep -q '14c3:7902' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 PCI diagnostic missing"
 grep -q 'WIFI_MT7902_patch_mcu_1_1_hdr.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 patch check missing"
 grep -q 'WIFI_RAM_CODE_MT7902_1.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 RAM code check missing"
 grep -q 'PROCHOT' "$PROFILE/rootfs/usr/lib/nova-aio/nova-performance.py" || fail "thermal protection statement missing"
 grep -q 'pacman -Syu' "$PROFILE/rootfs/usr/lib/nova-aio/novaos-update-manager.py" || fail "native Arch updater missing"
 echo "NOVAOS CachyOS static validation: PASS"
+
+grep -q 'XDG_STATE_HOME' "$PROFILE/rootfs/usr/lib/nova-aio/novaos-update-manager.py" || fail "updater state must be user-writable"
+grep -q 'WIFI_RAM_CODE_MT7902_1.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 RAM firmware diagnostic missing"
+grep -q 'fan_set()' "$PROFILE/rootfs/usr/bin/nova-asus-control" || fail "safe hardware fan detection unavailable"
