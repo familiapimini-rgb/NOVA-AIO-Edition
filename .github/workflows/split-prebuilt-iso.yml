@@ -44,7 +44,7 @@ jobs:
           iso_bytes="$(stat -c '%s' output/NOVAOS-CachyOS.iso)"
           [[ "$iso_bytes" -le 3758096384 ]] || { echo "ISO exceeds the 3.5 GiB size limit: $iso_bytes" >&2; exit 52; }
           (cd output && sha256sum --check NOVAOS-CachyOS.iso.sha256)
-          (cd output && sha256sum --check novaos-core-0.1.0-191-any.pkg.tar.zst.sha256)
+          sha256sum --check output/novaos-core-0.1.0-191-any.pkg.tar.zst.sha256
           grep -q 'mt7921e module and PCI alias 14c3:7902: PASS' output/BUILD-VERIFICATION.txt
           grep -q 'MT7902 patch MCU SHA-256/size: PASS' output/BUILD-VERIFICATION.txt
           grep -q 'MT7902 RAM code SHA-256/size: PASS' output/BUILD-VERIFICATION.txt
