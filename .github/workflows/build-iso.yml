@@ -3,7 +3,7 @@ name: Build NOVAOS CachyOS ISO
 on:
   workflow_dispatch:
   push:
-    branches: [novaos-cachyos-eac, novaos-cachyos-eac-v2]
+    branches: [novaos-cachyos-eac, novaos-cachyos-eac-v2, novaos-cachyos-eac-v3]
     paths:
       - 'nova-cachyos/**'
       - '.github/workflows/build-iso.yml'

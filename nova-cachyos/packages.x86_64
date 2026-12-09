@@ -35,6 +35,7 @@ openbox
 tint2
 plank
 picom
+dconf
 thunar
 thunar-volman
 gvfs
