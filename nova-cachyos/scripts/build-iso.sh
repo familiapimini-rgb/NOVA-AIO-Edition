@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# NOVAOS build revision: post-pacstrap CachyOS keyring and Calamares ownership fix.
 set -Eeuo pipefail
 ROOT=/workspace
 PROFILE="$ROOT/nova-cachyos"
