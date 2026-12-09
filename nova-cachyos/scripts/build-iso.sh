@@ -13,7 +13,7 @@ export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
 
 pacman -Syu --noconfirm
-pacman -S --noconfirm --needed archiso git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel
+pacman -S --noconfirm --needed archiso git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel grub syslinux
 
 "$PROFILE/scripts/validate-project.sh"
 python "$PROFILE/scripts/generate-assets.py"
