@@ -12,7 +12,7 @@ depends=(
   'lightdm' 'lightdm-gtk-greeter' 'polkit' 'polkit-gnome'
   'thunar' 'thunar-volman' 'gvfs' 'file-roller' 'mousepad' 'lxterminal'
   'firefox' 'feh' 'power-profiles-daemon' 'lm_sensors' 'fwupd'
-  'zram-generator' 'alsa-utils' 'ttf-inter' 'arc-gtk-theme'
+  'zram-generator' 'alsa-utils' 'inter-font' 'adw-gtk-theme' 'lxappearance'
   'papirus-icon-theme' 'brightnessctl' 'upower' 'xfce4-power-manager'
   'bluez' 'bluez-utils'
 )
