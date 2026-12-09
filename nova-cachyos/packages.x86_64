@@ -21,7 +21,10 @@ xorg-server
 xorg-xinit
 xorg-xrandr
 xorg-xsetroot
+xf86-input-libinput
 libinput
+brightnessctl
+upower
 lightdm
 lightdm-gtk-greeter
 openbox
@@ -75,7 +78,9 @@ cachyos-calamares
 cachyos-eac-signing-key
 systemd-boot-cachyos-signed
 cachyos-eac-grub-hook
+systemd-timesyncd
 grub
+syslinux
 efibootmgr
 os-prober
 gptfdisk
