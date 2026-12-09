@@ -103,8 +103,8 @@ from pathlib import Path
 import re,sys
 p=Path(sys.argv[1])
 s=p.read_text()
-s=re.sub(r'\nmenuentry "CachyOS LTS Kernel".*?\n}\n', '\n', s, flags=re.S)
-needle='menuentry "CachyOS"'
+s=re.sub(r'\nmenuentry "NOVAOS LTS Kernel".*?\n}\n', '\n', s, flags=re.S)
+needle='menuentry "NOVAOS"'
 entry='''menuentry "NOVAOS EAC signed kernel" --class arch --class gnu-linux --class os --id 'novaos-eac' {
     set gfxpayload=keep
     linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux-cachyos-eac archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=6G copytoram=auto i915.modeset=1 amdgpu.modeset=1 nvme_load=yes
@@ -140,13 +140,16 @@ xorriso -osirrox on -indev "$ISO" -extract /arch/x86_64/airootfs.sfs /tmp/novaos
 [[ -s /tmp/novaos-iso-check/airootfs.sfs ]] || { echo "airootfs.sfs missing inside ISO" >&2; exit 23; }
 unsquashfs -no-progress -d /tmp/novaos-iso-check/rootfs /tmp/novaos-iso-check/airootfs.sfs
 ROOTFS=/tmp/novaos-iso-check/rootfs
-KVER="$(find "$ROOTFS/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep 'cachyos' | sort -V | tail -n 1)"
-[[ -n "$KVER" ]] || { echo "No CachyOS kernel modules found inside ISO" >&2; exit 24; }
-ALIAS_FILE="$ROOTFS/usr/lib/modules/$KVER/modules.alias"
-[[ -s "$ALIAS_FILE" ]] || ALIAS_FILE="$ROOTFS/lib/modules/$KVER/modules.alias"
-grep -Eiq 'pci:v000014C3d00007902' "$ALIAS_FILE" || { echo "mt7921e PCI alias 14c3:7902 missing from ISO" >&2; exit 25; }
-MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'mt7921e.ko*' -print -quit 2>/dev/null)"
-[[ -s "$MODULE" ]] || { echo "mt7921e module missing from ISO" >&2; exit 26; }
+mapfile -t KERNEL_DIRS < <(find "$ROOTFS/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep 'cachyos' | sort -V)
+(( ${#KERNEL_DIRS[@]} >= 2 )) || { echo "Both normal and EAC CachyOS kernel module trees were expected in the ISO" >&2; exit 24; }
+for KVER in "${KERNEL_DIRS[@]}"; do
+  ALIAS_FILE="$ROOTFS/usr/lib/modules/$KVER/modules.alias"
+  [[ -s "$ALIAS_FILE" ]] || ALIAS_FILE="$ROOTFS/lib/modules/$KVER/modules.alias"
+  grep -Eiq 'pci:v000014C3d00007902' "$ALIAS_FILE" || { echo "mt7921e PCI alias 14c3:7902 missing from kernel $KVER" >&2; exit 25; }
+  MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'mt7921e.ko*' -print -quit 2>/dev/null)"
+  [[ -s "$MODULE" ]] || { echo "mt7921e module missing from kernel $KVER" >&2; exit 26; }
+done
+KVER_LIST="$(printf '%s ' "${KERNEL_DIRS[@]}")"
 
 for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
   path="$ROOTFS/usr/lib/firmware/mediatek/$f.zst"
@@ -170,7 +173,7 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
 {
   echo "NOVAOS CachyOS ISO verification"
   echo "Upstream CachyOS Live ISO commit: $CACHY_COMMIT"
-  echo "Kernel module tree tested: $KVER"
+  echo "Kernel module trees tested: $KVER_LIST"
   echo "mt7921e module and PCI alias 14c3:7902: PASS"
   echo "MT7902 patch MCU SHA-256/size: PASS"
   echo "MT7902 RAM code SHA-256/size: PASS"
