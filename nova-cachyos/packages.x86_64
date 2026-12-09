@@ -41,13 +41,13 @@ mousepad
 lxterminal
 firefox
 feh
-lxappearance-gtk3
+lxappearance
 polkit
 polkit-gnome
 gtk3
-arc-gtk-theme
+adw-gtk-theme
 papirus-icon-theme
-ttf-inter
+inter-font
 ttf-dejavu
 mesa
 vulkan-intel
@@ -80,7 +80,6 @@ cachyos-calamares
 cachyos-eac-signing-key
 systemd-boot-cachyos-signed
 cachyos-eac-grub-hook
-systemd-timesyncd
 grub
 syslinux
 efibootmgr
@@ -107,4 +106,5 @@ python
 tk
 sudo
 vim
+tzdata
 novaos-core
