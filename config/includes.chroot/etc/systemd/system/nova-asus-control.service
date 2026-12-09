@@ -1,0 +1,12 @@
+[Unit]
+Description=NOVA ASUS power profile and Intel RAPL limits
+After=power-profiles-daemon.service thermald.service
+Wants=power-profiles-daemon.service thermald.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nova-asus-control apply-defaults
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

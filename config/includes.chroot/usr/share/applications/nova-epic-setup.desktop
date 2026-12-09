@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar Epic Games Launcher
+Comment=Instala el lanzador oficial de Epic Games para Linux
+Exec=/usr/bin/nova-epic-setup
+Icon=applications-games
+Terminal=false
+Categories=Game;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA EAC Compatibility Check
+Comment=Diagnóstico local de requisitos de seguridad para EAC Linux v2
+Exec=x-terminal-emulator -e /usr/bin/nova-eac-check
+Icon=security-high
+Terminal=false
+Categories=System;Security;

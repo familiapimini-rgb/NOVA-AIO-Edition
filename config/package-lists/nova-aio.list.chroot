@@ -42,6 +42,14 @@ network-manager-gnome
 wpasupplicant
 udisks2
 
+# Intel / ASUS X1502VA + AMD Vega / firmware y microcode
+firmware-intel-graphics
+firmware-intel-sound
+firmware-sof-signed
+firmware-mediatek
+firmware-misc-nonfree
+intel-microcode
+amd64-microcode
 # AMD Vega / Mesa / firmware de red
 firmware-linux-free
 firmware-amd-graphics
@@ -88,6 +96,11 @@ calamares
 calamares-settings-debian
 
 firefox-esr
+power-profiles-daemon
+thermald
+gamemode
+mangohud
+lm-sensors
 xfce4-genmon-plugin
 xfce4-battery-plugin
 xfce4-appmenu-plugin
@@ -108,3 +121,25 @@ parted
 dosfstools
 ntfs-3g
 btrfs-progs
+
+# Secure Boot / TPM 2.0 / diagnóstico EAC Linux v2
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr
+mokutil
+tpm2-tools
+sbsigntool
+apparmor
+apparmor-utils
+bpftool
+kexec-tools
+pciutils
+usbutils
+rfkill
+iw
+wireless-regdb
+alsa-utils
+
+# Steam / Proton (Warframe) y bibliotecas Vulkan OpenGL de 32 bits
+steam-devices

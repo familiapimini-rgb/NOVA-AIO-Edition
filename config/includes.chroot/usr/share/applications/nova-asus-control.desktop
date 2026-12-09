@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=NOVA ASUS Control
+GenericName=Control térmico y energético ASUS
+Comment=Perfiles ACPI, límites RAPL, memoria y firmware
+Exec=/usr/lib/nova-aio/nova-asus-control.py
+Icon=preferences-system-power
+Terminal=false
+Categories=Settings;System;
+StartupNotify=true

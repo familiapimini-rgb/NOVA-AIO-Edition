@@ -1,0 +1,204 @@
+#!/bin/sh
+set -eu
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "NOVA: configurando Gaming, kernel firmado, firmware y red."
+install -d -m 0755 /etc/apt/sources.list.d
+cat > /etc/apt/sources.list.d/nova-trixie-backports.sources <<'EOF'
+Types: deb
+URIs: https://deb.debian.org/debian
+Suites: trixie-backports
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+
+# Steam/Proton requiere bibliotecas de 64 y 32 bits.
+dpkg --add-architecture i386
+apt-get update
+apt-get install -y --no-install-recommends \
+  steam-installer steam-devices pciutils iw rfkill wireless-regdb \
+  libgl1-mesa-dri:i386 mesa-vulkan-drivers:i386 libvulkan1:i386
+
+# Kernel y firmware del portátil desde Debian Trixie Backports.
+apt-get install -y --no-install-recommends -t trixie-backports \
+  linux-image-amd64 \
+  firmware-intel-graphics firmware-intel-sound firmware-sof-signed \
+  firmware-mediatek firmware-misc-nonfree zstd
+
+# El Wi-Fi en Live necesita NetworkManager operativo desde el primer arranque.
+systemctl enable NetworkManager.service
+systemctl enable wpa_supplicant.service 2>/dev/null || true
+install -d -m 0755 /etc/NetworkManager/conf.d
+# Wi-Fi stability defaults for MediaTek MT7902 and other adapters.
+# Static files are also kept under config/includes.chroot.
+install -d -m 0755 /etc/NetworkManager/conf.d /etc/modprobe.d
+cat > /etc/NetworkManager/conf.d/10-nova-wifi.conf <<'EOF'
+[device]
+wifi.scan-rand-mac-address=no
+
+[connection]
+wifi.powersave=2
+EOF
+cat > /etc/modprobe.d/nova-mt7921e.conf <<'EOF'
+options mt7921e disable_aspm=1
+options cfg80211 ieee80211_regdom=CO
+EOF
+
+update-initramfs -u -k all
+
+# Localiza la configuración del kernel backports más reciente.
+KERNEL_CONFIG="$(find /boot -maxdepth 1 -type f -name 'config-*' -print | sort -V | tail -n 1)"
+if [ -z "$KERNEL_CONFIG" ]; then
+  echo "ERROR: no se encontró la configuración del kernel." >&2
+  exit 1
+fi
+KERNEL_RELEASE="${KERNEL_CONFIG##*/config-}"
+
+# EAC Linux v2: BPF LSM y kernel PE con firma verificable.
+if ! grep -qx 'CONFIG_BPF_LSM=y' "$KERNEL_CONFIG"; then
+  echo "ERROR: el kernel no expone CONFIG_BPF_LSM=y." >&2
+  exit 1
+fi
+if ! grep -Eq '^CONFIG_MT7921E=(m|y)$' "$KERNEL_CONFIG"; then
+  echo "ERROR: el kernel no incluye el driver PCIe mt7921e." >&2
+  exit 1
+fi
+if ! command -v sbverify >/dev/null 2>&1; then
+  echo "ERROR: falta sbverify de sbsigntool." >&2
+  exit 1
+fi
+SIGNED_KERNEL=0
+for KERNEL_IMAGE in /boot/vmlinuz-*; do
+  if [ -s "$KERNEL_IMAGE" ] && sbverify --list "$KERNEL_IMAGE" >/dev/null 2>&1; then
+    SIGNED_KERNEL=1
+    break
+  fi
+done
+if [ "$SIGNED_KERNEL" -ne 1 ]; then
+  echo "ERROR: no se encontró un kernel PE firmado verificable." >&2
+  exit 1
+fi
+
+# Comprueba que el kernel instalado contiene el ID PCI de MediaTek MT7902.
+KERNEL_PACKAGE_VERSION="$(dpkg-query -W -f='${Version}' linux-image-amd64 2>/dev/null || true)"
+if [ -z "$KERNEL_PACKAGE_VERSION" ] || ! dpkg --compare-versions "$KERNEL_PACKAGE_VERSION" ge "7.1"; then
+  echo "ERROR: se requiere kernel Debian >= 7.1 para el driver MT7902." >&2
+  exit 1
+fi
+if ! modinfo -k "$KERNEL_RELEASE" -F alias mt7921e 2>/dev/null | grep -Eiq 'pci:v000014C3d00007902'; then
+  echo "ERROR: mt7921e no declara el PCI ID 14c3:7902 en kernel $KERNEL_RELEASE." >&2
+  exit 1
+fi
+
+# Verify the upstream mt7921e ASPM switch used by the NOVA stability profile.
+if ! modinfo -k "$KERNEL_RELEASE" -p mt7921e 2>/dev/null | grep -q '^disable_aspm:'; then
+  echo "ERROR: el mt7921e del kernel no expone disable_aspm." >&2
+  exit 1
+fi
+
+# Verifica contenido y checksum de los blobs oficiales linux-firmware MT7902.
+# Checksums fijados al snapshot oficial usado por KingAkeem/mt7902 y Debian.
+FIRMWARE_DIR="/usr/lib/firmware/mediatek"
+verify_firmware() {
+  firmware="$1"
+  expected_size="$2"
+  expected_sha="$3"
+  firmware_path="$FIRMWARE_DIR/$firmware"
+  if [ -L "$firmware_path" ] || [ ! -f "$firmware_path" ]; then
+    echo "ERROR: falta el archivo MT7902 real: $firmware." >&2
+    exit 1
+  fi
+  actual_size="$(stat -c '%s' "$firmware_path")"
+  actual_sha="$(sha256sum "$firmware_path" | awk '{print $1}')"
+  if [ "$actual_size" != "$expected_size" ] || [ "$actual_sha" != "$expected_sha" ]; then
+    echo "ERROR: firmware MT7902 incorrecto: $firmware ($actual_size bytes, SHA256 $actual_sha)." >&2
+    exit 1
+  fi
+  echo "OK: firmware MT7902 verificado: $firmware."
+}
+verify_firmware "WIFI_MT7902_patch_mcu_1_1_hdr.bin" "119328" "d73ba9e982f781221a2b9f10c42031f20a9dce046929fc0d55c791a417efe30a"
+verify_firmware "WIFI_RAM_CODE_MT7902_1.bin" "716944" "b5958ac72c71fb8405e080f52d378d02b484812b9f1010c8843727056bbfc998"
+
+# Exige que el módulo declare ambos blobs MT7902, no solo el PCI ID.
+for firmware in \
+  WIFI_MT7902_patch_mcu_1_1_hdr.bin \
+  WIFI_RAM_CODE_MT7902_1.bin; do
+  if ! modinfo -k "$KERNEL_RELEASE" -F firmware mt7921e 2>/dev/null | grep -Fq "$firmware"; then
+    echo "ERROR: mt7921e no declara dependencia de firmware $firmware." >&2
+    exit 1
+  fi
+done
+
+# Carga el driver al arrancar; si el adaptador es otro modelo, el kernel usará su módulo.
+install -d -m 0755 /etc/modules-load.d
+printf '%s\n' 'mt7921e' > /etc/modules-load.d/nova-mt7902.conf
+
+# Secure Boot chain: recomendaciones APT están deshabilitadas, por eso se verifica explícitamente.
+for package in grub-efi-amd64-signed shim-signed; do
+  package_status="$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)"
+  if [ "$package_status" != "install ok installed" ]; then
+    echo "ERROR: falta el paquete firmado requerido: $package" >&2
+    exit 1
+  fi
+done
+
+for required_file in \
+  /etc/calamares/settings.conf \
+  /etc/calamares/modules/bootloader.conf \
+  /etc/default/grub.d/99-nova-gaming.cfg \
+  /etc/sysctl.d/90-nova-eac.conf \
+  /usr/bin/nova-eac-check \
+  /usr/lib/nova-aio/nova-wifi-diagnostic.py \
+  /usr/share/applications/nova-wifi-diagnostic.desktop \
+  /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop \
+  /etc/NetworkManager/conf.d/10-nova-wifi.conf \
+  /etc/modprobe.d/nova-mt7921e.conf \
+  /usr/lib/nova-aio/nova-wifi-prepare \
+  /usr/lib/systemd/system/nova-wifi-prepare.service; do
+  if [ ! -s "$required_file" ]; then
+    echo "ERROR: falta componente/configuración requerida: $required_file" >&2
+    exit 1
+  fi
+done
+
+# Servicios de seguridad, energía y control térmico.
+systemctl enable apparmor.service 2>/dev/null || true
+systemctl enable thermald.service 2>/dev/null || true
+systemctl enable power-profiles-daemon.service 2>/dev/null || true
+systemctl enable nova-asus-control.service
+systemctl enable nova-wifi-prepare.service
+chmod 0755 /usr/bin/nova-eac-check /usr/bin/nova-epic-setup
+chmod 0755 /usr/lib/nova-aio/nova-wifi-diagnostic.py
+chmod 0755 /usr/lib/nova-aio/nova-wifi-prepare
+chmod 0755 /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop
+
+# Validate the shipped MT7902 recovery/diagnostic code during ISO construction.
+if ! sh -n /usr/lib/nova-aio/nova-wifi-prepare; then
+  echo "ERROR: sintaxis inválida en nova-wifi-prepare." >&2
+  exit 1
+fi
+if ! python3 -m py_compile /usr/lib/nova-aio/nova-wifi-diagnostic.py; then
+  echo "ERROR: sintaxis inválida en nova-wifi-diagnostic.py." >&2
+  exit 1
+fi
+rm -rf /usr/lib/nova-aio/__pycache__
+chmod 0755 /usr/bin/nova-asus-control /usr/lib/nova-aio/nova-asus-control.py
+
+install -d -m 0755 /usr/share/nova-aio
+cat > /usr/share/nova-aio/gaming-security.txt <<'EOF'
+NOVA Gaming profile:
+- Debian 13 Trixie amd64
+- Signed Debian kernel from trixie-backports
+- Debian-signed shim and GRUB packages are installed
+- IOMMU, lockdown integrity, BPF LSM and module signature enforcement are requested at boot
+- kexec_load is disabled on the installed system via sysctl
+- TPM 2.0 and measured boot must be validated on physical UEFI hardware
+- Intel graphics/audio and MediaTek firmware are installed
+- mt7921e PCI alias and MT7902 Wi-Fi firmware are checked during build
+- NetworkManager is enabled for Live and installed systems
+- NOVA ASUS Control uses ACPI profiles, Intel RAPL where writable, thermald and fwupd
+Epic acceptance still requires a physical UEFI test. This ISO is not certified by Epic.
+EOF
+
+echo "NOVA: firmware, driver MT7902, NetworkManager, EAC checks and ASUS tools installed."

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Wi-Fi NOVA: Diagnosticar / Reparar
+Comment=Diagnóstico y recuperación Wi-Fi sin Internet
+Exec=/usr/bin/python3 /usr/lib/nova-aio/nova-wifi-diagnostic.py
+Icon=network-wireless
+Terminal=false
