@@ -1,6 +1,8 @@
 #!/bin/sh
-# Safe MT7902 recovery: load driver, reset only an unbound PCI function, then bind it.
-set -eu
+# NOVA MT7902 recovery for the ASUS AzureWave 1a3b:5520 / PCI 14c3:7902.
+# Unlike the previous helper, this does not trust "driver bound" as proof that
+# the radio initialized: it waits for a netdev, scans, and retries a dead bind.
+set -u
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "Se requieren permisos de administrador."
@@ -10,56 +12,168 @@ fi
 LOG=/var/log/nova-wifi-prepare.log
 mkdir -p /var/log
 exec >>"$LOG" 2>&1
-echo
-echo "===== NOVA Wi-Fi recovery: $(date -Is) ====="
 
-echo "NOVA: cargando mt7921e..."
-if ! modprobe mt7921e; then
-    echo "ERROR: modprobe mt7921e falló."
+log() { printf '%s %s\n' "$(date -Is 2>/dev/null || date)" "$*"; }
+
+log "===== NOVA MT7902 recovery start (args: $*) ====="
+log "Kernel: $(uname -r)"
+
+# Find the exact PCI function without depending on lspci being present.
+BDFS=""
+for dev in /sys/bus/pci/devices/*; do
+    [ -r "$dev/vendor" ] && [ -r "$dev/device" ] || continue
+    vendor=$(cat "$dev/vendor" 2>/dev/null || true)
+    device=$(cat "$dev/device" 2>/dev/null || true)
+    if [ "$vendor" = "0x14c3" ] && [ "$device" = "0x7902" ]; then
+        BDFS="$BDFS ${dev##*/}"
+    fi
+done
+
+if [ -z "$BDFS" ]; then
+    log "ERROR: no aparece ninguna función PCI 14c3:7902."
 fi
 
-# Do not disturb an adapter already bound to a working driver. If the MT7902
-# is present but unbound, reset just that PCI function (when supported) and
-# explicitly ask mt7921e to bind it.
-if command -v lspci >/dev/null 2>&1; then
-    for bdf in $(lspci -Dn -d 14c3:7902 2>/dev/null | awk '{print $1}'); do
-        dev="/sys/bus/pci/devices/$bdf"
-        if [ ! -e "$dev" ]; then
-            continue
-        fi
-        if [ -L "$dev/driver" ]; then
-            echo "MT7902 $bdf ya está enlazada a $(basename "$(readlink -f "$dev/driver")")."
-            continue
-        fi
-        echo "MT7902 $bdf detectada pero sin driver; intentando reset PCI seguro."
-        if [ -w "$dev/reset" ]; then
-            echo 1 > "$dev/reset" || echo "AVISO: reset PCI no disponible."
-            sleep 2
-        fi
-        if [ -d /sys/bus/pci/drivers/mt7921e ]; then
-            if echo "$bdf" > /sys/bus/pci/drivers/mt7921e/bind 2>/dev/null; then
-                echo "OK: mt7921e enlazado manualmente a $bdf."
-            else
-                echo "ERROR: mt7921e rechazó el bind de $bdf; revisar dmesg."
-            fi
-        else
-            echo "ERROR: no existe /sys/bus/pci/drivers/mt7921e."
-        fi
-    done
-fi
-
-echo "NOVA: desbloqueando radio y activando NetworkManager..."
-rfkill unblock wifi || true
+# Radio and regulatory setup must happen before the scan test.
+rfkill unblock all || true
 iw reg set CO || true
-nmcli radio wifi on || true
 nmcli networking on || true
+nmcli radio wifi on || true
 nmcli general reload || true
 udevadm settle --timeout=10 2>/dev/null || true
 
-echo "NOVA: estado PCI:"
+find_iface() {
+    devpath="$1"
+    for netpath in "$devpath"/net/*; do
+        [ -e "$netpath" ] || continue
+        printf '%s\n' "${netpath##*/}"
+        return 0
+    done
+    return 1
+}
+
+wait_iface() {
+    devpath="$1"
+    elapsed=0
+    while [ "$elapsed" -lt 20 ]; do
+        iface=$(find_iface "$devpath" 2>/dev/null || true)
+        if [ -n "$iface" ]; then
+            printf '%s\n' "$iface"
+            return 0
+        fi
+        sleep 1
+        elapsed=$((elapsed + 1))
+    done
+    return 1
+}
+
+driver_name() {
+    if [ -L "$1/driver" ]; then
+        basename "$(readlink -f "$1/driver")"
+    else
+        printf '%s\n' "none"
+    fi
+}
+
+scan_count() {
+    iface="$1"
+    # A forced rescan matters: an interface alone does not prove radio/firmware
+    # initialized. Give NetworkManager time to complete the scan.
+    nmcli --wait 15 device wifi list ifname "$iface" --rescan yes >/dev/null 2>&1 || true
+    sleep 5
+    scan_output=$(nmcli -t -f SSID device wifi list ifname "$iface" 2>&1 || true)
+    log "Resultado SSID para $iface:"
+    printf '%s\n' "$scan_output"
+    printf '%s\n' "$scan_output" | awk '
+        NF && $0 !~ /^Error:/ && $0 !~ /^Device / { n++ }
+        END { print n + 0 }
+    '
+}
+
+recover_one() {
+    bdf="$1"
+    devpath="/sys/bus/pci/devices/$bdf"
+    driver_dir="/sys/bus/pci/drivers/mt7921e"
+    [ -d "$devpath" ] || return 0
+
+    log "MT7902 encontrada en $bdf; controlador actual: $(driver_name "$devpath")."
+
+    attempt=1
+    while [ "$attempt" -le 3 ]; do
+        log "Intento $attempt/3: cargar/probar mt7921e."
+        if ! modprobe mt7921e; then
+            log "ERROR: modprobe mt7921e falló en intento $attempt."
+        fi
+
+        current_driver=$(driver_name "$devpath")
+        if [ "$current_driver" = "none" ] && [ -w "$driver_dir/bind" ]; then
+            if printf '%s' "$bdf" > "$driver_dir/bind" 2>/dev/null; then
+                log "PCI $bdf enlazado a mt7921e."
+            else
+                log "ERROR: el kernel rechazó bind para $bdf."
+            fi
+        elif [ "$current_driver" != "none" ] && [ "$current_driver" != "mt7921e" ]; then
+            log "AVISO: $bdf usa $current_driver; NOVA no lo reemplazará a la fuerza."
+            return 0
+        fi
+
+        udevadm settle --timeout=10 2>/dev/null || true
+        iface=$(wait_iface "$devpath" 2>/dev/null || true)
+        if [ -n "$iface" ]; then
+            log "Interfaz creada: $iface."
+            ip link set "$iface" up 2>/dev/null || true
+            nmcli radio wifi on || true
+            count=$(scan_count "$iface")
+            log "Redes visibles en intento $attempt: $count."
+            if [ "$count" -gt 0 ]; then
+                log "OK: el controlador creó interfaz y detectó redes Wi-Fi."
+                return 0
+            fi
+            log "AVISO: hay interfaz, pero el escaneo no encontró redes."
+        else
+            log "ERROR: mt7921e está enlazado pero no creó interfaz de red."
+        fi
+
+        if [ "$attempt" -lt 3 ]; then
+            current_driver=$(driver_name "$devpath")
+            if [ "$current_driver" = "mt7921e" ] && [ -w "$driver_dir/unbind" ]; then
+                log "Desenlazando $bdf para reiniciar el controlador bloqueado."
+                printf '%s' "$bdf" > "$driver_dir/unbind" 2>/dev/null || true
+                sleep 1
+            fi
+
+            # Reset only this Wi-Fi function, and only after unbinding it.
+            if [ -w "$devpath/reset" ]; then
+                if printf '1' > "$devpath/reset" 2>/dev/null; then
+                    log "Reset PCI de $bdf completado."
+                else
+                    log "AVISO: el reset PCI de $bdf no está disponible."
+                fi
+                sleep 2
+            else
+                log "AVISO: el dispositivo no expone reset PCI; se reintentará el bind."
+            fi
+        fi
+        attempt=$((attempt + 1))
+    done
+
+    log "ERROR: MT7902 sigue sin completar un escaneo tras 3 intentos."
+    return 0
+}
+
+for bdf in $BDFS; do
+    recover_one "$bdf"
+done
+
+log "Estado PCI final:"
 lspci -nnk -d 14c3:7902 2>&1 || true
-echo "NOVA: estado de interfaces:"
+log "Interfaces finales:"
 iw dev 2>&1 || true
-echo "NOVA: último registro del kernel MT7902:"
-journalctl -b -k --no-pager -o short-monotonic 2>/dev/null | grep -Ei 'mt7921|mt7902|14c3|firmware|wlan' | tail -n 60 || true
-echo "NOVA: recuperación terminada."
+log "Radio/regulatory final:"
+rfkill list all 2>&1 || true
+iw reg get 2>&1 || true
+log "Mensajes recientes del kernel MT7902:"
+journalctl -b -k --no-pager -o short-monotonic 2>/dev/null |
+    grep -Ei 'mt7921|mt7902|14c3|firmware|wlan|wfdma|mcu|timeout|failed|error' |
+    tail -n 100 || true
+log "===== NOVA MT7902 recovery end ====="
+exit 0
