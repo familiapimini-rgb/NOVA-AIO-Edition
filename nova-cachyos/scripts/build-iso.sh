@@ -45,6 +45,10 @@ cp "$PROFILE/profiledef.sh" "$ARCHISO/profiledef.sh"
 cp "$PROFILE/packages.x86_64" "$ARCHISO/packages.x86_64"
 # NOVA core files are installed by the signed Arch package; never pre-copy them into pacstrap root.
 cp -a "$PROFILE/airootfs/." "$ARCHISO/airootfs/"
+# The pinned upstream profile ships a linux-lts preset, but NOVA only ships
+# CachyOS regular and EAC kernels. Remove that stale preset so mkinitcpio
+# never tries to build an initramfs for a kernel that is not installed.
+rm -f "$ARCHISO/airootfs/etc/mkinitcpio.d/linux.preset"
 
 # cachyos-calamares owns /etc/calamares/*. Move NOVA customisation out of the
 # pre-pacstrap overlay and apply it after package installation via archiso hook.
@@ -174,6 +178,13 @@ xorriso -osirrox on -indev "$ISO" -extract /arch/x86_64/airootfs.sfs /tmp/novaos
 [[ -s /tmp/novaos-iso-check/airootfs.sfs ]] || { echo "airootfs.sfs missing inside ISO" >&2; exit 23; }
 unsquashfs -no-progress -d /tmp/novaos-iso-check/rootfs /tmp/novaos-iso-check/airootfs.sfs
 ROOTFS=/tmp/novaos-iso-check/rootfs
+# Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
+# the squashfs/overlay live environment, not merely that a kernel file exists.
+for INITRD in "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos.img" "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos-eac.img"; do
+  [[ -s "$INITRD" ]] || { echo "Missing kernel initramfs in ISO: $INITRD" >&2; exit 32; }
+  lsinitcpio -l "$INITRD" | grep -q 'hooks/archiso' || { echo "ArchISO initramfs hook missing from $INITRD" >&2; exit 33; }
+  lsinitcpio -l "$INITRD" | grep -q 'hooks/archiso_loop_mnt' || { echo "ArchISO loop mount hook missing from $INITRD" >&2; exit 34; }
+done
 mapfile -t KERNEL_DIRS < <(find "$ROOTFS/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep 'cachyos' | sort -V)
 (( ${#KERNEL_DIRS[@]} >= 2 )) || { echo "Both normal and EAC CachyOS kernel module trees were expected in the ISO" >&2; exit 24; }
 for KVER in "${KERNEL_DIRS[@]}"; do
@@ -217,5 +228,5 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
   echo "ISO SHA-256: $(sha256sum "$ISO" | awk '{print $1}')"
   echo "Physical WLAN scan, WPA association and DHCP: NOT RUN (requires the ASUS VivoBook)"
 } | tee "$OUT/BUILD-VERIFICATION.txt"
-sha256sum --check "$OUT/NOVAOS-CachyOS.iso.sha256"
+(cd "$OUT" && sha256sum --check NOVAOS-CachyOS.iso.sha256)
 echo "NOVAOS ISO packaging and static MT7902 verification completed."
