@@ -31,9 +31,12 @@ def gpu_nodes():
             continue
         if vendor != "0x8086":
             continue
+        # i915 exposes these controls on /sys/class/drm/cardN itself on many kernels;
+        # some kernel versions expose them below the PCI device. Probe both, never invent paths.
         for name in ("gt_min_freq_mhz", "gt_max_freq_mhz", "gt_RP0_freq_mhz", "gt_RP1_freq_mhz"):
-            path = card / "device" / name
-            if path.exists():
+            candidates = (card / name, card / "device" / name)
+            path = next((candidate for candidate in candidates if candidate.exists()), None)
+            if path is not None:
                 nodes.append((name, path, read(path)))
     return nodes
 
@@ -89,9 +92,9 @@ def apply_performance():
             messages.append("Turbo Boost remains unchanged: " + str(exc))
     for name, path, value in gpu_nodes():
         if name == "gt_max_freq_mhz" and os.access(path, os.W_OK):
-            rp0 = path.parent / "gt_RP0_freq_mhz"
+            rp0 = next((candidate for candidate in (path.parent / "gt_RP0_freq_mhz", path.parent.parent / "gt_RP0_freq_mhz", path.parent / "device" / "gt_RP0_freq_mhz") if candidate.exists()), None)
             try:
-                maximum = int(rp0.read_text().strip())
+                if rp0 is None:\n                    raise FileNotFoundError("Driver did not publish gt_RP0_freq_mhz.")\n                maximum = int(rp0.read_text().strip())
                 path.write_text(str(maximum) + "\n")
                 messages.append("Intel iGPU maximum set to the driver-advertised GT RP0 of {} MHz.".format(maximum))
             except (OSError, ValueError) as exc:
