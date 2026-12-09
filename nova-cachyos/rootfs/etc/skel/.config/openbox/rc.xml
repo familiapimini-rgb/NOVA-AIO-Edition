@@ -7,7 +7,7 @@
   </focus>
   <placement><policy>Smart</policy><center>yes</center></placement>
   <theme>
-    <name>Arc-Dark</name><titleLayout>NLIMC</titleLayout><keepBorder>yes</keepBorder>
+    <name>Onyx</name><titleLayout>NLIMC</titleLayout><keepBorder>yes</keepBorder>
     <animateIconify>yes</animateIconify>
     <font place="ActiveWindow"><name>Inter</name><size>10</size><weight>Bold</weight></font>
   </theme>
