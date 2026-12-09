@@ -2,6 +2,10 @@
 set -u
 echo "NOVAOS · EAC Linux v2 diagnostics"
 echo "Kernel: $(uname -r)"
+echo "EAC userspace and boot packages:"
+for package in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook; do
+  pacman -Q "$package" 2>/dev/null || echo "$package: NOT INSTALLED"
+done
 echo "EAC packages:"
 for package in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook; do
   pacman -Q "$package" 2>/dev/null || echo "$package: NOT INSTALLED"

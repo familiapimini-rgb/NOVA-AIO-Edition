@@ -1,33 +1,39 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-if ! command -v eac-setup >/dev/null 2>&1; then
-  echo "No se encontró eac-setup. Instala/actualiza cachyos-settings desde NOVA Update."
+if [[ -d /run/archiso ]]; then
+  echo "Este asistente debe ejecutarse desde NOVAOS instalado en el disco interno, no desde el Live USB."
   read -r -p "Pulsa Enter para cerrar..."
   exit 1
 fi
-
+if ! command -v eac-setup >/dev/null 2>&1; then
+  echo "No se encontró eac-setup. Comprueba que cachyos-settings esté instalado y actualizado."
+  read -r -p "Pulsa Enter para cerrar..."
+  exit 1
+fi
 if [[ "$EUID" -ne 0 ]]; then
   cat <<'NOTICE'
 NOVAOS · Preparación oficial de Easy Anti-Cheat Linux v2
 
-Este asistente ejecuta eac-setup de CachyOS. Requiere TPM 2.0, IOMMU/VT-d,
-UEFI y Secure Boot con una autoridad de firma aceptada por Epic.
+Se abrirá eac-setup, el asistente oficial de CachyOS. Para Fortnite Beta
+necesita TPM 2.0, IOMMU/VT-d, UEFI y Secure Boot con una autoridad de firma
+que Epic reconozca.
 
-IMPORTANTE:
-- No se ejecutará automáticamente ni durante la instalación.
-- Lee cada aviso de eac-setup antes de aceptar cambios de firmware o claves.
-- No borres las claves Secure Boot de fábrica ni las claves Microsoft que
-  necesita Windows. Si el asistente pide borrar todas las claves, cancela.
-- Mantén disponible el arranque normal de Windows antes de cambiar Secure Boot.
+IMPORTANTE PARA EL ARRANQUE DE WINDOWS:
+- Esta operación NO se ejecuta automáticamente ni durante la instalación.
+- Lee cada pantalla y confirma solo si entiendes el cambio solicitado.
+- No borres las claves Secure Boot de fábrica ni las claves Microsoft.
+- Si el asistente pide borrar todas las claves para entrar en Setup Mode,
+  cancela y revisa primero cómo conservar Windows Boot Manager.
+- No continúes si Windows deja de aparecer en el menú UEFI.
 
-La configuración puede crear una entrada UEFI firmada y usar BootNext
-solo para el siguiente inicio EAC; el siguiente reinicio vuelve al arranque normal.
+CachyOS usa una entrada UEFI firmada de systemd-boot y BootNext para EAC.
+La sesión de juego requiere iniciar expresamente la ruta EAC; el siguiente
+arranque normal debe volver a NOVAOS/Windows según tu selección.
 NOTICE
   echo
   read -r -p "Escribe CONFIGURAR para abrir el asistente oficial: " answer
   [[ "$answer" == "CONFIGURAR" ]] || { echo "Cancelado; no se modificó el arranque."; exit 0; }
   exec sudo -- /usr/bin/eac-setup "$@"
 fi
-
 exec /usr/bin/eac-setup "$@"

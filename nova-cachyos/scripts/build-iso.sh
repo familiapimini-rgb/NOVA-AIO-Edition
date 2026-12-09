@@ -204,10 +204,23 @@ for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
   [[ "$actual" == "$expected" && "$size" == "$expected_size" ]] || { echo "MT7902 firmware hash/size mismatch: $f" >&2; exit 28; }
 done
 
-for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/lib/nova-aio/nova-wifi-diagnostic.py   usr/lib/nova-aio/novaos-update-manager.py usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
+for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/bin/nova-eac-setup   usr/share/applications/nova-eac-setup.desktop   usr/lib/nova-aio/nova-wifi-diagnostic.py   usr/lib/nova-aio/novaos-update-manager.py usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
   [[ -e "$ROOTFS/$required" ]] || { echo "ISO missing NOVA component: $required" >&2; exit 29; }
 done
 grep -q 'file:///usr/share/novaos/repo' "$ROOTFS/etc/pacman.conf" || { echo "Live pacman config lacks local NOVA repository" >&2; exit 30; }
+# Validate that the installed system receives the official EAC Linux v2 tooling.
+for pkg in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook; do
+  if ! compgen -G "$ROOTFS/var/lib/pacman/local/$pkg-*/desc" >/dev/null; then
+    echo "Installed EAC package missing from Live root: $pkg" >&2
+    exit 35
+  fi
+done
+settings_desc="$(find "$ROOTFS/var/lib/pacman/local" -maxdepth 2 -path '*/cachyos-settings-*/desc' -print -quit)"
+settings_version="$(awk '/^%VERSION%$/{getline; print; exit}' "$settings_desc")"
+[[ -n "$settings_version" ]] && (( $(vercmp "$settings_version" 1.4.5) >= 0 )) || {
+  echo "cachyos-settings >= 1.4.5 required for official GRUB EAC setup; found: ${settings_version:-missing}" >&2
+  exit 36
+}
 
 ISO_BYTES="$(stat -c '%s' "$ISO")"
 (( ISO_BYTES <= 3500000000 )) || { echo "ISO is too large for the small USB target: $ISO_BYTES bytes" >&2; exit 31; }
