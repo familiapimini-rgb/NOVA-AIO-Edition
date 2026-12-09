@@ -6,10 +6,15 @@ arch=('any')
 url="https://github.com/familiapimini-rgb/NOVA-AIO-Edition"
 license=('GPL-3.0-or-later')
 depends=(
-  'bash' 'python' 'tk' 'networkmanager' 'wpa_supplicant' 'iw' 'rfkill'
-  'pciutils' 'pacman-contrib' 'openbox' 'tint2' 'plank' 'picom'
-  'thunar' 'gvfs' 'firefox' 'feh' 'polkit' 'power-profiles-daemon'
-  'lm_sensors' 'fwupd' 'zram-generator' 'alsa-utils' 'ttf-inter'
+  'bash' 'python' 'tk' 'networkmanager' 'network-manager-applet' 'wpa_supplicant'
+  'iw' 'rfkill' 'pciutils' 'pacman-contrib' 'openbox' 'tint2' 'plank' 'picom'
+  'xorg-server' 'xorg-xsetroot' 'xf86-input-libinput' 'libinput'
+  'lightdm' 'lightdm-gtk-greeter' 'polkit' 'polkit-gnome'
+  'thunar' 'thunar-volman' 'gvfs' 'file-roller' 'mousepad' 'lxterminal'
+  'firefox' 'feh' 'power-profiles-daemon' 'lm_sensors' 'fwupd'
+  'zram-generator' 'alsa-utils' 'ttf-inter' 'arc-gtk-theme'
+  'papirus-icon-theme' 'brightnessctl' 'upower' 'xfce4-power-manager'
+  'bluez' 'bluez-utils'
 )
 source=('novaos-rootfs.tar.zst')
 noextract=('novaos-rootfs.tar.zst')
