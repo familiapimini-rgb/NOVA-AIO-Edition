@@ -6,6 +6,7 @@ Before=NetworkManager-wait-online.service
 
 [Service]
 Type=oneshot
+TimeoutStartSec=180
 ExecStart=/usr/lib/nova-aio/nova-wifi-prepare --boot
 RemainAfterExit=yes
 
