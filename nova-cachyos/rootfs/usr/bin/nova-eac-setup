@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+if ! command -v eac-setup >/dev/null 2>&1; then
+  echo "No se encontró eac-setup. Instala/actualiza cachyos-settings desde NOVA Update."
+  read -r -p "Pulsa Enter para cerrar..."
+  exit 1
+fi
+
+if [[ "$EUID" -ne 0 ]]; then
+  cat <<'NOTICE'
+NOVAOS · Preparación oficial de Easy Anti-Cheat Linux v2
+
+Este asistente ejecuta eac-setup de CachyOS. Requiere TPM 2.0, IOMMU/VT-d,
+UEFI y Secure Boot con una autoridad de firma aceptada por Epic.
+
+IMPORTANTE:
+- No se ejecutará automáticamente ni durante la instalación.
+- Lee cada aviso de eac-setup antes de aceptar cambios de firmware o claves.
+- No borres las claves Secure Boot de fábrica ni las claves Microsoft que
+  necesita Windows. Si el asistente pide borrar todas las claves, cancela.
+- Mantén disponible el arranque normal de Windows antes de cambiar Secure Boot.
+
+La configuración puede crear una entrada UEFI firmada y usar BootNext
+solo para el siguiente inicio EAC; el siguiente reinicio vuelve al arranque normal.
+NOTICE
+  echo
+  read -r -p "Escribe CONFIGURAR para abrir el asistente oficial: " answer
+  [[ "$answer" == "CONFIGURAR" ]] || { echo "Cancelado; no se modificó el arranque."; exit 0; }
+  exec sudo -- /usr/bin/eac-setup "$@"
+fi
+
+exec /usr/bin/eac-setup "$@"

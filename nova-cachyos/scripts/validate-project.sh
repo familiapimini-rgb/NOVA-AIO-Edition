@@ -6,6 +6,12 @@ fail(){ echo "FAIL: $*" >&2; exit 1; }
 grep -qx 'mkinitcpio-archiso' "$PROFILE/packages.x86_64" || fail "mkinitcpio-archiso hooks package missing"
 grep -qx 'linux-cachyos' "$PROFILE/packages.x86_64" || fail "linux-cachyos kernel missing"
 grep -qx 'linux-cachyos-eac' "$PROFILE/packages.x86_64" || fail "EAC kernel missing"
+grep -qx 'cachyos-settings' "$PROFILE/packages.x86_64" || fail "official eac-setup package missing"
+grep -qx 'systemd-boot-cachyos-signed' "$PROFILE/packages.x86_64" || fail "CachyOS signed systemd-boot missing"
+grep -qx 'cachyos-eac-grub-hook' "$PROFILE/packages.x86_64" || fail "CachyOS EAC GRUB BootNext hook missing"
+[[ -f "$PROFILE/rootfs/usr/bin/nova-eac-setup" ]] || fail "NOVA EAC setup launcher missing"
+[[ -f "$PROFILE/rootfs/usr/share/applications/nova-eac-setup.desktop" ]] || fail "NOVA EAC setup desktop entry missing"
+! grep -q 'NOVAOS EAC signed kernel' "$PROFILE/scripts/build-iso.sh" || fail "unsafe direct GRUB EAC entry found"
 grep -qx 'linux-firmware-mediatek' "$PROFILE/packages.x86_64" || fail "MediaTek firmware package missing"
 grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package missing"
 if grep -Eqi '^(apt|apt-get|dpkg|live-build|debian|firmware-mediatek)$' "$PROFILE/packages.x86_64"; then

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA EAC Setup (Fortnite Beta)
+GenericName=Easy Anti-Cheat Linux v2 setup
+Comment=Abre el asistente oficial CachyOS para configurar el arranque EAC firmado
+Exec=lxterminal -e nova-eac-setup
+Icon=security-high
+Terminal=false
+Categories=System;Game;

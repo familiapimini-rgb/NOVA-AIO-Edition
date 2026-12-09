@@ -4,6 +4,7 @@
   <item label="NOVA Settings"><action name="Execute"><command>nova-settings</command></action></item>
   <item label="NOVA Update"><action name="Execute"><command>nova-update-manager</command></action></item>
   <item label="Wi-Fi MT7902"><action name="Execute"><command>/usr/bin/python /usr/lib/nova-aio/nova-wifi-diagnostic.py</command></action></item>
+  <item label="EAC Setup (Fortnite Beta)"><action name="Execute"><command>nova-eac-setup</command></action></item>
   <item label="Performance"><action name="Execute"><command>nova-performance</command></action></item>
   <item label="NOVA Thermal"><action name="Execute"><command>/usr/bin/python /usr/lib/nova-aio/nova-asus-control.py</command></action></item>
   <separator/>

@@ -144,14 +144,9 @@ s=p.read_text()
 for title in ("NOVAOS LTS Kernel", "NOVAOS LTS Kernel (CLI)", "NOVAOS Legacy Hardware (GPU nomodeset)"):
     s=re.sub(r'\nmenuentry "' + re.escape(title) + r'".*?\n}\n', '\n', s, flags=re.S)
 needle='menuentry "NOVAOS"'
-entry='''menuentry "NOVAOS EAC signed kernel" --class arch --class gnu-linux --class os --id 'novaos-eac' {
-    set gfxpayload=keep
-    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux-cachyos-eac archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=6G copytoram=auto i915.modeset=1 amdgpu.modeset=1 nvme_load=yes
-    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux-cachyos-eac.img
-}
-
-'''
-s=s.replace(needle, entry + needle, 1)
+# Do not add a direct GRUB entry for linux-cachyos-eac. CachyOS EAC v2
+# rejects direct GRUB launches; the installed NOVA system exposes the official
+# eac-setup tool which creates the signed systemd-boot UEFI BootNext path.
 s=s.replace('CachyOS', 'NOVAOS')
 p.write_text(s)
 PY
