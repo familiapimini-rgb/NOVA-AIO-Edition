@@ -97,12 +97,21 @@ if ! modinfo -k "$KERNEL_RELEASE" -p mt7921e 2>/dev/null | grep -q '^disable_asp
   exit 1
 fi
 
-# Verifica los dos blobs Wi-Fi requeridos por MT7902.
+# Verifica los blobs Wi-Fi OFICIALES de MT7902.
+# No aceptar enlaces simbólicos a firmware MT7922/MT7925 usados por
+# instaladores comunitarios antiguos: pueden activar el driver sin iniciar la radio.
+FIRMWARE_DIR="/usr/lib/firmware/mediatek"
 for firmware in \
   WIFI_MT7902_patch_mcu_1_1_hdr.bin \
   WIFI_RAM_CODE_MT7902_1.bin; do
-  if [ ! -s "/usr/lib/firmware/mediatek/$firmware" ]; then
-    echo "ERROR: falta firmware MediaTek: $firmware." >&2
+  firmware_path="$FIRMWARE_DIR/$firmware"
+  if [ -L "$firmware_path" ]; then
+    echo "ERROR: $firmware es un enlace simbólico; se rechaza firmware fallback." >&2
+    echo "Instala los blobs oficiales desde firmware-mediatek de trixie-backports." >&2
+    exit 1
+  fi
+  if [ ! -f "$firmware_path" ] || [ ! -s "$firmware_path" ]; then
+    echo "ERROR: falta el firmware oficial MediaTek: $firmware." >&2
     exit 1
   fi
 done
