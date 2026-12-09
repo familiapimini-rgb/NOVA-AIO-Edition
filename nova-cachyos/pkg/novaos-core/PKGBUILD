@@ -1,0 +1,22 @@
+pkgname=novaos-core
+pkgver=0.1.0
+pkgrel="${NOVA_PKGREL:-1}"
+pkgdesc="NOVAOS desktop, updater, Wi-Fi diagnostics and Intel performance tools"
+arch=('any')
+url="https://github.com/familiapimini-rgb/NOVA-AIO-Edition"
+license=('GPL-3.0-or-later')
+depends=(
+  'bash' 'python' 'tk' 'networkmanager' 'wpa_supplicant' 'iw' 'rfkill'
+  'pciutils' 'pacman-contrib' 'openbox' 'tint2' 'plank' 'picom'
+  'thunar' 'gvfs' 'firefox' 'feh' 'polkit' 'power-profiles-daemon'
+  'lm_sensors' 'fwupd' 'zram-generator' 'alsa-utils' 'ttf-inter'
+)
+source=('novaos-rootfs.tar.zst')
+noextract=('novaos-rootfs.tar.zst')
+sha256sums=('SKIP')
+package() {
+  install -d "$pkgdir"
+  tar --zstd -xf "$srcdir/novaos-rootfs.tar.zst" -C "$pkgdir"
+  chmod 0755 "$pkgdir/usr/bin/"nova-* 2>/dev/null || true
+  chmod 0755 "$pkgdir/usr/lib/nova-aio/"*.py 2>/dev/null || true
+}
