@@ -1,0 +1,8 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Diagnóstico Wi-Fi NOVA
+Comment=Comprueba el Wi-Fi sin necesitar Internet
+Exec=/usr/bin/python3 /usr/lib/nova-aio/nova-wifi-diagnostic.py
+Icon=network-wireless
+Terminal=false

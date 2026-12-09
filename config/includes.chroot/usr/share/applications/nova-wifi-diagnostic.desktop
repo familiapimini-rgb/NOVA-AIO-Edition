@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Diagnóstico Wi-Fi (sin Internet)
+GenericName=Comprobación de tarjeta inalámbrica
+Comment=Comprueba la MediaTek MT7902, el controlador y redes cercanas sin conexión.
+Exec=/usr/bin/python3 /usr/lib/nova-aio/nova-wifi-diagnostic.py
+Icon=network-wireless
+Terminal=false
+Categories=System;Settings;Utility;
+StartupNotify=true

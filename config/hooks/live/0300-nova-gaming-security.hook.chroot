@@ -109,7 +109,10 @@ for required_file in \
   /etc/calamares/modules/bootloader.conf \
   /etc/default/grub.d/99-nova-gaming.cfg \
   /etc/sysctl.d/90-nova-eac.conf \
-  /usr/bin/nova-eac-check; do
+  /usr/bin/nova-eac-check \
+  /usr/lib/nova-aio/nova-wifi-diagnostic.py \
+  /usr/share/applications/nova-wifi-diagnostic.desktop \
+  /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop; do
   if [ ! -s "$required_file" ]; then
     echo "ERROR: falta componente/configuración requerida: $required_file" >&2
     exit 1
@@ -122,6 +125,8 @@ systemctl enable thermald.service 2>/dev/null || true
 systemctl enable power-profiles-daemon.service 2>/dev/null || true
 systemctl enable nova-asus-control.service
 chmod 0755 /usr/bin/nova-eac-check /usr/bin/nova-epic-setup
+chmod 0755 /usr/lib/nova-aio/nova-wifi-diagnostic.py
+chmod 0755 /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop
 chmod 0755 /usr/bin/nova-asus-control /usr/lib/nova-aio/nova-asus-control.py
 
 install -d -m 0755 /usr/share/nova-aio

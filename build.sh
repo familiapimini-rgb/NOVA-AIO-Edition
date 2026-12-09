@@ -139,6 +139,9 @@ for required_path in \
     usr/bin/nova-eac-check \
     usr/bin/nmcli \
     usr/bin/nm-applet \
+    usr/lib/nova-aio/nova-wifi-diagnostic.py \
+    usr/share/applications/nova-wifi-diagnostic.desktop \
+    etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop \
     usr/lib/firmware/mediatek/WIFI_MT7902_patch_mcu_1_1_hdr.bin \
     usr/lib/firmware/mediatek/WIFI_RAM_CODE_MT7902_1.bin; do
     if [[ ! -e "$ISO_VERIFY_DIR/$required_path" ]]; then
