@@ -60,8 +60,7 @@ cat >> "$ARCHISO/pacman.conf" <<'EOF_BUILD_REPO'
 SigLevel = Optional TrustAll
 Server = file:///tmp/novaos-build-repo
 EOF_BUILD_REPO
-install -d /tmp/novaos-build-repo
-cp "$REPO/"* /tmp/novaos-build-repo/
+# REPO already is /tmp/novaos-build-repo and is used directly by the temporary profile pacman.conf.
 
 # NOVA uses LightDM + Openbox; remove upstream Plasma login manager.
 rm -f "$ARCHISO/airootfs/etc/systemd/system/display-manager.service"
