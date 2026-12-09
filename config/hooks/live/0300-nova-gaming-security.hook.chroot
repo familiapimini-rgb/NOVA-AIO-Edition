@@ -97,21 +97,35 @@ if ! modinfo -k "$KERNEL_RELEASE" -p mt7921e 2>/dev/null | grep -q '^disable_asp
   exit 1
 fi
 
-# Verifica los blobs Wi-Fi OFICIALES de MT7902.
-# No aceptar enlaces simbólicos a firmware MT7922/MT7925 usados por
-# instaladores comunitarios antiguos: pueden activar el driver sin iniciar la radio.
+# Verifica contenido y checksum de los blobs oficiales linux-firmware MT7902.
+# Checksums fijados al snapshot oficial usado por KingAkeem/mt7902 y Debian.
 FIRMWARE_DIR="/usr/lib/firmware/mediatek"
+verify_firmware() {
+  firmware="$1"
+  expected_size="$2"
+  expected_sha="$3"
+  firmware_path="$FIRMWARE_DIR/$firmware"
+  if [ -L "$firmware_path" ] || [ ! -f "$firmware_path" ]; then
+    echo "ERROR: falta el archivo MT7902 real: $firmware." >&2
+    exit 1
+  fi
+  actual_size="$(stat -c '%s' "$firmware_path")"
+  actual_sha="$(sha256sum "$firmware_path" | awk '{print $1}')"
+  if [ "$actual_size" != "$expected_size" ] || [ "$actual_sha" != "$expected_sha" ]; then
+    echo "ERROR: firmware MT7902 incorrecto: $firmware ($actual_size bytes, SHA256 $actual_sha)." >&2
+    exit 1
+  fi
+  echo "OK: firmware MT7902 verificado: $firmware."
+}
+verify_firmware "WIFI_MT7902_patch_mcu_1_1_hdr.bin" "119328" "d73ba9e982f781221a2b9f10c42031f20a9dce046929fc0d55c791a417efe30a"
+verify_firmware "WIFI_RAM_CODE_MT7902_1.bin" "716944" "b5958ac72c71fb8405e080f52d378d02b484812b9f1010c8843727056bbfc998"
+
+# Exige que el módulo declare ambos blobs MT7902, no solo el PCI ID.
 for firmware in \
   WIFI_MT7902_patch_mcu_1_1_hdr.bin \
   WIFI_RAM_CODE_MT7902_1.bin; do
-  firmware_path="$FIRMWARE_DIR/$firmware"
-  if [ -L "$firmware_path" ]; then
-    echo "ERROR: $firmware es un enlace simbólico; se rechaza firmware fallback." >&2
-    echo "Instala los blobs oficiales desde firmware-mediatek de trixie-backports." >&2
-    exit 1
-  fi
-  if [ ! -f "$firmware_path" ] || [ ! -s "$firmware_path" ]; then
-    echo "ERROR: falta el firmware oficial MediaTek: $firmware." >&2
+  if ! modinfo -k "$KERNEL_RELEASE" -F firmware mt7921e 2>/dev/null | grep -Fq "$firmware"; then
+    echo "ERROR: mt7921e no declara dependencia de firmware $firmware." >&2
     exit 1
   fi
 done
