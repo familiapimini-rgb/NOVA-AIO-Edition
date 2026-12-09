@@ -30,9 +30,19 @@ apt-get install -y --no-install-recommends -t trixie-backports \
 systemctl enable NetworkManager.service
 systemctl enable wpa_supplicant.service 2>/dev/null || true
 install -d -m 0755 /etc/NetworkManager/conf.d
+# Wi-Fi stability defaults for MediaTek MT7902 and other adapters.
+# Static files are also kept under config/includes.chroot.
+install -d -m 0755 /etc/NetworkManager/conf.d /etc/modprobe.d
 cat > /etc/NetworkManager/conf.d/10-nova-wifi.conf <<'EOF'
 [device]
 wifi.scan-rand-mac-address=no
+
+[connection]
+wifi.powersave=2
+EOF
+cat > /etc/modprobe.d/nova-mt7921e.conf <<'EOF'
+options mt7921e disable_aspm=1
+options cfg80211 ieee80211_regdom=CO
 EOF
 
 update-initramfs -u -k all
@@ -81,6 +91,12 @@ if ! modinfo -k "$KERNEL_RELEASE" -F alias mt7921e 2>/dev/null | grep -Eiq 'pci:
   exit 1
 fi
 
+# Verify the upstream mt7921e ASPM switch used by the NOVA stability profile.
+if ! modinfo -k "$KERNEL_RELEASE" -p mt7921e 2>/dev/null | grep -q '^disable_aspm:'; then
+  echo "ERROR: el mt7921e del kernel no expone disable_aspm." >&2
+  exit 1
+fi
+
 # Verifica los dos blobs Wi-Fi requeridos por MT7902.
 for firmware in \
   WIFI_MT7902_patch_mcu_1_1_hdr.bin \
@@ -112,7 +128,11 @@ for required_file in \
   /usr/bin/nova-eac-check \
   /usr/lib/nova-aio/nova-wifi-diagnostic.py \
   /usr/share/applications/nova-wifi-diagnostic.desktop \
-  /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop; do
+  /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop \
+  /etc/NetworkManager/conf.d/10-nova-wifi.conf \
+  /etc/modprobe.d/nova-mt7921e.conf \
+  /usr/lib/nova-aio/nova-wifi-prepare \
+  /usr/lib/systemd/system/nova-wifi-prepare.service; do
   if [ ! -s "$required_file" ]; then
     echo "ERROR: falta componente/configuración requerida: $required_file" >&2
     exit 1
@@ -124,8 +144,10 @@ systemctl enable apparmor.service 2>/dev/null || true
 systemctl enable thermald.service 2>/dev/null || true
 systemctl enable power-profiles-daemon.service 2>/dev/null || true
 systemctl enable nova-asus-control.service
+systemctl enable nova-wifi-prepare.service
 chmod 0755 /usr/bin/nova-eac-check /usr/bin/nova-epic-setup
 chmod 0755 /usr/lib/nova-aio/nova-wifi-diagnostic.py
+chmod 0755 /usr/lib/nova-aio/nova-wifi-prepare
 chmod 0755 /etc/skel/Desktop/NOVA-Diagnostico-WiFi.desktop
 chmod 0755 /usr/bin/nova-asus-control /usr/lib/nova-aio/nova-asus-control.py
 

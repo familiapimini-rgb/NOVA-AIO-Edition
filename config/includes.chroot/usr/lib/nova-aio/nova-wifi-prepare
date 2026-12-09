@@ -1,0 +1,24 @@
+#!/bin/sh
+# Safe, offline Wi-Fi radio recovery for NOVA Live and installed systems.
+set -eu
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Se requieren permisos de administrador."
+    exit 1
+fi
+
+echo "NOVA: desbloqueando la radio Wi-Fi..."
+rfkill unblock wifi || true
+
+echo "NOVA: aplicando dominio regulatorio de Colombia (CO)..."
+iw reg set CO
+
+echo "NOVA: activando radio Wi-Fi y networking..."
+nmcli radio wifi on
+nmcli networking on
+
+echo "NOVA: recargando la configuración de NetworkManager..."
+nmcli general reload
+
+echo
+echo "NOVA: ajustes aplicados. Espera unos segundos y vuelve a escanear."

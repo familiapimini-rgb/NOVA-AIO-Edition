@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""NOVA offline Wi-Fi diagnostic GUI for Live sessions."""
+"""NOVA offline MT7902 Wi-Fi diagnostic and repair GUI."""
 import datetime
 import pathlib
+import re
 import shutil
 import subprocess
 import threading
@@ -13,8 +14,9 @@ FIRMWARE_FILES = (
     "WIFI_MT7902_patch_mcu_1_1_hdr.bin",
     "WIFI_RAM_CODE_MT7902_1.bin",
 )
+REPAIR_HELPER = "/usr/lib/nova-aio/nova-wifi-prepare"
 
-def run_cmd(args, timeout=18):
+def run_cmd(args, timeout=20):
     if not shutil.which(args[0]):
         return "[No instalado: {}]".format(args[0])
     try:
@@ -24,131 +26,202 @@ def run_cmd(args, timeout=18):
         )
         output = (result.stdout or "").strip()
         error = (result.stderr or "").strip()
-        if output and error:
-            return output + "\n[stderr]\n" + error
-        return output or error or "(sin salida)"
+        text = output
+        if error:
+            text = (text + "\n" if text else "") + "[stderr]\n" + error
+        if result.returncode:
+            text += ("\n" if text else "") + "[código de salida {}]".format(result.returncode)
+        return text or "(sin salida)"
     except subprocess.TimeoutExpired:
         return "[Tiempo agotado tras {} segundos]".format(timeout)
     except Exception as exc:
         return "[Error ejecutando {}: {}]".format(args[0], exc)
 
 def firmware_status():
-    base_dirs = (pathlib.Path("/lib/firmware/mediatek"),
-                 pathlib.Path("/usr/lib/firmware/mediatek"))
+    base_dirs = (
+        pathlib.Path("/lib/firmware/mediatek"),
+        pathlib.Path("/usr/lib/firmware/mediatek"),
+    )
     lines = []
     for filename in FIRMWARE_FILES:
-        candidates = [filename, filename + ".zst", filename + ".xz",
-                      filename + ".gz"]
         found = None
         for directory in base_dirs:
-            for candidate in candidates:
-                path = directory / candidate
-                if path.exists():
-                    found = str(path)
+            for suffix in ("", ".zst", ".xz", ".gz"):
+                candidate = directory / (filename + suffix)
+                if candidate.is_file():
+                    found = str(candidate)
                     break
             if found:
                 break
         lines.append("{}: {}".format(filename, found or "NO ENCONTRADO"))
+    package = run_cmd(["dpkg-query", "-W", "firmware-mediatek"], 8)
+    lines.append("Paquete firmware-mediatek: " + package)
     return "\n".join(lines)
 
-def relevant_kernel_log():
-    raw = run_cmd(["journalctl", "-b", "-k", "--no-pager", "-o", "cat"], 12)
-    if raw.startswith("[No instalado") or raw.startswith("[Error"):
-        raw = run_cmd(["dmesg"], 8)
-    terms = ("mt79", "7902", "14c3", "firmware", "wlan", "wifi",
-             "80211", "failed", "error", "timeout")
-    lines = [line for line in raw.splitlines()
-             if any(term in line.lower() for term in terms)]
-    return "\n".join(lines[-55:]) if lines else "(No se encontraron mensajes relevantes.)"
+def relevant_logs():
+    terms = (
+        "mt79", "mt792", "7902", "14c3", "firmware", "wlan", "wifi",
+        "80211", "cfg80211", "rfkill", "country", "regulatory",
+        "auth", "association", "associat", "handshake", "wpa",
+        "disconnect", "deauth", "dhcp", "failed", "error", "timeout",
+    )
+    sections = []
+    for label, command in (
+        ("KERNEL", ["journalctl", "-b", "-k", "--no-pager", "-o", "short-monotonic"]),
+        ("NETWORKMANAGER", ["journalctl", "-b", "-u", "NetworkManager", "--no-pager", "-o", "short-monotonic"]),
+    ):
+        raw = run_cmd(command, 15)
+        matches = [line for line in raw.splitlines()
+                   if any(term in line.lower() for term in terms)]
+        sections.append("[" + label + "]\n" +
+                        ("\n".join(matches[-90:]) if matches else "(sin mensajes coincidentes)"))
+    return "\n\n".join(sections)
 
 def collect_report():
     pci = run_cmd(["lspci", "-nnk", "-d", TARGET_PCI])
-    nm_devices = run_cmd(["nmcli", "-f", "DEVICE,TYPE,STATE,CONNECTION",
-                          "device", "status"])
-    nm_radio = run_cmd(["nmcli", "radio", "wifi"])
-    networks = run_cmd(["nmcli", "-f", "IN-USE,SSID,SIGNAL,SECURITY",
-                        "device", "wifi", "list", "--rescan", "yes"], 25)
+    nm_devices = run_cmd(["nmcli", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"])
+    nm_radio = run_cmd(["nmcli", "radio", "all"])
+    nm_general = run_cmd(["nmcli", "general", "status"])
+    networks = run_cmd([
+        "nmcli", "--colors", "no", "-f",
+        "IN-USE,SSID,BSSID,CHAN,FREQ,RATE,SIGNAL,SECURITY",
+        "device", "wifi", "list", "--rescan", "yes"
+    ], 35)
     rfkill = run_cmd(["rfkill", "list", "all"])
+    iw_links = run_cmd(["iw", "dev"])
+    regdom = run_cmd(["iw", "reg", "get"])
     links = run_cmd(["ip", "-brief", "link"])
     modules = run_cmd(["lsmod"])
     modinfo = run_cmd(["modinfo", "mt7921e"])
+    modparams = run_cmd(["modinfo", "-p", "mt7921e"])
     kernel = run_cmd(["uname", "-r"])
     firmware = firmware_status()
-    logs = relevant_kernel_log()
+    logs = relevant_logs()
 
+    interface = None
+    for line in iw_links.splitlines():
+        match = re.match(r"\s*Interface\s+(\S+)", line)
+        if match:
+            interface = match.group(1)
+            break
+    link_state = run_cmd(["iw", "dev", interface, "link"]) if interface else "(no existe interfaz inalámbrica)"
+    device_detail = run_cmd(["nmcli", "device", "show", interface]) if interface else "(sin interfaz)"
     pci_found = TARGET_PCI in pci.lower()
     driver_bound = "kernel driver in use: mt7921e" in pci.lower()
     module_loaded = any(line.split() and line.split()[0] == "mt7921e"
                         for line in modules.splitlines())
-    nm_wifi = any("wifi" in line.lower() or "wireless" in line.lower()
-                  or "802-11" in line.lower()
-                  for line in nm_devices.splitlines())
+    soft_blocked = bool(re.search(r"Soft blocked:\s+yes", rfkill, re.I))
+    hard_blocked = bool(re.search(r"Hard blocked:\s+yes", rfkill, re.I))
+    wifi_disabled = bool(re.search(r"WIFI:\s+disabled", nm_radio, re.I))
+    scan_lines = [
+        line for line in networks.splitlines()
+        if line.strip() and "SSID" not in line and not set(line.strip()) <= set("-")
+    ]
+    scan_empty = len(scan_lines) == 0
+    network_seen = "nisa 5g" in networks.lower()
+    connected = "connected to " in link_state.lower() or bool(
+        re.search(r"\bwifi\s+connected\b", nm_devices, re.I)
+    )
+    active_ip = bool(re.search(r"IP4.ADDRESS\[\d+\]:\s+\d", device_detail))
 
-    if pci_found and driver_bound and nm_wifi:
-        summary = "TARJETA MT7902 Y CONTROLADOR DETECTADOS"
-        detail = ("La MT7902 aparece en PCI, usa mt7921e y NetworkManager "
-                  "presenta una interfaz Wi-Fi.")
-    elif pci_found and (module_loaded or "mt7921e" in modinfo.lower()):
-        summary = "TARJETA DETECTADA; FALTA COMPLETAR EL CONTROLADOR"
-        detail = ("El hardware aparece, pero no consta que el controlador "
-                  "esté enlazado correctamente a la tarjeta.")
-    elif pci_found:
-        summary = "TARJETA DETECTADA; CONTROLADOR NO CONFIRMADO"
-        detail = ("El sistema ve la MT7902, pero no confirma que mt7921e "
-                  "esté funcionando.")
+    if hard_blocked:
+        summary = "RADIO BLOQUEADA POR HARDWARE"
+        detail = "El sistema informa un bloqueo físico/firmware. Ningún driver genérico puede saltarse ese bloqueo."
+    elif soft_blocked or wifi_disabled:
+        summary = "RADIO WI-FI APAGADA O BLOQUEADA"
+        detail = "La tarjeta puede estar reconocida, pero rfkill o NetworkManager impide escanear. Usa «Reparar Wi-Fi ahora»."
+    elif not pci_found:
+        summary = "NO SE DETECTA LA MT7902"
+        detail = "La tarjeta PCI 14c3:7902 no aparece en el bus."
+    elif not driver_bound:
+        summary = "TARJETA DETECTADA; DRIVER NO ENLAZADO"
+        detail = "El kernel ve el hardware, pero mt7921e no aparece como driver activo."
+    elif not interface:
+        summary = "DRIVER ENLAZADO; NO SE CREÓ INTERFAZ"
+        detail = "El driver está asociado al PCI, pero iw no encuentra una interfaz inalámbrica."
+    elif scan_empty:
+        summary = "INTERFAZ PRESENTE; ESCANEO SIN REDES"
+        detail = "Revisar firmware, país/regulación, logs del kernel y radio. El informe incluye esas causas."
+    elif connected and active_ip:
+        summary = "WI-FI CONECTADO Y CON DIRECCIÓN IP"
+        detail = "La interfaz está asociada y recibió dirección IPv4."
+    elif connected:
+        summary = "ASOCIADO AL ROUTER; REVISAR DHCP"
+        detail = "La radio está enlazada, pero no se ve una dirección IPv4 en NetworkManager."
+    elif network_seen:
+        summary = "SE VE NISA 5G; FALTA ASOCIACIÓN"
+        detail = "El escaneo funciona. Revisar contraseña/seguridad WPA, asociación y handshake en los logs."
     else:
-        summary = "NO SE PUDO CONFIRMAR LA MT7902"
-        detail = ("La tarjeta no aparece en la consulta PCI. Puede faltar "
-                  "detección del bus o estar deshabilitada por firmware.")
+        summary = "ESCANEO WI-FI FUNCIONA"
+        detail = "Se encontraron redes. Si no conecta, revisar autenticación, WPA y DHCP en los logs."
 
     now = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     sections = [
-        "NOVAOS - INFORME DE DIAGNOSTICO WIFI (SIN INTERNET)",
+        "NOVAOS - INFORME WIFI MT7902",
         "Fecha: " + now,
         "Kernel: " + kernel,
         "",
         "RESULTADO: " + summary,
         detail,
+        "Interfaz inalámbrica: " + (interface or "NO ENCONTRADA"),
+        "NISA 5G visible en escaneo: " + ("SI" if network_seen else "NO / NO CONFIRMADO"),
         "",
-        "1. TARJETA PCI MEDIA TEK MT7902",
+        "1. HARDWARE PCI MT7902",
         pci,
         "",
-        "2. DISPOSITIVOS Y ESTADO DE NETWORKMANAGER",
+        "2. INTERFACES Y ESTADO DE NETWORKMANAGER",
         nm_devices,
         "",
-        "3. RADIO WIFI (enabled/disabled)",
+        "3. RADIO NETWORKMANAGER",
         nm_radio,
         "",
-        "4. REDES WIFI CERCANAS (el escaneo no requiere Internet)",
+        "4. ESTADO GENERAL DE RED",
+        nm_general,
+        "",
+        "5. REDES WI-FI CERCANAS",
         networks,
         "",
-        "5. BLOQUEO DE RADIO (rfkill)",
+        "6. BLOQUEOS RFKILL",
         rfkill,
         "",
-        "6. ENLACES DE RED",
-        links,
+        "7. INTERFAZ WI-FI (iw dev)",
+        iw_links,
         "",
-        "7. MODULO mt7921e",
+        "8. ENLACE ACTUAL",
+        link_state,
+        "",
+        "9. DETALLES NETWORKMANAGER",
+        device_detail,
+        "",
+        "10. DOMINIO REGULATORIO",
+        regdom,
+        "",
+        "11. MODULO MT7921E",
         "Modulo cargado: " + ("SI" if module_loaded else "NO CONFIRMADO"),
+        "Driver enlazado: " + ("SI" if driver_bound else "NO"),
         modinfo[:5000],
         "",
-        "8. FIRMWARE MT7902",
+        "Parametros del modulo:",
+        modparams,
+        "",
+        "12. FIRMWARE MT7902",
         firmware,
         "",
-        "9. MENSAJES DEL KERNEL RELACIONADOS CON WIFI/FIRMWARE",
+        "13. LOGS DE KERNEL Y NETWORKMANAGER",
         logs,
         "",
-        "Nota: detectar redes Wi-Fi no equivale a probar acceso a Internet. "
-        "La prueba verifica hardware, controlador, firmware, radio y escaneo."
+        "Ajustes NOVA: region CO, radio unblock, escaneo sin MAC aleatoria, "
+        "ahorro Wi-Fi desactivado y ASPM desactivado para mt7921e.",
+        "No se instalan drivers de otros fabricantes sobre la MT7902; no son compatibles."
     ]
     return summary, detail, "\n".join(sections)
 
 class WifiDiagnosticApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("NOVA - Diagnóstico Wi-Fi sin Internet")
-        self.root.geometry("920x720")
-        self.root.minsize(720, 560)
+        self.root.title("NOVA - Wi-Fi / MediaTek MT7902")
+        self.root.geometry("980x760")
+        self.root.minsize(760, 600)
         self.report = ""
         self.running = False
 
@@ -159,108 +232,147 @@ class WifiDiagnosticApp:
             pass
         style.configure("Title.TLabel", font=("Inter", 19, "bold"))
         style.configure("Info.TLabel", font=("Inter", 10))
-        style.configure("Action.TButton", font=("Inter", 11, "bold"), padding=9)
+        style.configure("Action.TButton", font=("Inter", 10, "bold"), padding=8)
 
-        outer = ttk.Frame(root, padding=18)
+        outer = ttk.Frame(root, padding=16)
         outer.pack(fill="both", expand=True)
-
-        ttk.Label(outer, text="Diagnóstico de Wi-Fi", style="Title.TLabel").pack(anchor="w")
+        ttk.Label(outer, text="Wi-Fi NOVA · MediaTek MT7902", style="Title.TLabel").pack(anchor="w")
         ttk.Label(
             outer,
-            text=("Prueba local para NOVAOS Live. No necesita conexión a Internet "
-                  "ni escribir comandos."),
-            style="Info.TLabel", wraplength=850
-        ).pack(anchor="w", pady=(5, 14))
+            text=("Diagnóstico y reparación local. No necesita Internet ni escribir comandos. "
+                  "La reparación reactiva radio, desbloquea Wi-Fi y aplica el dominio CO."),
+            style="Info.TLabel", wraplength=900
+        ).pack(anchor="w", pady=(5, 12))
 
-        self.status = tk.StringVar(
-            value="Listo para comprobar la MediaTek Wi-Fi 6E MT7902."
-        )
-        self.status_label = ttk.Label(
-            outer, textvariable=self.status, font=("Inter", 12, "bold"),
-            wraplength=850
-        )
-        self.status_label.pack(anchor="w", pady=(0, 10))
+        self.status = tk.StringVar(value="Listo para analizar la tarjeta y la conexión.")
+        ttk.Label(outer, textvariable=self.status, font=("Inter", 11, "bold"),
+                  wraplength=900).pack(anchor="w", pady=(0, 10))
 
         buttons = ttk.Frame(outer)
-        buttons.pack(fill="x", pady=(0, 12))
+        buttons.pack(fill="x", pady=(0, 10))
         self.run_button = ttk.Button(
-            buttons, text="Ejecutar diagnóstico", style="Action.TButton",
+            buttons, text="Diagnosticar Wi-Fi", style="Action.TButton",
             command=self.start_test
         )
         self.run_button.pack(side="left")
+        self.repair_button = ttk.Button(
+            buttons, text="Reparar Wi-Fi ahora", style="Action.TButton",
+            command=self.start_repair
+        )
+        self.repair_button.pack(side="left", padx=8)
         self.save_button = ttk.Button(
             buttons, text="Guardar informe…", command=self.save_report,
             state="disabled"
         )
-        self.save_button.pack(side="left", padx=8)
+        self.save_button.pack(side="left")
 
+        frame = ttk.Frame(outer)
+        frame.pack(fill="both", expand=True)
         self.output = tk.Text(
-            outer, wrap="word", font=("DejaVu Sans Mono", 9),
+            frame, wrap="word", font=("DejaVu Sans Mono", 9),
             padx=12, pady=12, height=28, state="disabled"
         )
-        scrollbar = ttk.Scrollbar(outer, orient="vertical",
-                                  command=self.output.yview)
+        scrollbar = ttk.Scrollbar(frame, orient="vertical", command=self.output.yview)
         self.output.configure(yscrollcommand=scrollbar.set)
         self.output.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
-
         self.set_output(
-            "Pulsa «Ejecutar diagnóstico».\n\n"
-            "La prueba se ejecuta dentro del USB Live, aunque no haya Wi-Fi "
-            "ni Internet. Detecta la tarjeta, el controlador mt7921e, el "
-            "firmware y las redes cercanas.\n\n"
-            "Al terminar podrás guardar el informe en otro pendrive o tomar "
-            "una foto del resultado."
+            "PRUEBA SIN INTERNET\n\n"
+            "1. Pulsa «Diagnosticar Wi-Fi» para ver si la MT7902 está enlazada, "
+            "si aparece la interfaz inalámbrica y si se detecta NISA 5G.\n\n"
+            "2. Pulsa «Reparar Wi-Fi ahora» para desbloquear el radio, activar Wi-Fi "
+            "y establecer el dominio regulatorio de Colombia.\n\n"
+            "3. Guarda el informe y compártelo desde Windows si la conexión sigue fallando."
         )
 
-    def set_output(self, text):
+    def set_output(self, value):
         self.output.configure(state="normal")
         self.output.delete("1.0", "end")
-        self.output.insert("1.0", text)
+        self.output.insert("1.0", value)
         self.output.configure(state="disabled")
+
+    def set_busy(self, busy, message):
+        self.running = busy
+        state = "disabled" if busy else "normal"
+        self.run_button.configure(state=state)
+        self.repair_button.configure(state=state)
+        self.status.set(message)
 
     def start_test(self):
         if self.running:
             return
-        self.running = True
-        self.run_button.configure(state="disabled")
+        self.set_busy(True, "Analizando PCI, driver, radio, firmware y conexión…")
         self.save_button.configure(state="disabled")
-        self.status.set("Comprobando tarjeta, controlador, firmware y redes…")
-        self.set_output(
-            "La prueba está ejecutándose localmente.\n"
-            "No apagues el equipo durante el escaneo de redes."
-        )
-        threading.Thread(target=self.worker, daemon=True).start()
+        threading.Thread(target=self.worker_test, daemon=True).start()
 
-    def worker(self):
-        summary, detail, report = collect_report()
-        self.root.after(0, self.finish_test, summary, detail, report)
+    def worker_test(self):
+        result = collect_report()
+        self.root.after(0, self.finish_test, *result)
 
     def finish_test(self, summary, detail, report):
-        self.running = False
-        self.run_button.configure(state="normal")
-        self.save_button.configure(state="normal")
-        self.status.set(summary + " — " + detail)
         self.report = report
         self.set_output(report)
+        self.save_button.configure(state="normal")
+        self.set_busy(False, summary + " — " + detail)
+        self.save_to_desktop()
+
+    def start_repair(self):
+        if self.running:
+            return
+        if not shutil.which("pkexec"):
+            messagebox.showerror("NOVA", "No está disponible pkexec/polkit para autorizar la reparación.")
+            return
+        self.set_busy(True, "Solicitando permisos para reparar la radio Wi-Fi…")
+        self.set_output(
+            "NOVA está solicitando permiso de administrador.\n"
+            "Acepta el diálogo del sistema para desbloquear el radio y activar Wi-Fi."
+        )
+        threading.Thread(target=self.worker_repair, daemon=True).start()
+
+    def worker_repair(self):
+        try:
+            result = subprocess.run(
+                ["pkexec", REPAIR_HELPER, "--now"],
+                capture_output=True, text=True, errors="replace", timeout=90, check=False
+            )
+            output = (result.stdout or "").strip()
+            error = (result.stderr or "").strip()
+            text = output
+            if error:
+                text += ("\n" if text else "") + error
+            if result.returncode:
+                text += ("\n" if text else "") + "La reparación terminó con código {}.".format(result.returncode)
+            else:
+                text += ("\n" if text else "") + "Ajustes aplicados. Se ejecutará un nuevo diagnóstico."
+            self.root.after(0, self.finish_repair, result.returncode, text)
+        except Exception as exc:
+            self.root.after(0, self.finish_repair, 1, "No se pudo ejecutar la reparación: {}".format(exc))
+
+    def finish_repair(self, returncode, output):
+        self.set_output(output)
+        if returncode:
+            self.set_busy(False, "No se pudo aplicar completamente la reparación.")
+            messagebox.showwarning("NOVA", "No se completó la reparación.\n" + output)
+            return
+        self.set_busy(False, "Ajustes aplicados. Volviendo a escanear…")
+        self.start_test()
+
+    def save_to_desktop(self):
         try:
             desktop = pathlib.Path.home() / "Desktop"
-            if desktop.is_dir():
+            if desktop.is_dir() and self.report:
                 stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-                destination = desktop / ("NOVA-WiFi-" + stamp + ".txt")
-                destination.write_text(report, encoding="utf-8")
-                self.status.set(self.status.get() +
-                                "\nInforme guardado en el Escritorio.")
+                path = desktop / ("NOVA-WiFi-" + stamp + ".txt")
+                path.write_text(self.report, encoding="utf-8")
         except Exception:
             pass
 
     def save_report(self):
         if not self.report:
             return
-        filename = "NOVA-WiFi-diagnostico.txt"
         target = filedialog.asksaveasfilename(
             parent=self.root, title="Guardar informe de NOVA",
-            initialfile=filename,
+            initialfile="NOVA-WiFi-diagnostico.txt",
             defaultextension=".txt",
             filetypes=[("Informe de texto", "*.txt"), ("Todos los archivos", "*.*")]
         )

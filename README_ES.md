@@ -42,3 +42,12 @@ La guía completa de USB, arranque HP, prueba Live y Calamares está en [GRABAR_
 
 ## Límites
 El menú global depende de AppMenu en cada aplicación. XFCE/Plank no implementan Genie exacto de macOS. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado. El perfil Gaming usa la rama `novaos-gaming-eac`.
+
+
+## Wi-Fi y compatibilidad de adaptadores
+
+NOVA incluye los módulos Wi-Fi del kernel Linux para Intel, MediaTek, Realtek, Qualcomm/Atheros y Broadcom, junto con los paquetes de firmware redistribuibles de Debian. No existe un único controlador genérico que pueda sustituir los drivers específicos de cada chipset.
+
+Para el ASUS X1502VA con MediaTek MT7902 (PCI 14c3:7902), se usa el driver mainline `mt7921e` del kernel Debian 7.1+; no se instalan módulos externos sin firmar, para preservar Secure Boot y el perfil EAC. El perfil NOVA configura el dominio regulatorio CO, desactiva el ahorro de energía Wi-Fi y ASPM de mt7921e, evita MAC aleatoria durante el escaneo, desbloquea y activa el radio al inicio.
+
+En el escritorio Live está disponible «Diagnóstico y reparación Wi-Fi NOVA». Puede activar el radio y guardar un informe local de firmware, escaneo, autenticación, NetworkManager y mensajes del kernel. El diagnóstico todavía requiere una prueba física del equipo y no certifica conectividad antes de ejecutarse.

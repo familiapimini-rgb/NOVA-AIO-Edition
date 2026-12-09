@@ -1,0 +1,13 @@
+[Unit]
+Description=NOVA Wi-Fi radio and regulatory-domain preparation
+Wants=NetworkManager.service
+After=systemd-modules-load.service NetworkManager.service
+Before=NetworkManager-wait-online.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nova-aio/nova-wifi-prepare --boot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
