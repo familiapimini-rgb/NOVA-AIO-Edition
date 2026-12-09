@@ -163,21 +163,7 @@ fi
 
 MT7902_ALIAS_FOUND=0
 while IFS= read -r alias_file; do
-    if grep -qE 'pci:v000014C3d00007902.*[[:space:]]mt7921e
-(
-    cd "$OUTPUT_DIR"
-    sha256sum --check 'NOVA-AIO-Edition.iso.sha256'
-) 2>&1 | tee -a "$LOG_FILE"
-
-log "LISTO: $FINAL_ISO"
-log "Tamaño apto para el límite configurado: $ISO_BYTES / $MAX_ISO_BYTES bytes."
-log 'SHA-256 creado en output/NOVA-AIO-Edition.iso.sha256.'
-
-# Elimina los temporales solo después de una compilación y exportación exitosas.
-rm -rf -- "$WORK_DIR"
-log 'Árbol temporal de compilación eliminado para recuperar espacio.'
-exit 0
- "$alias_file"; then
+    if grep -q 'pci:v000014C3d00007902' "$alias_file" && grep -q 'mt7921e' "$alias_file"; then
         MT7902_ALIAS_FOUND=1
         break
     fi
@@ -195,7 +181,7 @@ for firmware in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
     fi
 done
 
-log 'OK: mt7921e está empaquetado, el alias PCI 14c3:7902 apunta a él y ambos blobs MT7902 son archivos reales.'
+log 'OK: mt7921e está empaquetado, el alias PCI 14c3:7902 está presente y ambos blobs MT7902 son archivos reales.'
 
 rm -rf -- "$ISO_VERIFY_DIR"
 
