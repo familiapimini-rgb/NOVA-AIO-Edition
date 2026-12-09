@@ -94,7 +94,9 @@ def apply_performance():
         if name == "gt_max_freq_mhz" and os.access(path, os.W_OK):
             rp0 = next((candidate for candidate in (path.parent / "gt_RP0_freq_mhz", path.parent.parent / "gt_RP0_freq_mhz", path.parent / "device" / "gt_RP0_freq_mhz") if candidate.exists()), None)
             try:
-                if rp0 is None:\n                    raise FileNotFoundError("Driver did not publish gt_RP0_freq_mhz.")\n                maximum = int(rp0.read_text().strip())
+                if rp0 is None:
+                    raise FileNotFoundError("Driver did not publish gt_RP0_freq_mhz.")
+                maximum = int(rp0.read_text().strip())
                 path.write_text(str(maximum) + "\n")
                 messages.append("Intel iGPU maximum set to the driver-advertised GT RP0 of {} MHz.".format(maximum))
             except (OSError, ValueError) as exc:
