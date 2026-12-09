@@ -155,7 +155,7 @@ def collect_report():
     try:
         prepare_log = prepare_log_path.read_text(encoding="utf-8", errors="replace")[-14000:]
     except OSError:
-        prepare_log = "(no existe todavía el registro del servicio de recuperación)")
+        prepare_log = "(no existe todavía el registro del servicio de recuperación)"
     nm_devices = run_cmd(["nmcli", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"])
     nm_radio = run_cmd(["nmcli", "radio", "all"])
     nm_general = run_cmd(["nmcli", "general", "status"])
