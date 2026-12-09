@@ -85,6 +85,66 @@ restore_limits(){
   done < "$ORIGINALS"
   rm -f "$ORIGINALS"
 }
+fan_status(){
+  local hwmon pwm enable fan name found=0
+  for hwmon in /sys/class/hwmon/hwmon*; do
+    [[ -d "$hwmon" ]] || continue
+    name="$(cat "$hwmon/name" 2>/dev/null || echo unknown)"
+    for pwm in "$hwmon"/pwm[0-9]; do
+      [[ -e "$pwm" ]] || continue
+      enable="$pwm"_enable
+      fan="$hwmon/fan$(basename "$pwm" | sed 's/^pwm//')"_input
+      [[ -e "$enable" ]] || continue
+      found=1
+      msg "$name $(basename "$pwm"): current=$(cat "$pwm" 2>/dev/null || echo unreadable), mode=$(cat "$enable" 2>/dev/null || echo unreadable), RPM=$(cat "$fan" 2>/dev/null || echo no-feedback)"
+    done
+  done
+  if (( found == 0 )); then
+    msg "Manual fan PWM: not exposed by this laptop firmware/driver. OEM fan curve remains active."
+  fi
+}
+fan_auto(){
+  local hwmon pwm enable found=0
+  for hwmon in /sys/class/hwmon/hwmon*; do
+    [[ -d "$hwmon" ]] || continue
+    for pwm in "$hwmon"/pwm[0-9]; do
+      [[ -e "$pwm" ]] || continue
+      enable="$pwm"_enable
+      [[ -w "$enable" ]] || continue
+      printf '2\\n' > "$enable" || continue
+      found=1
+    done
+  done
+  if (( found == 0 )); then warn "No writable automatic fan-control interface is exposed."; else msg "Automatic fan mode requested for detected PWM controllers."; fi
+}
+fan_set(){
+  local percent="$1" hwmon pwm enable fan maximum minimum target found=0
+  [[ "$percent" =~ ^[0-9]+$ ]] || { warn "Fan percentage must be an integer."; return 2; }
+  (( percent >= 50 && percent <= 100 )) || { warn "For safety, manual fan requests are limited to 50–100%."; return 2; }
+  for hwmon in /sys/class/hwmon/hwmon*; do
+    [[ -d "$hwmon" ]] || continue
+    for pwm in "$hwmon"/pwm[0-9]; do
+      [[ -e "$pwm" ]] || continue
+      enable="$pwm"_enable
+      fan="$hwmon/fan$(basename "$pwm" | sed 's/^pwm//')"_input
+      [[ -w "$pwm" && -w "$enable" && -r "$fan" ]] || continue
+      maximum=255
+      minimum=0
+      [[ ! -r "$pwm"_max ]] || maximum="$(cat "$pwm"_max)"
+      [[ ! -r "$pwm"_min ]] || minimum="$(cat "$pwm"_min)"
+      target=$((maximum * percent / 100))
+      (( target >= minimum && target <= maximum )) || { warn "Fan controller rejected the requested safe range."; return 2; }
+      if ! printf '1\\n' > "$enable" || ! printf '%s\\n' "$target" > "$pwm"; then
+        printf '2\\n' > "$enable" 2>/dev/null || true
+        warn "PWM write failed; automatic mode was requested."
+        return 1
+      fi
+      found=1
+      msg "$(basename "$pwm") requested at $percent%; fan RPM: $(cat "$fan" 2>/dev/null || echo unknown)"
+    done
+  done
+  if (( found == 0 )); then warn "No writable PWM controller with RPM feedback exists on this system."; return 1; fi
+}
 status(){
   msg "NOVA Thermal & Power"
   msg "Kernel: $(uname -r)"
@@ -125,7 +185,7 @@ action="$1"
 shift || true
 case "$action" in
   status) status ;;
-  profile) need_root profile "$1"; set_profile "$1" ;;
+  profile) profile_name="$1"; [[ -n "$profile_name" ]] || profile_name=balanced; need_root profile "$profile_name"; set_profile "$profile_name" ;;
   gaming) need_root gaming; set_profile performance; apply_limits ;;
   cool) need_root cool; set_profile quiet ;;
   limits)
@@ -137,6 +197,6 @@ case "$action" in
       *) exit 2 ;;
     esac
     ;;
-  restore) need_root restore; restore_limits; set_profile balanced ;;
+  fans) fan_action="$1"; [[ -n "$fan_action" ]] || fan_action=status; case "$fan_action" in status) fan_status ;; auto) need_root fans auto; fan_auto ;; set) fan_percent="$2"; need_root fans set "$fan_percent"; fan_set "$fan_percent" ;; *) echo "Usage: nova-asus-control fans [status|auto|set 50..100]" >&2; exit 2 ;; esac ;;\n  restore) need_root restore; restore_limits; set_profile balanced ;;
   *) echo "Usage: nova-asus-control {status|profile|gaming|cool|limits [apply|restore]|restore}" >&2; exit 2 ;;
 esac
