@@ -45,12 +45,37 @@ cp "$PROFILE/packages.x86_64" "$ARCHISO/packages.x86_64"
 # NOVA core files are installed by the signed Arch package; never pre-copy them into pacstrap root.
 cp -a "$PROFILE/airootfs/." "$ARCHISO/airootfs/"
 
+# cachyos-calamares owns /etc/calamares/*. Move NOVA customisation out of the
+# pre-pacstrap overlay and apply it after package installation via archiso hook.
+CALAMARES_CUSTOM="$ARCHISO/airootfs/usr/share/novaos/calamares-overrides"
+install -d "$CALAMARES_CUSTOM/modules"
+if [[ -f "$ARCHISO/airootfs/etc/calamares/settings.conf" ]]; then
+  install -m 0644 "$ARCHISO/airootfs/etc/calamares/settings.conf" "$CALAMARES_CUSTOM/settings.conf"
+fi
+if [[ -d "$ARCHISO/airootfs/etc/calamares/modules" ]]; then
+  cp -a "$ARCHISO/airootfs/etc/calamares/modules/." "$CALAMARES_CUSTOM/modules/"
+fi
+rm -rf "$ARCHISO/airootfs/etc/calamares"
+cat > "$ARCHISO/airootfs/root/customize_airootfs.sh" <<'EOF_NOVA_CUSTOMIZE'
+#!/usr/bin/env bash
+set -Eeuo pipefail
+src=/usr/share/novaos/calamares-overrides
+install -d /etc/calamares/modules
+if [[ -f "$src/settings.conf" ]]; then
+  install -m 0644 "$src/settings.conf" /etc/calamares/settings.conf
+fi
+if [[ -d "$src/modules" ]]; then
+  find "$src/modules" -maxdepth 1 -type f -name '*.conf' -exec install -m 0644 '{}' /etc/calamares/modules/ \;
+fi
+EOF_NOVA_CUSTOMIZE
+chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
+
 # Bootstrap the official CachyOS keyring before pacstrap synchronizes its repository.
 # Keyring bytes and ownertrust files are SHA-512 pinned to CachyOS' published PKGBUILD.
 KEYRING_SOURCE=/tmp/novaos-cachyos-keyring
 KEYRING_SHARE=/usr/share/pacman/keyrings
 KEYRING_GPG="$ARCHISO/airootfs/etc/pacman.d/gnupg"
-mkdir -p "$KEYRING_SOURCE" "$KEYRING_SHARE" "$ARCHISO/airootfs/usr/share/pacman/keyrings"
+mkdir -p "$KEYRING_SOURCE" "$KEYRING_SHARE"
 curl -fL --retry 3 --connect-timeout 20 \
   https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/cachyos-keyring/cachyos.gpg \
   -o "$KEYRING_SOURCE/cachyos.gpg"
@@ -65,7 +90,6 @@ echo "4c2677da43b2032453346605cdf869f8c584c6f7d22009cd47f1585fc01c81e91917db237c
 echo "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e  $KEYRING_SOURCE/cachyos-revoked" | sha512sum --check -
 for name in cachyos.gpg cachyos-trusted cachyos-revoked; do
   install -m 0644 "$KEYRING_SOURCE/$name" "$KEYRING_SHARE/$name"
-  install -m 0644 "$KEYRING_SOURCE/$name" "$ARCHISO/airootfs/usr/share/pacman/keyrings/$name"
 done
 # pacstrap/mkarchiso may resolve signatures against the builder's pacman keyring.
 pacman-key --init
