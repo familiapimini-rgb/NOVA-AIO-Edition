@@ -67,6 +67,14 @@ for name in cachyos.gpg cachyos-trusted cachyos-revoked; do
   install -m 0644 "$KEYRING_SOURCE/$name" "$KEYRING_SHARE/$name"
   install -m 0644 "$KEYRING_SOURCE/$name" "$ARCHISO/airootfs/usr/share/pacman/keyrings/$name"
 done
+# pacstrap/mkarchiso may resolve signatures against the builder's pacman keyring.
+pacman-key --init
+pacman-key --populate archlinux cachyos
+gpg --homedir /etc/pacman.d/gnupg --batch --with-colons --list-keys 882DCFE48E2051D48E2562ABF3B607488DB35A47 | grep -q '^fpr:::::::::882DCFE48E2051D48E2562ABF3B607488DB35A47:' || {
+  echo "CachyOS signing key fingerprint was not imported into the builder package keyring" >&2
+  exit 19
+}
+# Seed the ISO as well so its runtime package manager uses the same official keyring.
 install -d -m 0700 "$KEYRING_GPG"
 pacman-key --gpgdir "$KEYRING_GPG" --init
 pacman-key --gpgdir "$KEYRING_GPG" --populate archlinux cachyos
