@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Thermal & Power
+GenericName=Thermal and power manager
+Comment=Intel RAPL PL1/PL2, ACPI profiles and sensor telemetry
+Exec=/usr/bin/python /usr/lib/nova-aio/nova-asus-control.py
+Icon=preferences-system-power
+Terminal=false
+Categories=Settings;System;
