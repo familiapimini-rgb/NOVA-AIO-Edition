@@ -25,6 +25,8 @@ xf86-input-libinput
 libinput
 brightnessctl
 upower
+xfce4-power-manager
+pavucontrol
 lightdm
 lightdm-gtk-greeter
 openbox
