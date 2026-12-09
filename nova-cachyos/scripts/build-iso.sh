@@ -28,7 +28,7 @@ PKGDIR="$PROFILE/pkg/novaos-core"
 tar --zstd -cf "$PKGDIR/novaos-rootfs.tar.zst" -C "$PROFILE/rootfs" .
 useradd --create-home --shell /bin/bash nova-builder 2>/dev/null || true
 chown -R nova-builder:nova-builder "$PKGDIR"
-runuser -u nova-builder -- env NOVA_PKGREL="${NOVA_PKGREL:-1}" bash -lc "cd '$PKGDIR' && makepkg --syncdeps --noconfirm --cleanbuild"
+runuser -u nova-builder -- env NOVA_PKGREL="${NOVA_PKGREL:-1}" bash -lc "cd '$PKGDIR' && makepkg --nodeps --noconfirm --cleanbuild"
 PKG="$(find "$PKGDIR" -maxdepth 1 -type f -name 'novaos-core-*.pkg.tar.zst' -print -quit)"
 [[ -s "$PKG" ]] || { echo "novaos-core Arch package was not created" >&2; exit 21; }
 install -m 0644 "$PKG" "$OUT/"
