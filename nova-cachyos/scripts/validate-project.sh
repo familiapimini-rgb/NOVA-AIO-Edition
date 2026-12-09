@@ -48,5 +48,5 @@ grep -qx 'HideMode=2' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" ||
 [[ -s "$PROFILE/rootfs/usr/share/plank/themes/NOVA-Glass/dock.theme" ]] || fail "NOVA glass dock theme missing"
 
 grep -q '^installEFIFallback: false$' "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "installer must not overwrite the generic EFI fallback path"
-grep -Eq '^[[:space:]]*' '^GRUB_DISABLE_OS_PROBER: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "Windows OS prober must remain enabled"
-grep -Eq '^[[:space:]]*' '^GRUB_DISABLE_BOOTNEXT: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "EAC BootNext entry must remain available"
+grep -Eq '^[[:space:]]*GRUB_DISABLE_OS_PROBER: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "Windows OS prober must remain enabled"
+grep -Eq '^[[:space:]]*GRUB_DISABLE_BOOTNEXT: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "EAC BootNext entry must remain available"
