@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Wi-Fi Diagnostic
+GenericName=MediaTek MT7902 diagnostics
+Comment=Check driver, firmware, scan, association and DHCP
+Exec=/usr/bin/python /usr/lib/nova-aio/nova-wifi-diagnostic.py
+Icon=network-wireless
+Terminal=false
+Categories=System;Settings;Utility;

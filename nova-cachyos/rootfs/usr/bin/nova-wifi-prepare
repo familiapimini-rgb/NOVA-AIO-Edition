@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+mode="${1:---boot}"
+log(){ printf '[NOVA-WIFI] %s\n' "$*"; logger -t nova-wifi-prepare "$*" 2>/dev/null || true; }
+rfkill unblock wifi 2>/dev/null || true
+iw reg set CO 2>/dev/null || true
+modprobe mt7921e 2>/dev/null || true
+if [[ "$mode" == "--now" ]]; then
+  nmcli radio wifi on 2>/dev/null || true
+  nmcli device wifi rescan 2>/dev/null || true
+fi
+log "Radio preparada, región CO solicitada y módulo upstream mt7921e cargado si está disponible."
+log "No se fuerza reset PCI, descarga del driver ni sustitución de firmware."
