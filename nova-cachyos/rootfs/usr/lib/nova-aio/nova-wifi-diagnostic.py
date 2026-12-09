@@ -98,7 +98,7 @@ def collect():
                 "device", "wifi", "list", "--rescan", "yes"], 45)
     iwdev = run(["iw", "dev"])
     regdom = run(["iw", "reg", "get"])
-    interface_match = re.search(r"^\\s*Interface\\s+(\\S+)", iwdev, re.M)
+    interface_match = re.search(r"^\s*Interface\s+(\S+)", iwdev, re.M)
     interface = interface_match.group(1) if interface_match else ""
     link = run(["iw", "dev", interface, "link"]) if interface else "No Wi-Fi interface exists."
     ipinfo = run(["nmcli", "-g", "IP4.ADDRESS,IP6.ADDRESS", "device", "show", interface]) if interface else ""
@@ -109,10 +109,10 @@ def collect():
                  if line.strip() and "SSID" not in line and not set(line.strip()) <= set("-")]
     bound = "Kernel driver in use: mt7921e" in pci
     pci_seen = PCI_ID in pci.lower()
-    hard_block = bool(re.search(r"Hard blocked:\\s+yes", rfkill, re.I))
-    soft_block = bool(re.search(r"Soft blocked:\\s+yes", rfkill, re.I))
+    hard_block = bool(re.search(r"Hard blocked:\s+yes", rfkill, re.I))
+    soft_block = bool(re.search(r"Soft blocked:\s+yes", rfkill, re.I))
     connected = "connected to " in link.lower()
-    has_ip = bool(re.search(r"\\d+\\.\\d+\\.\\d+\\.\\d+", ipinfo))
+    has_ip = bool(re.search(r"\d+\.\d+\.\d+\.\d+", ipinfo))
     if hard_block:
         status = "Hardware/radio switch blocks Wi-Fi; software cannot override it."
     elif soft_block:
