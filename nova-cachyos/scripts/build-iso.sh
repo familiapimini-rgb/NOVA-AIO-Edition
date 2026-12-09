@@ -103,7 +103,8 @@ from pathlib import Path
 import re,sys
 p=Path(sys.argv[1])
 s=p.read_text()
-s=re.sub(r'\nmenuentry "NOVAOS LTS Kernel".*?\n}\n', '\n', s, flags=re.S)
+for title in ("NOVAOS LTS Kernel", "NOVAOS LTS Kernel (CLI)", "NOVAOS Legacy Hardware (GPU nomodeset)"):
+    s=re.sub(r'\nmenuentry "' + re.escape(title) + r'".*?\n}\n', '\n', s, flags=re.S)
 needle='menuentry "NOVAOS"'
 entry='''menuentry "NOVAOS EAC signed kernel" --class arch --class gnu-linux --class os --id 'novaos-eac' {
     set gfxpayload=keep
