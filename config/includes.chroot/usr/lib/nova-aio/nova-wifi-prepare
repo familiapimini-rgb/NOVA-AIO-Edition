@@ -7,6 +7,11 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
+echo "NOVA: asegurando el driver nativo mt7921e del kernel..."
+if ! modprobe mt7921e; then
+    echo "AVISO: no se pudo cargar mt7921e; revisa el kernel y el informe Wi-Fi."
+fi
+
 echo "NOVA: desbloqueando la radio Wi-Fi..."
 rfkill unblock wifi || true
 
