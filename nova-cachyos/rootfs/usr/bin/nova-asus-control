@@ -180,23 +180,21 @@ need_root(){
     exec pkexec /usr/bin/nova-asus-control "$@"
   fi
 }
-action="$1"
-[[ -n "$action" ]] || action=status
-shift || true
+if (( $# > 0 )); then action="$1"; shift; else action=status; fi
 case "$action" in
   status) status ;;
-  profile) profile_name="$1"; [[ -n "$profile_name" ]] || profile_name=balanced; need_root profile "$profile_name"; set_profile "$profile_name" ;;
+  profile) if (( $# > 0 )); then profile_name="$1"; else profile_name=balanced; fi; need_root profile "$profile_name"; set_profile "$profile_name" ;;
   gaming) need_root gaming; set_profile performance; apply_limits ;;
   cool) need_root cool; set_profile quiet ;;
   limits)
-    subaction="$1"
-    [[ -n "$subaction" ]] || subaction=apply
+    if (( $# > 0 )); then subaction="$1"; else subaction=apply; fi
     case "$subaction" in
       apply) need_root limits apply; apply_limits ;;
       restore) need_root limits restore; restore_limits ;;
       *) exit 2 ;;
     esac
     ;;
-  fans) fan_action="$1"; [[ -n "$fan_action" ]] || fan_action=status; case "$fan_action" in status) fan_status ;; auto) need_root fans auto; fan_auto ;; set) fan_percent="$2"; need_root fans set "$fan_percent"; fan_set "$fan_percent" ;; *) echo "Usage: nova-asus-control fans [status|auto|set 50..100]" >&2; exit 2 ;; esac ;;\n  restore) need_root restore; restore_limits; set_profile balanced ;;
+  fans) if (( $# > 0 )); then fan_action="$1"; else fan_action=status; fi; case "$fan_action" in status) fan_status ;; auto) need_root fans auto; fan_auto ;; set) if (( $# > 1 )); then fan_percent="$2"; else echo "Usage: nova-asus-control fans set 50..100" >&2; exit 2; fi; need_root fans set "$fan_percent"; fan_set "$fan_percent" ;; *) echo "Usage: nova-asus-control fans [status|auto|set 50..100]" >&2; exit 2 ;; esac ;;
+  restore) need_root restore; restore_limits; set_profile balanced ;;
   *) echo "Usage: nova-asus-control {status|profile|gaming|cool|limits [apply|restore]|restore}" >&2; exit 2 ;;
 esac
