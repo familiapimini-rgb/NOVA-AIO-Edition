@@ -1,5 +1,6 @@
 # NOVAOS minimalist desktop. Native CachyOS repositories + NOVA packages.
 base
+archiso
 linux-cachyos
 linux-cachyos-eac
 linux-firmware
