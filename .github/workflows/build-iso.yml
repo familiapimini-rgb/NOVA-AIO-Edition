@@ -42,7 +42,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           split -b 1024M -d -a 2 output/NOVAOS-CachyOS.iso output/NOVAOS-CachyOS.iso.part-
-          mapfile -t parts < <(printf '%s\\n' output/NOVAOS-CachyOS.iso.part-* | sort)
+          mapfile -t parts < <(find output -maxdepth 1 -type f -name 'NOVAOS-CachyOS.iso.part-*' -print | sort)
           [[ ${#parts[@]} -ge 2 ]] || { echo "Expected multiple ISO parts" >&2; exit 41; }
           expected="$(awk 'NR==1 {print $1}' output/NOVAOS-CachyOS.iso.sha256)"
           actual="$(cat "${parts[@]}" | sha256sum | awk '{print $1}')"
