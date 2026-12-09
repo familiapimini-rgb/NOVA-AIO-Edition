@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Performance
+Exec=/usr/bin/nova-performance
+Icon=utilities-system-monitor
+Terminal=false

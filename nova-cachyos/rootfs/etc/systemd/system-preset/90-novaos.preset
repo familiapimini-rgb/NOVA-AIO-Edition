@@ -1,0 +1,5 @@
+enable NetworkManager.service
+enable lightdm.service
+enable power-profiles-daemon.service
+enable nova-wifi-prepare.service
+enable novaos-firstboot.service

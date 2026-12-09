@@ -1,0 +1,10 @@
+NAME="NOVAOS"
+PRETTY_NAME="NOVAOS Rolling (CachyOS base)"
+ID=cachyos
+ID_LIKE="arch"
+BUILD_ID=rolling
+ANSI_COLOR="38;2;116;183;255"
+HOME_URL="https://github.com/familiapimini-rgb/NOVA-AIO-Edition"
+DOCUMENTATION_URL="https://github.com/familiapimini-rgb/NOVA-AIO-Edition"
+SUPPORT_URL="https://github.com/familiapimini-rgb/NOVA-AIO-Edition/issues"
+BUG_REPORT_URL="https://github.com/familiapimini-rgb/NOVA-AIO-Edition/issues"
