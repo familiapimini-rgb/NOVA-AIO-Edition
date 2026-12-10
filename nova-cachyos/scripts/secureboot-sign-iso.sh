@@ -127,8 +127,9 @@ EOF_INSTALLED_GRUB
 
 SBAT_CSV="/usr/share/grub/sbat.csv"
 [[ -s "$SBAT_CSV" ]] || { echo "Arch GRUB package does not provide its SBAT metadata: $SBAT_CSV" >&2; exit 22; }
+GRUB_MODULES="all_video boot btrfs cat chain configfile echo efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label shim_lock sleep squash4 test true xfs"
 grub-mkstandalone -O x86_64-efi \
-  --modules="part_gpt part_msdos fat ext2 btrfs xfs ntfs search search_fs_file search_fs_uuid configfile normal linux gzio shim_lock" \
+  --modules="$GRUB_MODULES" \
   --sbat "$SBAT_CSV" \
   -o "$PATCH/grub-installed-unsigned.efi" \
   "boot/grub/grub.cfg=$PATCH/grub-installed.cfg" >/dev/null
