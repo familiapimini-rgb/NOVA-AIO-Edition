@@ -106,4 +106,10 @@ grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$
 grep -q "hide-mode 'auto'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide preference missing"
 grep -q "gsettings set.*theme 'NOVA-Glass'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
 
+# NOVA's custom installer is the sole writer of the shim-based EFI boot chain.
+! grep -Eq '^[[:space:]]*-[[:space:]]*bootloader[[:space:]]*
+ "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares must not create an unsigned duplicate GRUB NVRAM entry"
+grep -Eq '^[[:space:]]*-[[:space:]]*shellprocess@secureboot-install[[:space:]]*
+ "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares must run the NOVA Secure Boot installer"
+
 echo "NOVAOS Secure Boot + CachyOS static validation: PASS"
