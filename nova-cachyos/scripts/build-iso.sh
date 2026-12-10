@@ -9,6 +9,7 @@ WORK=/tmp/novaos-archiso-work
 REPO=/tmp/novaos-build-repo
 CACHY_COMMIT=03b8f5ea37907f2cd9b1752d83e1d26b5358684f
 mkdir -p "$OUT"
+find "$OUT" -maxdepth 1 -type f -delete
 rm -rf "$UPSTREAM" "$WORK" "$REPO" /tmp/novaos-iso-check
 export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
@@ -204,7 +205,7 @@ for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
   [[ "$actual" == "$expected" && "$size" == "$expected_size" ]] || { echo "MT7902 firmware hash/size mismatch: $f" >&2; exit 28; }
 done
 
-for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/bin/nova-eac-setup   usr/share/applications/nova-eac-setup.desktop   etc/skel/.config/plank/dock1/settings   usr/bin/gsettings usr/bin/dconf   usr/share/plank/themes/NOVA-Glass/dock.theme   usr/lib/nova-aio/nova-wifi-diagnostic.py   usr/lib/nova-aio/novaos-update-manager.py usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
+for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/bin/nova-memory-config usr/bin/nova-memory-guard   usr/bin/nova-hardware-assistant usr/bin/nova-fortnite usr/bin/nova-eac-setup usr/bin/nova-eac-check   usr/share/applications/nova-eac-setup.desktop usr/share/applications/nova-hardware-assistant.desktop   usr/share/applications/nova-fortnite.desktop   usr/lib/nova-aio/nova-wifi-diagnostic.py usr/lib/nova-aio/novaos-update-manager.py   usr/lib/nova-aio/nova-hardware-assistant.py   usr/lib/systemd/system/nova-memory-guard.service usr/lib/systemd/system/nova-asus-control-apply.service   etc/novaos-memory.conf etc/default/nova-asus-control   etc/skel/Desktop/NOVA-Hardware.desktop etc/skel/Desktop/NOVA-Fortnite.desktop   etc/skel/.config/plank/dock1/settings usr/bin/gsettings usr/bin/dconf   usr/share/plank/themes/NOVA-Glass/dock.theme usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
   [[ -e "$ROOTFS/$required" ]] || { echo "ISO missing NOVA component: $required" >&2; exit 29; }
 done
 grep -q 'file:///usr/share/novaos/repo' "$ROOTFS/etc/pacman.conf" || { echo "Live pacman config lacks local NOVA repository" >&2; exit 30; }
@@ -231,7 +232,11 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
   echo "mt7921e module and PCI alias 14c3:7902: PASS"
   echo "MT7902 patch MCU SHA-256/size: PASS"
   echo "MT7902 RAM code SHA-256/size: PASS"
-  echo "NetworkManager, iw and NOVA diagnostic apps: PASS"
+  echo "NetworkManager, iw and NOVA MT7902 diagnostic apps: PASS"
+  echo "NOVA automatic memory guard + editable PSI thresholds: PASS"
+  echo "NOVA RAPL PL1/PL2 manager + documented Intel DPTF TCC offset control: PASS (hardware interface requires runtime confirmation)"
+  echo "NOVA BIOS/driver diagnostics and official ASUS X1502VA guidance: PASS"
+  echo "NOVA Fortnite/EAC assistant + official cachyos-settings >= 1.4.5: PASS (game launch not run)"
   echo "NOVA core package: $(basename "$PKG_OUT")"
   echo "ISO bytes: $ISO_BYTES"
   echo "ISO SHA-256: $(sha256sum "$ISO" | awk '{print $1}')"
