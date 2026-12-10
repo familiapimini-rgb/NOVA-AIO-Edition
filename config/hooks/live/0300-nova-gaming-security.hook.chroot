@@ -68,17 +68,24 @@ if ! command -v sbverify >/dev/null 2>&1; then
   echo "ERROR: falta sbverify de sbsigntool." >&2
   exit 1
 fi
-SIGNED_KERNEL=0
-for KERNEL_IMAGE in /boot/vmlinuz-*; do
-  if [ -s "$KERNEL_IMAGE" ] && sbverify --list "$KERNEL_IMAGE" >/dev/null 2>&1; then
-    SIGNED_KERNEL=1
-    break
-  fi
-done
-if [ "$SIGNED_KERNEL" -ne 1 ]; then
-  echo "ERROR: no se encontró un kernel PE firmado verificable." >&2
+KERNEL_IMAGE="/boot/vmlinuz-$KERNEL_RELEASE"
+if [ ! -s "$KERNEL_IMAGE" ] || ! sbverify --list "$KERNEL_IMAGE" >/dev/null 2>&1; then
+  echo "ERROR: el kernel de arranque más reciente no tiene una firma PE verificable: $KERNEL_IMAGE." >&2
   exit 1
 fi
+echo "OK: kernel de arranque firmado: $KERNEL_IMAGE."
+
+# La ISO Live usa la cadena estándar aceptada por firmware con claves Microsoft:
+# Microsoft-signed shim -> Debian-signed GRUB -> Debian-signed kernel.
+SHIM_EFI="/usr/lib/shim/shimx64.efi.signed"
+GRUB_EFI="/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed"
+for signed_efi in "$SHIM_EFI" "$GRUB_EFI"; do
+  if [ ! -s "$signed_efi" ] || ! sbverify --list "$signed_efi" >/dev/null 2>&1; then
+    echo "ERROR: falta un binario EFI firmado/verificable de la cadena Secure Boot: $signed_efi." >&2
+    exit 1
+  fi
+  echo "OK: firma EFI verificable: $signed_efi."
+done
 
 # Comprueba que el kernel instalado contiene el ID PCI de MediaTek MT7902.
 KERNEL_PACKAGE_VERSION="$(dpkg-query -W -f='${Version}' linux-image-amd64 2>/dev/null || true)"
