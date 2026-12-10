@@ -1,0 +1,180 @@
+name: Build NOVAOS CachyOS Secure Boot ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [novaos-cachyos-sb-mok-v7]
+    paths:
+      - 'nova-cachyos/**'
+      - '.github/workflows/build-cachyos-secureboot.yml'
+
+concurrency:
+  group: novaos-cachyos-secureboot-v7-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-secureboot:
+    name: Build CachyOS + Microsoft shim + NOVA MOK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout NOVAOS
+        uses: actions/checkout@v4
+
+      - name: Verify the CachyOS Secure Boot source profile
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash -n nova-cachyos/scripts/build-iso.sh
+          bash -n nova-cachyos/scripts/secureboot-sign-iso.sh
+          bash -n nova-cachyos/scripts/validate-project.sh
+          bash -n nova-cachyos/rootfs/usr/bin/nova-secureboot-install
+          bash -n nova-cachyos/rootfs/usr/bin/nova-secureboot-sign-kernel
+          grep -qx 'linux-cachyos' nova-cachyos/packages.x86_64
+          grep -qx 'linux-firmware-mediatek' nova-cachyos/packages.x86_64
+          grep -q '14c3:7902' nova-cachyos/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py
+          grep -q 'shim_lock' nova-cachyos/scripts/secureboot-sign-iso.sh
+          grep -q 'UEFI CA 2023' nova-cachyos/scripts/secureboot-sign-iso.sh
+          echo "CachyOS + MT7902 + Secure Boot source checks: PASS"
+
+      - name: Build CachyOS NOVAOS image and MOK-signed UEFI boot chain
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run --privileged --rm --platform linux/amd64 \
+            -e NOVA_PKGREL="${GITHUB_RUN_NUMBER}" \
+            -e NOVA_RUN_ID="${GITHUB_RUN_ID}" \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            archlinux:base-devel \
+            bash -Eeuo pipefail /workspace/nova-cachyos/scripts/build-iso.sh
+
+      - name: Split and independently verify the Secure Boot ISO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cd output
+          ISO="NOVAOS-CachyOS.iso"
+          [[ -s "$ISO" ]] || { echo "CachyOS Secure Boot ISO is missing." >&2; exit 40; }
+          [[ -s "NOVAOS-CachyOS.iso.sha256" ]] || { echo "ISO checksum is missing." >&2; exit 41; }
+          [[ -s "NOVAOS-CachyOS-MOK.cer" ]] || { echo "Public MOK certificate is missing." >&2; exit 42; }
+          [[ -s "NOVAOS-CachyOS-MOK-VERIFICATION.txt" ]] || { echo "Secure Boot signature report is missing." >&2; exit 43; }
+          [[ -s "BUILD-VERIFICATION.txt" ]] || { echo "Build verification report is missing." >&2; exit 44; }
+
+          sha256sum --check "NOVAOS-CachyOS.iso.sha256"
+          bytes="$(stat -c '%s' "$ISO")"
+          (( bytes <= 3500000000 )) || { echo "ISO exceeds the Kingston 4 GB capacity limit: $bytes bytes" >&2; exit 45; }
+
+          rm -f NOVAOS-CachyOS.iso.part-*
+          split -b 1024M -d -a 2 "$ISO" NOVAOS-CachyOS.iso.part-
+          mapfile -t parts < <(find . -maxdepth 1 -type f -name 'NOVAOS-CachyOS.iso.part-*' -print | sort)
+          (( ${#parts[@]} >= 1 )) || { echo "No ISO download parts were generated." >&2; exit 46; }
+          actual="$(cat "${parts[@]}" | sha256sum | awk '{print $1}')"
+          expected="$(awk 'NR==1 {print $1}' "NOVAOS-CachyOS.iso.sha256")"
+          [[ "$actual" == "$expected" ]] || { echo "ISO part reconstruction SHA-256 mismatch." >&2; exit 47; }
+          sha256sum NOVAOS-CachyOS.iso.part-* > NOVAOS-CachyOS.parts.sha256
+
+          {
+            echo "NOVAOS CachyOS Secure Boot — ISO reconstruction"
+            echo
+            echo "Download every NOVAOS-CachyOS.iso.part-* file into the same folder."
+            echo
+            echo "Windows CMD:"
+            printf 'copy /b '
+            printf '%s+' "${parts[@]#./}" | sed 's/+$//'
+            echo ' NOVAOS-CachyOS.iso'
+            echo
+            echo "Linux:"
+            echo "cat NOVAOS-CachyOS.iso.part-* > NOVAOS-CachyOS.iso"
+            echo
+            echo "Expected SHA-256: $expected"
+            echo "Reassembled SHA-256: $actual"
+            echo "ISO size: $bytes bytes"
+          } > RECONSTRUIR-ISO.txt
+
+          cat > SECUREBOOT-INSTRUCTIONS.txt <<'EOF'
+          NOVAOS CachyOS — Secure Boot
+
+          Secure Boot remains enabled. Do not turn it off.
+
+          USB / Live first boot:
+          1. Rebuild the ISO from all NOVAOS-CachyOS.iso.part-* files and verify its SHA-256.
+          2. Write the ISO to the Kingston using Rufus in DD Image mode.
+          3. Use the firmware boot menu and choose UEFI: Kingston (not Legacy/CSM).
+          4. The first boot opens shim's blue MokManager because the NOVA public key is not enrolled yet.
+          5. Choose Enroll key from disk > ARCHISO_EFI > MOK.cer, confirm, then reboot.
+          6. Choose UEFI: Kingston again. Secure Boot remains enabled.
+
+          Install to the internal SSD:
+          1. Do not convert the Windows SSD to MBR and do not format/delete its EFI System Partition.
+          2. Use manual partitioning if preserving Windows; select the existing EFI System Partition as /boot/efi without formatting.
+          3. Calamares installs NOVAOS and adds a separate NOVAOS Secure Boot firmware entry.
+          4. The installer creates a per-install signing key, queues its public certificate and signs the installed CachyOS kernel.
+          5. On the first SSD boot, MokManager asks to enroll the local NOVAOS certificate.
+             Select Enroll MOK > Continue > Yes, enter NOVA-MOK-2026, then Reboot.
+          6. Secure Boot remains enabled. Future regular linux-cachyos updates are signed by NOVAOS after enrollment.
+             The special linux-cachyos-eac kernel is not re-signed by NOVAOS.
+
+          Windows:
+          - Windows Boot Manager and the generic EFI fallback file are preserved.
+          - Shim-lock GRUB does not chainload the Windows EFI loader; choose Windows Boot Manager from the firmware boot menu.
+
+          Important limitations:
+          - The BIOS/Legacy Syslinux path is retained for compatibility, but Secure Boot applies only to UEFI.
+          - MT7902 driver, PCI ID and firmware are statically checked in the image. Actual Wi-Fi scan, WPA authentication and DHCP must still be tested on the VivoBook.
+          - CI cannot test this ASUS firmware or certify Fortnite/Epic EAC. No EAC/Fortnite compatibility claim is made.
+          EOF
+
+          {
+            echo "NOVAOS CachyOS Secure Boot release"
+            echo "CachyOS base: PASS"
+            echo "MT7902 driver and firmware static verification: PASS (see BUILD-VERIFICATION.txt)"
+            echo "UEFI Microsoft shim + NOVA MOK signing report: PASS (see NOVAOS-CachyOS-MOK-VERIFICATION.txt)"
+            echo "Legacy BIOS + UEFI hybrid medium: preserved from ArchISO"
+            echo "ISO bytes: $bytes"
+            echo "ISO SHA-256: $actual"
+            echo "MOK private key shipped: NO"
+            echo "Physical ASUS VivoBook Secure Boot boot test: NOT RUN"
+            echo "Physical MT7902 association/DHCP test: NOT RUN"
+            echo "Epic EAC certification: NOT CLAIMED"
+          } > RELEASE-VERIFICATION.txt
+
+      - name: Upload verified ISO parts and signing certificate
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVAOS-CachyOS-SecureBoot-${{ github.run_number }}
+          path: |
+            output/NOVAOS-CachyOS.iso.part-*
+            output/NOVAOS-CachyOS.iso.sha256
+            output/NOVAOS-CachyOS.parts.sha256
+            output/NOVAOS-CachyOS-MOK.cer
+            output/NOVAOS-CachyOS-MOK-VERIFICATION.txt
+            output/BUILD-VERIFICATION.txt
+            output/RECONSTRUIR-ISO.txt
+            output/SECUREBOOT-INSTRUCTIONS.txt
+            output/RELEASE-VERIFICATION.txt
+            output/novaos-core-*.pkg.tar.zst
+            output/novaos-core-*.pkg.tar.zst.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Secure Boot release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: novaos-cachyos-sb-mok-${{ github.run_id }}-${{ github.run_attempt }}
+          name: NOVAOS CachyOS Secure Boot build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            output/NOVAOS-CachyOS.iso.part-*
+            output/NOVAOS-CachyOS.iso.sha256
+            output/NOVAOS-CachyOS.parts.sha256
+            output/NOVAOS-CachyOS-MOK.cer
+            output/NOVAOS-CachyOS-MOK-VERIFICATION.txt
+            output/BUILD-VERIFICATION.txt
+            output/RECONSTRUIR-ISO.txt
+            output/SECUREBOOT-INSTRUCTIONS.txt
+            output/RELEASE-VERIFICATION.txt
