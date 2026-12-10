@@ -135,20 +135,58 @@ SBAT_CSV="/usr/share/grub/sbat.csv"
 # GRUB's shim_lock verifier is linked into the EFI core image; it is not a
 # standalone shim_lock.mod. Keep the default verifier enabled by NOT passing
 # --disable-shim-lock and never list shim_lock as an external module.
-LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial sleep tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
+LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efidisk efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial sleep test tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
+GRUB_MODULES="all_video boot btrfs cat chain configfile echo efidisk efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio halt iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep squash4 test true xfs"
+
+# GRUB 2.16's default standalone image installs every module, including the
+# native nvme driver. Keep the EFI firmware Block I/O path and omit nvme.mod:
+# this avoids known GRUB 2.16 native-NVMe read issues on some Samsung OEM SSDs.
+# Match the CSV's GRUB global SBAT generation to the level compiled into the
+# installed grub-mkstandalone binary, instead of shipping a stale generation.
+SBAT_PROBE="$PATCH/grub-sbat-probe.efi"
+SBAT_PROBE_LOG="$PATCH/grub-sbat-probe.log"
+grub-mkstandalone -O x86_64-efi \
+  --modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
+  --install-modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
+  --compress=no --core-compress=none --sbat "$SBAT_CSV" \
+  -o "$SBAT_PROBE" "boot/grub/grub.cfg=$EMBED_CFG" > /dev/null 2>"$SBAT_PROBE_LOG"
+SBAT_BUILD_LEVEL="$(sed -nE 's/.*build-time Global SBAT level ([0-9]+).*/\\1/p' "$SBAT_PROBE_LOG" | tail -n 1)"
+if [[ -n "$SBAT_BUILD_LEVEL" ]]; then
+  awk -F, -v level="$SBAT_BUILD_LEVEL" 'BEGIN { OFS="," } $1 == "grub" { $2=level; found=1 } { print } END { if (!found) exit 1 }' \
+    "$SBAT_CSV" > "$PATCH/grub-sbat.csv"
+else
+  cp "$SBAT_CSV" "$PATCH/grub-sbat.csv"
+  SBAT_BUILD_LEVEL="$(awk -F, '$1 == "grub" { print $2; exit }' "$PATCH/grub-sbat.csv")"
+fi
+[[ -n "$SBAT_BUILD_LEVEL" ]] || { echo "Could not determine the GRUB SBAT generation." >&2; exit 22; }
+grep -qE "^grub,\${SBAT_BUILD_LEVEL}," "$PATCH/grub-sbat.csv" || {
+  echo "GRUB SBAT CSV does not match the build-time global generation." >&2
+  exit 22
+}
+rm -f "$SBAT_PROBE" "$SBAT_PROBE_LOG"
+
 grub-mkstandalone -O x86_64-efi \
   --modules="$LIVE_GRUB_MODULES" \
+  --install-modules="$LIVE_GRUB_MODULES" \
   --compress=no \
   --core-compress=none \
   --locales="en@quot" \
   --themes="" \
-  --sbat "$SBAT_CSV" \
+  --sbat "$PATCH/grub-sbat.csv" \
   -o "$PATCH/grub-live-unsigned.efi" \
   "boot/grub/grub.cfg=$EMBED_CFG" >/dev/null
-objdump -j .sbat -s "$PATCH/grub-live-unsigned.efi" >/dev/null 2>&1 || {
+objdump -j .sbat -s "$PATCH/grub-live-unsigned.efi" > "$PATCH/live-sbat.txt" 2>&1 || {
   echo "Rebuilt Live GRUB lacks an SBAT section." >&2
   exit 23
 }
+grep -q "grub,$SBAT_BUILD_LEVEL," "$PATCH/live-sbat.txt" || {
+  echo "Live GRUB SBAT generation does not match the build-time level." >&2
+  exit 23
+}
+if strings "$PATCH/grub-live-unsigned.efi" | grep -q 'nvme\.mod'; then
+  echo "Live GRUB unexpectedly contains the native NVMe module." >&2
+  exit 26
+fi
 grep -q 'NOVAOS-SHIM-LOCK-REQUIRED' "$EMBED_CFG" || {
   echo "Live GRUB does not enforce the runtime shim_lock gate." >&2
   exit 25
@@ -201,23 +239,31 @@ sleep 8
 reboot
 EOF_INSTALLED_GRUB
 
-GRUB_MODULES="all_video boot btrfs cat chain configfile echo efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep squash4 test true xfs"
 grub-mkstandalone -O x86_64-efi \
   --modules="$GRUB_MODULES" \
+  --install-modules="$GRUB_MODULES" \
   --compress=no \
   --core-compress=none \
-  --sbat "$SBAT_CSV" \
+  --sbat "$PATCH/grub-sbat.csv" \
   -o "$PATCH/grub-installed-unsigned.efi" \
   "boot/grub/grub.cfg=$PATCH/grub-installed.cfg" >/dev/null
 grep -q 'NOVAOS-SHIM-LOCK-REQUIRED' "$PATCH/grub-installed.cfg" || {
   echo "Installed GRUB does not enforce the runtime shim_lock gate." >&2
   exit 25
 }
-sbsign --key "$PATCH/NOVAOS-MOK.key" --cert "$PATCH/NOVAOS-MOK.crt" \
-  --output "$PATCH/grub-installed.efi" "$PATCH/grub-installed-unsigned.efi" >/dev/null
-sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$PATCH/grub-installed.efi" >/dev/null
+objdump -j .sbat -s "$PATCH/grub-installed-unsigned.efi" > "$PATCH/installed-sbat.txt" 2>&1 || {
+  echo "Installed GRUB template lacks an SBAT section." >&2
+  exit 24
+}
+grep -q "grub,$SBAT_BUILD_LEVEL," "$PATCH/installed-sbat.txt" || {
+  echo "Installed GRUB template SBAT generation is incorrect." >&2
+  exit 24
+}
+if strings "$PATCH/grub-installed-unsigned.efi" | grep -q 'nvme\.mod'; then
+  echo "Installed GRUB unexpectedly contains the native NVMe module." >&2
+  exit 26
+fi
 objdump -j .sbat -s "$PATCH/grubx64.efi" >/dev/null 2>&1 || { echo "Live GRUB lacks required SBAT section." >&2; exit 23; }
-objdump -j .sbat -s "$PATCH/grub-installed.efi" >/dev/null 2>&1 || { echo "Installed GRUB lacks required SBAT section." >&2; exit 24; }
 
 echo "Patching the FAT UEFI image: Microsoft shim -> MOK-signed GRUB -> MOK-signed kernel."
 mmd -i "$UEFI_IMG" ::/EFI 2>/dev/null || true
@@ -241,7 +287,7 @@ REPACK_ARGS=(
   -map "$PATCH/grubx64.efi" /EFI/BOOT/grubx64.efi
   -map "$MOK_MANAGER" /EFI/BOOT/mmx64.efi
   -map "$PATCH/MOK.cer" /MOK.cer
-  -map "$PATCH/grub-installed.efi" /EFI/NOVAOS/grubx64.efi
+  -map "$PATCH/grub-installed-unsigned.efi" /EFI/NOVAOS/grub-installed-unsigned.efi
   -map "$PATCH/vmlinuz-linux-cachyos" /arch/boot/x86_64/vmlinuz-linux-cachyos
   -append_partition all revoke -
   -boot_image any replay
@@ -261,7 +307,7 @@ VERIFY_ARGS=(
   -extract /EFI/BOOT/BOOTx64.EFI "$VERIFY/shim.efi"
   -extract /EFI/BOOT/grubx64.efi "$VERIFY/grub.efi"
   -extract /EFI/BOOT/mmx64.efi "$VERIFY/mmx64.efi"
-  -extract /EFI/NOVAOS/grubx64.efi "$VERIFY/grub-installed.efi"
+  -extract /EFI/NOVAOS/grub-installed-unsigned.efi "$VERIFY/grub-installed-unsigned.efi"
   -extract /arch/boot/x86_64/vmlinuz-linux-cachyos "$VERIFY/kernel.efi"
   -extract /MOK.cer "$VERIFY/iso-MOK.cer"
 )
@@ -270,13 +316,25 @@ for binary in shim.efi mmx64.efi; do
   [[ -s "$VERIFY/$binary" ]] || { echo "Missing signed ISO file: $binary" >&2; exit 17; }
   sbverify --list "$VERIFY/$binary" >/dev/null || { echo "Invalid vendor signature: $binary" >&2; exit 18; }
 done
-for binary in grub.efi grub-installed.efi kernel.efi; do
+for binary in grub.efi kernel.efi; do
   [[ -s "$VERIFY/$binary" ]] || { echo "Missing MOK-signed ISO file: $binary" >&2; exit 17; }
   sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$VERIFY/$binary" >/dev/null || {
     echo "ISO file is not signed by the release MOK: $binary" >&2
     exit 18
   }
 done
+[[ -s "$VERIFY/grub-installed-unsigned.efi" ]] || {
+  echo "Installed GRUB template is missing from the ISO." >&2
+  exit 17
+}
+cmp -s "$VERIFY/grub-installed-unsigned.efi" "$PATCH/grub-installed-unsigned.efi" || {
+  echo "Installed GRUB template changed during ISO repacking." >&2
+  exit 24
+}
+objdump -j .sbat -s "$VERIFY/grub-installed-unsigned.efi" >/dev/null 2>&1 || {
+  echo "Installed GRUB template in the ISO lacks SBAT metadata." >&2
+  exit 24
+}
 cmp -s "$VERIFY/iso-MOK.cer" "$PATCH/MOK.cer" || {
   echo "MOK certificate in the ISO root does not match the signing key." >&2
   exit 21
@@ -305,7 +363,8 @@ install -m 0644 "$PATCH/MOK.cer" "$MOK_OUTPUT"
   echo "Debian-signed MokManager: PASS"
   echo "NOVA MOK-signed Live GRUB verified against exact release certificate: PASS"
   echo "NOVA MOK-signed CachyOS kernel verified against exact release certificate: PASS"
-  echo "NOVA MOK-signed installed-system GRUB verified against exact release certificate: PASS"
+  echo "NOVA installed-system GRUB template with shim_lock and SBAT: PASS"
+  echo "Installed GRUB will be signed once with the per-install MOK by Calamares: PASS (installer source validation)"
   echo "EFI FAT image shim/GRUB/MokManager signatures: PASS"
   echo "MOK-signed CachyOS kernel in ISO 9660: PASS"
   echo "MOK.cer included in EFI FAT image and ISO: PASS"
