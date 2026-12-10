@@ -8,50 +8,28 @@ WORK="${2:?Missing work directory}"
 MOK_OUTPUT="${3:?Missing MOK certificate output path}"
 DEB_ROOT="$WORK/debian-shim"
 PATCH="$WORK/secureboot-patch"
-PACKAGES_XZ="$WORK/debian-trixie-Packages.xz"
 mkdir -p "$DEB_ROOT" "$PATCH" "$(dirname "$MOK_OUTPUT")"
 
-for cmd in curl xz awk ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump find strings; do
+for cmd in curl ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump find; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing Secure Boot build tool: $cmd" >&2; exit 10; }
 done
 [[ -s "$ISO" ]] || { echo "Input ISO does not exist: $ISO" >&2; exit 11; }
 
-echo "Fetching the official Debian Trixie package index for Microsoft-signed shim and MokManager."
+# Pin the current Debian 13 signed EFI packages and their exact SHA-256 values.
+# These are small signed boot components only; the OS, kernel and Wi-Fi remain CachyOS.
+SHIM_FILENAME='shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb'
+SHIM_SHA256='3c802fa303c0e6bf126adee74028d1042e3120360d159c2c05181dc9b2f61005'
+HELPERS_FILENAME='shim-helpers-amd64-signed_1+16.1+2~deb13u1_amd64.deb'
+HELPERS_SHA256='7e950d75d5a40ecc0a99f727452ce35780b47a04d9a2cc3b1ff7c2bb316c033e'
+
+SHIM_DEB="$WORK/$SHIM_FILENAME"
+HELPERS_DEB="$WORK/$HELPERS_FILENAME"
 curl -fL --retry 3 --connect-timeout 20 \
-  https://deb.debian.org/debian/dists/trixie/main/binary-amd64/Packages.xz \
-  -o "$PACKAGES_XZ"
-
-package_field() {
-  local package="$1" field="$2"
-  xz -dc "$PACKAGES_XZ" | awk -v wanted="$package" -v field="$field" '
-    BEGIN { RS=""; FS="\n" }
-    {
-      name=""; arch=""; value=""
-      for (i=1; i<=NF; i++) {
-        if ($i ~ /^Package: /) { name=substr($i,10) }
-        else if ($i ~ /^Architecture: /) { arch=substr($i,14) }
-        else if (index($i, field ": ") == 1) { value=substr($i, length(field)+3) }
-      }
-      if (name == wanted && arch == "amd64" && value != "") { print value; exit }
-    }'
-}
-
-download_deb() {
-  local package="$1" target="$2" filename expected
-  filename="$(package_field "$package" Filename)"
-  expected="$(package_field "$package" SHA256)"
-  [[ -n "$filename" && "$expected" =~ ^[0-9a-f]{64}$ ]] || {
-    echo "Could not resolve package metadata for $package from Debian Trixie." >&2
-    exit 12
-  }
-  curl -fL --retry 3 --connect-timeout 20 "https://deb.debian.org/debian/$filename" -o "$target"
-  printf '%s  %s\n' "$expected" "$target" | sha256sum --check -
-}
-
-SHIM_DEB="$WORK/shim-signed.deb"
-HELPERS_DEB="$WORK/shim-helpers-amd64-signed.deb"
-download_deb shim-signed "$SHIM_DEB"
-download_deb shim-helpers-amd64-signed "$HELPERS_DEB"
+  "https://deb.debian.org/debian/pool/main/s/shim-signed/$SHIM_FILENAME" -o "$SHIM_DEB"
+printf '%s  %s\n' "$SHIM_SHA256" "$SHIM_DEB" | sha256sum --check -
+curl -fL --retry 3 --connect-timeout 20 \
+  "https://deb.debian.org/debian/pool/main/s/shim-helpers-amd64-signed/$HELPERS_FILENAME" -o "$HELPERS_DEB"
+printf '%s  %s\n' "$HELPERS_SHA256" "$HELPERS_DEB" | sha256sum --check -
 
 mkdir -p "$DEB_ROOT/shim" "$DEB_ROOT/helpers"
 ar p "$SHIM_DEB" data.tar.xz | tar -xJ -C "$DEB_ROOT/shim"
