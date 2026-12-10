@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Called by Calamares in the Live host after its GRUB install step.
+# It installs a shim -> signed GRUB -> signed CachyOS kernel chain on the target ESP.
+set -Eeuo pipefail
+
+TARGET_ROOT="${1:?Target root mount point is required}"
+TARGET_ROOT="${TARGET_ROOT%/}"
+[[ -n "$TARGET_ROOT" && "$TARGET_ROOT" != "/" && -d "$TARGET_ROOT/usr" ]] || {
+  echo "NOVA Secure Boot: invalid target root: $TARGET_ROOT" >&2
+  exit 2
+}
+
+if [[ ! -d /sys/firmware/efi ]]; then
+  echo "NOVA Secure Boot: the installer was booted in Legacy BIOS mode; keeping the BIOS bootloader." 
+  exit 0
+fi
+
+if ! mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled'; then
+  echo "NOVA Secure Boot: firmware Secure Boot is not active; keeping the standard bootloader."
+  exit 0
+fi
+
+if ! mountpoint -q /sys/firmware/efi/efivars; then
+  mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+fi
+[[ -d /sys/firmware/efi/efivars ]] || {
+  echo "NOVA Secure Boot: EFI variables are not accessible; refusing to install an unbootable Secure Boot setup." >&2
+  exit 3
+}
+
+ISO_ROOT=/run/archiso/bootmnt
+SHIM_SOURCE="$ISO_ROOT/EFI/BOOT/shimx64.efi"
+MM_SOURCE="$ISO_ROOT/EFI/BOOT/mmx64.efi"
+GRUB_SOURCE="$ISO_ROOT/EFI/NOVAOS/grubx64.efi"
+KERNEL_SOURCE="$ISO_ROOT/arch/boot/x86_64/vmlinuz-linux-cachyos"
+MOK_SOURCE="$ISO_ROOT/MOK.cer"
+for source in "$SHIM_SOURCE" "$MM_SOURCE" "$GRUB_SOURCE" "$KERNEL_SOURCE" "$MOK_SOURCE"; do
+  [[ -s "$source" ]] || {
+    echo "NOVA Secure Boot: missing signed asset on Live media: $source" >&2
+    exit 4
+  }
+done
+
+# Pick the EFI System Partition mounted by Calamares beneath the target root.
+ESP_MOUNT=""
+ESP_DEVICE=""
+while read -r mount_target mount_source mount_type; do
+  [[ "$mount_type" == "vfat" ]] || continue
+  case "$mount_target" in
+    "$TARGET_ROOT"/*)
+      if (( ${#mount_target} > ${#ESP_MOUNT} )); then
+        ESP_MOUNT="$mount_target"
+        ESP_DEVICE="$mount_source"
+      fi
+      ;;
+  esac
+done < <(findmnt -rn -o TARGET,SOURCE,FSTYPE)
+
+[[ -n "$ESP_MOUNT" && -n "$ESP_DEVICE" ]] || {
+  echo "NOVA Secure Boot: Calamares did not mount a FAT EFI System Partition below $TARGET_ROOT." >&2
+  exit 5
+}
+
+KVER="$(uname -r)"
+if [[ ! -d "$TARGET_ROOT/usr/lib/modules/$KVER" && ! -d "$TARGET_ROOT/lib/modules/$KVER" ]]; then
+  echo "NOVA Secure Boot: installed system does not contain modules for Live kernel $KVER." >&2
+  echo "The CachyOS kernel changed during installation; refusing to copy a mismatched signed kernel." >&2
+  exit 6
+fi
+
+TARGET_KERNEL="$TARGET_ROOT/boot/vmlinuz-linux-cachyos"
+[[ -s "$TARGET_KERNEL" ]] || {
+  echo "NOVA Secure Boot: installed CachyOS kernel was not found at $TARGET_KERNEL." >&2
+  exit 7
+}
+sbverify --list "$KERNEL_SOURCE" >/dev/null
+sbverify --list "$GRUB_SOURCE" >/dev/null
+sbverify --list "$SHIM_SOURCE" >/dev/null
+
+# Preserve an original copy for recovery, then install the exact signed kernel
+# whose module tree and initramfs version were just installed by Calamares.
+install -d -m 0700 "$TARGET_ROOT/etc/secureboot"
+if [[ ! -s "$TARGET_ROOT/boot/vmlinuz-novaos-unsigned-backup" ]]; then
+  cp -a "$TARGET_KERNEL" "$TARGET_ROOT/boot/vmlinuz-novaos-unsigned-backup"
+fi
+install -m 0644 "$KERNEL_SOURCE" "$TARGET_KERNEL"
+install -m 0644 "$MOK_SOURCE" "$TARGET_ROOT/etc/secureboot/NOVAOS-Live-MOK.cer"
+
+ESP_NOVA="$ESP_MOUNT/EFI/NOVAOS"
+install -d -m 0755 "$ESP_NOVA"
+install -m 0644 "$SHIM_SOURCE" "$ESP_NOVA/shimx64.efi"
+install -m 0644 "$MM_SOURCE" "$ESP_NOVA/mmx64.efi"
+install -m 0644 "$GRUB_SOURCE" "$ESP_NOVA/grubx64.efi"
+
+# The Live MOK was enrolled in MokManager before NOVAOS could boot.
+# If a user bypassed that step, queue the same public certificate now.
+if ! mokutil --test-key "$TARGET_ROOT/etc/secureboot/NOVAOS-Live-MOK.cer" >/dev/null 2>&1; then
+  HASH="$(mokutil --generate-hash=NOVAMOK 2>/dev/null | grep -oE '\$6\$[^[:space:]]+' | tail -n 1 || true)"
+  [[ "$HASH" == \$6\$* ]] || {
+    echo "NOVA Secure Boot: could not create the MokManager enrollment password hash." >&2
+    exit 8
+  }
+  printf '%s\n' "$HASH" > "$TARGET_ROOT/etc/secureboot/mok-password.hash"
+  chmod 0600 "$TARGET_ROOT/etc/secureboot/mok-password.hash"
+  mokutil --import "$TARGET_ROOT/etc/secureboot/NOVAOS-Live-MOK.cer" \
+    --hash-file "$TARGET_ROOT/etc/secureboot/mok-password.hash"
+fi
+
+# Create a dedicated NVRAM entry pointing to shim. The Windows Boot Manager
+# and the generic EFI fallback path are left untouched.
+PARENT="$(lsblk -ndo PKNAME "$ESP_DEVICE" | head -n 1)"
+PARTNO="$(lsblk -ndo PARTN "$ESP_DEVICE" | head -n 1)"
+[[ -n "$PARENT" && -n "$PARTNO" ]] || {
+  echo "NOVA Secure Boot: cannot identify the ESP's parent disk/partition." >&2
+  exit 9
+}
+DISK="/dev/$PARENT"
+efibootmgr --create --disk "$DISK" --part "$PARTNO" \
+  --label "NOVAOS Secure Boot" --loader '\EFI\NOVAOS\shimx64.efi'
+
+cat > "$TARGET_ROOT/etc/secureboot/README.txt" <<'EOF'
+NOVAOS Secure Boot
+==================
+
+The installed UEFI path is Microsoft-trusted shim -> NOVAOS MOK-signed GRUB
+-> NOVAOS MOK-signed CachyOS kernel.
+
+The Live USB's MOK certificate was enrolled before Calamares could start.
+Secure Boot stays enabled. The Windows Boot Manager entry and Microsoft EFI
+fallback file were not overwritten.
+
+On the first installed-system boot, NOVAOS creates a persistent local signing
+key for future CachyOS kernel updates. The next reboot may show MokManager.
+Choose "Enroll MOK", confirm, and enter the temporary enrollment password:
+
+NOVAMOK
+
+This password is only for approving the local signing certificate. It is not
+the Windows password, NOVAOS user password, or firmware password.
+EOF
+
+echo "NOVA Secure Boot: installed shim, MOK-signed GRUB and matching CachyOS kernel."
+echo "NOVA Secure Boot: created a separate NOVAOS NVRAM entry; Windows boot entry preserved."
