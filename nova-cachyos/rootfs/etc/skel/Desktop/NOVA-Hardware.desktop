@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA BIOS & Drivers
+Comment=BIOS, firmware, unbound devices and Wi-Fi assistant
+Exec=/usr/bin/nova-hardware-assistant
+Icon=computer
+Terminal=false
+Categories=Settings;System;
