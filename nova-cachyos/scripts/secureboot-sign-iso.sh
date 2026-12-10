@@ -6,7 +6,6 @@ set -Eeuo pipefail
 ISO="${1:?Usage: secureboot-sign-iso.sh ISO WORKDIR MOK_CERT_OUTPUT}"
 WORK="${2:?Missing work directory}"
 MOK_OUTPUT="${3:?Missing MOK certificate output path}"
-ARCHISO_WORK_ROOT="${4:-$(dirname "$WORK")}"
 DEB_ROOT="$WORK/debian-shim"
 PATCH="$WORK/secureboot-patch"
 mkdir -p "$DEB_ROOT" "$PATCH" "$(dirname "$MOK_OUTPUT")"
@@ -66,13 +65,26 @@ mapfile -t EFI_IMAGES < <(find "$PATCH" -maxdepth 1 -type f -iname 'eltorito_img
 }
 UEFI_IMG="${EFI_IMAGES[0]}"
 
-# ArchISO upstream deliberately builds GRUB with --disable-shim-lock.
-# Rebuild the Live GRUB from ArchISO's own generated embedded config, but keep
-# shim_lock enabled so GRUB verifies the signed CachyOS kernel.
-[[ -d "$ARCHISO_WORK_ROOT" ]] || { echo "ArchISO work root does not exist: $ARCHISO_WORK_ROOT" >&2; exit 15; }
-EMBED_CFG="$(find "$ARCHISO_WORK_ROOT" -type f -name 'grub-embed.cfg' -print -quit)"
+# mkarchiso embeds its effective (placeholder-expanded) GRUB config in the ISO.
+# This pinned ArchISO revision does not leave an intermediate grub-embed.cfg file.
+# Extract the actual config from the freshly-built ISO instead of guessing a work path.
+EMBED_CFG="$PATCH/grub-embed.cfg"
+xorriso -osirrox on -indev "$ISO" \\
+  -extract /boot/grub/grub.cfg "$EMBED_CFG" >/dev/null
 [[ -s "$EMBED_CFG" ]] || {
-  echo "ArchISO-generated grub-embed.cfg was not found under $ARCHISO_WORK_ROOT." >&2
+  echo "The built ISO does not contain /boot/grub/grub.cfg." >&2
+  exit 15
+}
+if grep -Eq '%(INSTALL_DIR|ARCH|ARCHISO_UUID)%' "$EMBED_CFG"; then
+  echo "The extracted GRUB config still contains unresolved ArchISO placeholders." >&2
+  exit 15
+fi
+grep -Eq 'linux[[:space:]]+/arch/boot/x86_64/vmlinuz-linux-cachyos([[:space:]]|$)' "$EMBED_CFG" || {
+  echo "The extracted GRUB config does not point to the included CachyOS kernel." >&2
+  exit 15
+}
+grep -Eq 'initrd[[:space:]]+/arch/boot/x86_64/initramfs-linux-cachyos.img' "$EMBED_CFG" || {
+  echo "The extracted GRUB config does not point to the included CachyOS initramfs." >&2
   exit 15
 }
 xorriso -osirrox on -indev "$ISO" \
