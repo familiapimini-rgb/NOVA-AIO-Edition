@@ -75,14 +75,36 @@ mapfile -t EFI_IMAGES < <(find "$PATCH" -maxdepth 1 -type f -iname 'eltorito_img
 }
 UEFI_IMG="${EFI_IMAGES[0]}"
 
-xorriso -osirrox on -indev "$ISO" \
-  -extract /EFI/BOOT/BOOTx64.EFI "$PATCH/grub-live-unsigned.efi" \
-  -extract /arch/boot/x86_64/vmlinuz-linux-cachyos "$PATCH/vmlinuz-linux-cachyos-unsigned"
-[[ -s "$PATCH/grub-live-unsigned.efi" && -s "$PATCH/vmlinuz-linux-cachyos-unsigned" ]] || {
-  echo "ArchISO GRUB or CachyOS kernel was not found at the expected path." >&2
+# ArchISO upstream deliberately builds GRUB with --disable-shim-lock.
+# Rebuild the Live GRUB from ArchISO's own generated embedded config, but keep
+# shim_lock enabled so GRUB verifies the signed CachyOS kernel.
+EMBED_CFG="$(find "$WORK" -type f -name 'grub-embed.cfg' -print -quit)"
+[[ -s "$EMBED_CFG" ]] || {
+  echo "ArchISO-generated grub-embed.cfg was not found in $WORK." >&2
   exit 15
 }
-chmod u+w "$PATCH/grub-live-unsigned.efi" "$PATCH/vmlinuz-linux-cachyos-unsigned"
+xorriso -osirrox on -indev "$ISO" \
+  -extract /arch/boot/x86_64/vmlinuz-linux-cachyos "$PATCH/vmlinuz-linux-cachyos-unsigned"
+[[ -s "$PATCH/vmlinuz-linux-cachyos-unsigned" ]] || {
+  echo "CachyOS kernel was not found at the expected ISO path." >&2
+  exit 15
+}
+chmod u+w "$PATCH/vmlinuz-linux-cachyos-unsigned"
+
+SBAT_CSV="/usr/share/grub/sbat.csv"
+[[ -s "$SBAT_CSV" ]] || { echo "Arch GRUB package does not provide its SBAT metadata: $SBAT_CSV" >&2; exit 22; }
+LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial shim_lock sleep tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
+grub-mkstandalone -O x86_64-efi \
+  --modules="$LIVE_GRUB_MODULES" \
+  --locales="en@quot" \
+  --themes="" \
+  --sbat "$SBAT_CSV" \
+  -o "$PATCH/grub-live-unsigned.efi" \
+  "boot/grub/grub.cfg=$EMBED_CFG" >/dev/null
+objdump -j .sbat -s "$PATCH/grub-live-unsigned.efi" >/dev/null 2>&1 || {
+  echo "Rebuilt Live GRUB lacks an SBAT section." >&2
+  exit 23
+}
 
 echo "Creating an ephemeral build-only MOK key. Only the public certificate is shipped."
 openssl req -new -x509 -newkey rsa:2048 -sha256 -nodes -days 3650 \
@@ -125,8 +147,6 @@ sleep 8
 reboot
 EOF_INSTALLED_GRUB
 
-SBAT_CSV="/usr/share/grub/sbat.csv"
-[[ -s "$SBAT_CSV" ]] || { echo "Arch GRUB package does not provide its SBAT metadata: $SBAT_CSV" >&2; exit 22; }
 GRUB_MODULES="all_video boot btrfs cat chain configfile echo efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label shim_lock sleep squash4 test true xfs"
 grub-mkstandalone -O x86_64-efi \
   --modules="$GRUB_MODULES" \
