@@ -172,27 +172,55 @@ fan_set(){
   done
   if (( found == 0 )); then warn "No writable PWM controller with RPM feedback exists on this system."; return 1; fi
 }
-find_tcc_offset(){
-  local path
+find_tcc_control(){
+  local path device type
+  # Preferred Intel DPTF interface documented by the kernel.
   for path in /sys/bus/pci/devices/*/tcc_offset_degree_celsius; do
     [[ -r "$path" ]] && { printf '%s\n' "$path"; return 0; }
   done
+  # Fallback: upstream intel_tcc_cooling driver exposes a thermal cooling device.
+  if command -v modprobe >/dev/null 2>&1; then
+    modprobe intel_tcc_cooling 2>/dev/null || true
+  fi
+  for device in /sys/class/thermal/cooling_device*; do
+    [[ -r "$device/type" && -r "$device/cur_state" ]] || continue
+    type="$(cat "$device/type" 2>/dev/null || true)"
+    [[ "$type" == "TCC Offset" ]] && { printf '%s\n' "$device/cur_state"; return 0; }
+  done
   return 1
 }
+tcc_control_max(){
+  local path="$1" device
+  if [[ "$(basename "$path")" == "cur_state" ]]; then
+    device="$(dirname "$path")"
+    cat "$device/max_state"
+  else
+    echo 40
+  fi
+}
+write_tcc_offset(){
+  local offset="$1" path max
+  path="$(find_tcc_control || true)"
+  [[ -n "$path" ]] || { warn "No writable Intel TCC offset interface: DPTF sysfs and intel_tcc_cooling are unavailable or firmware-locked."; return 1; }
+  [[ -w "$path" ]] || { warn "TCC offset interface is read-only. Nothing was changed."; return 1; }
+  max="$(tcc_control_max "$path" 2>/dev/null || echo 0)"
+  [[ "$max" =~ ^[0-9]+$ ]] || { warn "Could not read the TCC driver's maximum offset."; return 1; }
+  (( offset <= max )) || { warn "Requested offset $offset °C exceeds this CPU driver's maximum $max °C."; return 2; }
+  printf '%s\n' "$offset" > "$path" || { warn "Kernel/firmware rejected the TCC offset."; return 1; }
+  [[ "$(cat "$path")" == "$offset" ]] || { warn "TCC offset readback did not match the requested value."; return 1; }
+  msg "TCC control: $path"
+  msg "TCC offset applied/read back: $(cat "$path") °C (driver maximum $max °C)"
+  return 0
+}
 set_tcc_offset(){
-  local offset="$1" path
+  local offset="$1"
   [[ "$offset" =~ ^[0-9]+$ ]] || { warn "PROCHOT/TCC offset must be an integer in degrees Celsius."; return 2; }
   (( offset >= 0 && offset <= 40 )) || { warn "For NOVA safety, TCC offset is limited to 0–40 °C."; return 2; }
-  path="$(find_tcc_offset || true)"
-  [[ -n "$path" ]] || { warn "This kernel/firmware does not expose the documented Intel DPTF tcc_offset_degree_celsius control. Nothing was changed."; return 1; }
-  [[ -w "$path" ]] || { warn "TCC offset is read-only (possibly firmware-locked). Nothing was changed."; return 1; }
-  printf '%s\n' "$offset" > "$path" || { warn "Firmware/kernel rejected the TCC offset. Nothing was changed."; return 1; }
-  [[ "$(cat "$path")" == "$offset" ]] || { warn "TCC offset readback differs; requested value was not confirmed."; return 1; }
+  write_tcc_offset "$offset" || return $?
   PROCHOT_OFFSET_C="$offset"
   APPLY_TCC_OFFSET_ON_BOOT=1
   save_config
-  msg "TCC / PROCHOT activation offset readback: $(cat "$path") °C"
-  msg "This lowers the hardware throttle threshold by the configured offset; PROCHOT itself remains enabled."
+  msg "The hardware throttle threshold is lowered by the configured offset; PROCHOT itself remains enabled."
 }
 apply_saved(){
   if [[ "$APPLY_LIMITS_ON_BOOT" == 1 ]]; then
@@ -205,14 +233,10 @@ apply_saved(){
   fi
 }
 set_tcc_offset_runtime(){
-  local offset="$1" path
+  local offset="$1"
   [[ "$offset" =~ ^[0-9]+$ ]] || { warn "Invalid saved TCC offset."; return 2; }
   (( offset >= 0 && offset <= 40 )) || { warn "Saved TCC offset is outside 0–40 °C."; return 2; }
-  path="$(find_tcc_offset || true)"
-  [[ -n "$path" && -w "$path" ]] || { warn "TCC sysfs control unavailable or read-only."; return 1; }
-  printf '%s\n' "$offset" > "$path" || return 1
-  [[ "$(cat "$path")" == "$offset" ]] || return 1
-  msg "TCC offset applied/read back: $offset °C"
+  write_tcc_offset "$offset"
 }
 prochot_status(){
   local cpu first=1 path value name
@@ -226,13 +250,15 @@ prochot_status(){
       if (( first == 1 )); then msg "$(basename "$cpu"): $name=$value"; first=0; fi
     done
   done
-  local tcc_found=0
-  for path in /sys/bus/pci/devices/*/tcc_offset_degree_celsius; do
-    [[ -r "$path" ]] || continue
-    tcc_found=1
-    msg "TCC / PROCHOT offset $(dirname "$path"): $(cat "$path") °C$(if [[ -w "$path" ]]; then echo ' (writable via Intel DPTF sysfs)'; else echo ' (read-only / firmware-locked)'; fi)"
-  done
-  (( tcc_found == 1 )) || msg "TCC/PROCHOT offset: no documented writable DPTF sysfs interface exposed by this kernel/firmware."
+  local tcc_path tcc_max
+  tcc_path="$(find_tcc_control || true)"
+  if [[ -n "$tcc_path" ]]; then
+    tcc_max="$(tcc_control_max "$tcc_path" 2>/dev/null || echo unknown)"
+    msg "TCC / PROCHOT offset control: $tcc_path"
+    msg "Current offset: $(cat "$tcc_path") °C; maximum: $tcc_max °C; writable=$(if [[ -w "$tcc_path" ]]; then echo yes; else echo no; fi)"
+  else
+    msg "TCC/PROCHOT offset unavailable: DPTF sysfs missing and intel_tcc_cooling did not expose a programmable TCC device."
+  fi
   msg "Configured persistent TCC offset: $PROCHOT_OFFSET_C °C (apply-on-boot=$APPLY_TCC_OFFSET_ON_BOOT)."
   msg "NOVA never disables PROCHOT, raises its hardware trip point, or writes raw MSRs."
 }
