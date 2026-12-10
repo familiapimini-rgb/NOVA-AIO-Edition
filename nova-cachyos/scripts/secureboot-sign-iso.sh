@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Add a Microsoft-trusted shim + NOVA MOK-signed GRUB/kernel to the CachyOS ISO.
-# Build note: GRUB EFI modules are resolved from the generated Live image, not assumed on the host.
+# Build note: use the x86_64-efi modules shipped by the Arch GRUB 2.16 builder package.
 # Secure Boot remains enabled. The owner enrolls MOK.cer once in MokManager.
 set -Eeuo pipefail
 
@@ -145,34 +145,34 @@ SBAT_CSV="/usr/share/grub/sbat.csv"
 # GRUB's shim_lock verifier is linked into the EFI core image; it is not a
 # standalone shim_lock.mod. Keep the default verifier enabled by NOT passing
 # --disable-shim-lock and never list shim_lock as an external module.
-LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efidisk efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial sleep test tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
-GRUB_MODULES="all_video boot btrfs cat chain configfile echo efidisk efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio halt iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep squash4 test true xfs"
+LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile disk echo efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial sleep test tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
+GRUB_MODULES="all_video boot btrfs cat chain configfile disk echo efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio halt iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep squash4 test true xfs"
 
-# mkarchiso installs GRUB's platform modules inside the generated Live image.
-# The host builder may have grub-mkstandalone but not the x86_64-efi .mod files
-# in /usr/lib/grub. Reuse the exact modules shipped in this ISO instead of
-# relying on the host's optional platform-module directory.
+# Arch GRUB 2.16 ships the x86_64-efi modules in /usr/lib/grub/x86_64-efi.
+# It no longer ships efidisk.mod: EFI Block I/O is handled by GRUB's EFI core;
+# disk.mod is the current module. Never try to extract platform modules from ISO
+# 9660: mkarchiso embeds them into the FAT boot image and does not copy .mod files.
 GRUB_MODULE_DIR=""
 for candidate in \
   "$WORK/airootfs/usr/lib/grub/x86_64-efi" \
   "$WORK/iso/boot/grub/x86_64-efi" \
   "$WORK/grub/x86_64-efi" \
   "/usr/lib/grub/x86_64-efi"; do
-  if [[ -s "$candidate/efidisk.mod" ]]; then
+  if [[ -s "$candidate/disk.mod" ]]; then
     GRUB_MODULE_DIR="$candidate"
     break
   fi
 done
 if [[ -z "$GRUB_MODULE_DIR" ]]; then
-  GRUB_MODULE_DIR="$PATCH/grub-modules"
-  xorriso -osirrox on -indev "$ISO" -extract /boot/grub/x86_64-efi "$GRUB_MODULE_DIR" >/dev/null
+  GRUB_DISK_MODULE="$(find /usr/lib/grub "$WORK" -type f -path '*/x86_64-efi/disk.mod' -print -quit 2>/dev/null || true)"
+  [[ -n "$GRUB_DISK_MODULE" ]] && GRUB_MODULE_DIR="$(dirname "$GRUB_DISK_MODULE")"
 fi
-[[ -s "$GRUB_MODULE_DIR/efidisk.mod" ]] || {
-  echo "GRUB x86_64-efi module directory is missing efidisk.mod; searched the Live work tree and ISO /boot/grub/x86_64-efi." >&2
-  find "$WORK" "$PATCH" -type f -name 'efidisk.mod' -o -type d -path '*/x86_64-efi' >&2 || true
+[[ -s "$GRUB_MODULE_DIR/disk.mod" ]] || {
+  echo "GRUB x86_64-efi modules are missing: expected disk.mod under /usr/lib/grub or the build work tree." >&2
+  find /usr/lib/grub "$WORK" -type d -name x86_64-efi -print >&2 2>/dev/null || true
   exit 22
 }
-for module in fat iso9660 part_gpt part_msdos search search_fs_file; do
+for module in disk fat iso9660 part_gpt part_msdos search search_fs_file; do
   [[ -s "$GRUB_MODULE_DIR/$module.mod" ]] || {
     echo "Required GRUB EFI module is missing: $GRUB_MODULE_DIR/$module.mod" >&2
     exit 22
@@ -188,8 +188,8 @@ echo "Using GRUB x86_64-efi modules from: $GRUB_MODULE_DIR"
 SBAT_PROBE="$PATCH/grub-sbat-probe.efi"
 SBAT_PROBE_LOG="$PATCH/grub-sbat-probe.log"
 if ! grub-mkstandalone --directory="$GRUB_MODULE_DIR" -O x86_64-efi \
-  --modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
-  --install-modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
+  --modules="disk fat iso9660 part_gpt part_msdos search search_fs_file" \
+  --install-modules="disk fat iso9660 part_gpt part_msdos search search_fs_file" \
   --compress=no --core-compress=none --sbat "$SBAT_CSV" \
   -o "$SBAT_PROBE" "boot/grub/grub.cfg=$EMBED_CFG" >"$SBAT_PROBE_LOG" 2>&1; then
   echo "GRUB SBAT probe could not generate its test EFI image; full diagnostic follows:" >&2
