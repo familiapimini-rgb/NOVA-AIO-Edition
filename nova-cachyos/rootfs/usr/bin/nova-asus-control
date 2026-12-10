@@ -5,9 +5,9 @@ STATE_DIR=/var/lib/nova-asus-control
 ORIGINALS=$STATE_DIR/rapl-original.tsv
 PL1_W=18
 PL2_W=30
-PROCHOT_OFFSET_C=0
-APPLY_LIMITS_ON_BOOT=0
-APPLY_TCC_OFFSET_ON_BOOT=0
+PROCHOT_OFFSET_C=40
+APPLY_LIMITS_ON_BOOT=1
+APPLY_TCC_OFFSET_ON_BOOT=1
 if [[ -r "$CONF" ]]; then . "$CONF"; fi
 
 msg(){ printf '%s\n' "$*"; }
@@ -303,9 +303,9 @@ case "$action" in
         PL2_W="$3"
         [[ "$PL1_W" =~ ^[0-9]+$ && "$PL2_W" =~ ^[0-9]+$ ]] || { warn "PL1/PL2 must be integer watts."; exit 2; }
         (( PL1_W > 0 && PL2_W >= PL1_W )) || { warn "PL2 must be at least PL1."; exit 2; }
+        apply_limits
         APPLY_LIMITS_ON_BOOT=1
         save_config
-        apply_limits
         ;;
       restore)
         need_root limits restore
