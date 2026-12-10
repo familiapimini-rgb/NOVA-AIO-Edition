@@ -11,7 +11,7 @@ PATCH="$WORK/secureboot-patch"
 PACKAGES_XZ="$WORK/debian-trixie-Packages.xz"
 mkdir -p "$DEB_ROOT" "$PATCH" "$(dirname "$MOK_OUTPUT")"
 
-for cmd in curl xz awk ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone; do
+for cmd in curl xz awk ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing Secure Boot build tool: $cmd" >&2; exit 10; }
 done
 [[ -s "$ISO" ]] || { echo "Input ISO does not exist: $ISO" >&2; exit 11; }
@@ -125,13 +125,18 @@ sleep 8
 reboot
 EOF_INSTALLED_GRUB
 
+SBAT_CSV="/usr/share/grub/sbat.csv"
+[[ -s "$SBAT_CSV" ]] || { echo "Arch GRUB package does not provide its SBAT metadata: $SBAT_CSV" >&2; exit 22; }
 grub-mkstandalone -O x86_64-efi \
   --modules="part_gpt part_msdos fat ext2 btrfs xfs ntfs search search_fs_file search_fs_uuid configfile normal linux gzio shim_lock" \
+  --sbat "$SBAT_CSV" \
   -o "$PATCH/grub-installed-unsigned.efi" \
   "boot/grub/grub.cfg=$PATCH/grub-installed.cfg" >/dev/null
 sbsign --key "$PATCH/NOVAOS-MOK.key" --cert "$PATCH/NOVAOS-MOK.crt" \
   --output "$PATCH/grub-installed.efi" "$PATCH/grub-installed-unsigned.efi" >/dev/null
 sbverify --list "$PATCH/grub-installed.efi" >/dev/null
+objdump -j .sbat -s "$PATCH/grubx64.efi" >/dev/null 2>&1 || { echo "Live GRUB lacks required SBAT section." >&2; exit 23; }
+objdump -j .sbat -s "$PATCH/grub-installed.efi" >/dev/null 2>&1 || { echo "Installed GRUB lacks required SBAT section." >&2; exit 24; }
 
 echo "Patching the FAT UEFI image: Microsoft shim -> MOK-signed GRUB -> MOK-signed kernel."
 mmd -i "$UEFI_IMG" ::/EFI 2>/dev/null || true
