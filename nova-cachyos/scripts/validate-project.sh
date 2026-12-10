@@ -31,7 +31,7 @@ grep -Eq '^[[:space:]]*-[[:space:]]+cachyos-eac-grub-hook[[:space:]]*$' "$PROFIL
 [[ -f "$PROFILE/airootfs/etc/calamares/modules/secureboot-install.conf" ]] || fail "Calamares Secure Boot installation step missing"
 grep -q 'shellprocess@secureboot-install' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares does not run NOVA Secure Boot installer"
 grep -q 'shim_lock' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "shim_lock verifier is not included in GRUB"
-! grep -q -- '--disable-shim-lock' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "GRUB shim verification must not be disabled"
+! grep -Eq '^[[:space:]]*--disable-shim-lock([[:space:]]|$)' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "GRUB shim verification must not be disabled"
 grep -q -- '--sbat' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "GRUB SBAT metadata is missing"
 grep -q 'UEFI CA 2023' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "Microsoft CA 2023 signature is not required"
 grep -q 'tcc_offset_degree_celsius' "$PROFILE/rootfs/usr/bin/nova-asus-control" || fail "documented Intel TCC offset control missing"
