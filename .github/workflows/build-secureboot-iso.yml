@@ -35,11 +35,15 @@ jobs:
           grep -Fq -- '--uefi-secure-boot enable' build.sh
           echo "Secure Boot profile declarations: PASS"
 
-      - name: Build Debian 13 Live ISO with Secure Boot enabled
+      - name: Build Debian 13 Live ISO with Secure Boot enabled (Debian Trixie container)
         shell: bash
         run: |
           set -Eeuo pipefail
-          sudo -E bash ./build.sh
+          docker run --privileged --rm --platform linux/amd64 \
+            -v "${GITHUB_WORKSPACE}:/workspace" \
+            -w /workspace \
+            debian:trixie-slim \
+            bash -Eeuo pipefail /workspace/build.sh
 
       - name: Rename, split and independently verify the ISO
         shell: bash
