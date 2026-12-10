@@ -1,31 +1,50 @@
-# NOVAOS 1.0 — Debian 13 con escritorio inspirado en macOS
+# NOVAOS · CachyOS Secure Boot
 
-NOVAOS es un sistema independiente basado en Debian 13 Trixie amd64, XFCE y Plank. Su presentación toma referencias visuales de macOS 27 Golden Gate usando temas y recursos originales NOVA. No es macOS ni instala componentes propietarios de Apple.
+NOVAOS es un sistema Linux independiente basado en CachyOS/Arch Linux, con un escritorio ligero y herramientas propias para hardware, rendimiento, memoria, Wi‑Fi y Secure Boot. No es macOS ni un producto oficial de CachyOS, Arch Linux, ASUS o Microsoft.
 
-## Escritorio
-- Barra superior NOVA con menú AppMenu/GTK compatible, bandeja, Wi-Fi, audio, reloj y memoria disponible.
-- Dock Plank horizontal, centrado, translúcido, con ampliación de iconos, rebote y ocultación inteligente.
-- NOVA Finder (Thunar), Launchpad, Terminal, Firefox, ajustes y centro de componentes.
-- WhiteSur, Inter, wallpaper NOVA original, LightDM y Plymouth con logo y animación propios.
-- Atajos Super+E Finder, Super+Enter Terminal, Super+Espacio Launchpad, Super+L bloqueo, Super+Q cerrar y Super+Shift+3/4 capturas.
+**Versión preliminar · Build 32**
 
-## NOVA Update
-Centro gráfico que muestra versiones NOVAOS, Debian y kernel, busca paquetes del sistema, kernel, firmware, Mesa y drivers, comprueba firmware compatible mediante fwupd y consulta la revisión de NOVAOS en GitHub.
+## Imagen publicada
 
-Un temporizador systemd ejecuta comprobaciones diarias. Las comprobaciones no instalan nada automáticamente: instalar paquetes, firmware o revisiones NOVAOS requiere autorización y confirmación. No se realiza una actualización UEFI en segundo plano.
+La compilación **NOVAOS CachyOS Secure Boot build 32** terminó correctamente en GitHub Actions y sus verificaciones de construcción y empaquetado pasaron.
 
-Como el repositorio de NOVAOS es privado, la búsqueda/actualización de su rama requiere un token Fine-grained de solo lectura (Contents: Read) guardado localmente en `/etc/novaos-updater-token` con permisos 0600. El token nunca se incluye en GitHub ni en la ISO.
+- [Abrir la versión y descargar los archivos](https://github.com/familiapimini-rgb/NOVA-AIO-Edition/releases/tag/novaos-cachyos-sb-mok-48643627366-1)
+- Tamaño de la ISO reconstruida: **1.932.525.568 bytes**
+- SHA-256: **059e092b322e73e734f77835e1bdf6a286b7223e00e1becc5cf129f08c3af717**
+- La ISO se distribuye en dos partes; no se almacena el binario de casi 2 GB dentro del repositorio.
+- La clave privada usada para firmar la imagen no se publica. El release incluye solamente el certificado público MOK.
 
-## Construcción de la ISO
-Abre GitHub Actions y ejecuta **Build NOVA AIO ISO**. El workflow prepara Python, valida scripts y estructura y compila una ISO híbrida BIOS/UEFI de Debian 13. El artefacto incluye ISO y SHA-256 solo cuando el build termina correctamente y la imagen queda por debajo de 3.500.000.000 bytes.
+Descarga ambas partes, el checksum y sigue [la guía de creación de USB e instalación](GRABAR_USB.md).
 
-## Instalación
-La guía completa de USB, arranque HP, prueba Live y Calamares está en [GRABAR_USB.md](GRABAR_USB.md). Haz copia de seguridad antes del particionado y prueba el hardware en Live.
+## Plataforma y escritorio
 
-## Instalar el escritorio en Debian existente
-    git pull --ff-only origin main
-    chmod +x install-nova-desktop.sh
-    sudo ./install-nova-desktop.sh
+- Base x86_64: CachyOS/Arch Linux, construida sobre un commit fijado del proyecto CachyOS Live ISO.
+- Escritorio ligero: Openbox, Tint2, Plank y Picom; LightDM como gestor de inicio de sesión.
+- Thunar como gestor de archivos; Firefox como navegador.
+- PipeWire/WirePlumber para audio.
+- Calamares para la instalación.
+- Kernel CachyOS regular y kernel especializado EAC distribuidos por CachyOS.
+- ZRAM zstd y herramientas NOVA para supervisar memoria y presión del sistema.
 
-## Límites
-El menú global depende de AppMenu en cada aplicación. XFCE/Plank no implementan Genie exacto de macOS. fwupd solo ofrece firmware soportado por el dispositivo y su catálogo. El acceso remoto NOVAOS requiere credenciales locales para el repositorio privado.
+## Secure Boot
+
+La cadena UEFI de la edición Live usa shim firmado por Microsoft, GRUB firmado con la MOK pública de NOVA y kernel CachyOS firmado con esa misma clave. En el primer arranque UEFI, shim puede abrir MokManager porque aún no reconoce la clave de NOVA; allí se enrola el certificado público del USB y se reinicia. Este procedimiento no requiere desactivar Secure Boot.
+
+Durante la instalación, Calamares conserva el cargador estándar para compatibilidad y después el hook NOVA prepara una cadena propia para el sistema instalado: genera una MOK local, firma el kernel regular y GRUB, y programa el enrolamiento de esa nueva MOK. En el siguiente arranque desde el SSD se confirma la segunda clave en MokManager.
+
+**No se debe formatear la partición EFI existente ni borrar Windows Boot Manager.** Consulta la guía antes de particionar. La ruta Secure Boot aplica a UEFI; el medio conserva compatibilidad Legacy BIOS mediante Syslinux, pero Legacy BIOS no ofrece Secure Boot.
+
+## Componentes NOVA incluidos
+
+- NOVA Finder, Launchpad/menú, ajustes y utilidades del escritorio.
+- NOVA ASUS Control para perfiles de energía y límites Intel RAPL cuando el kernel y el firmware los exponen.
+- Asistente de hardware y firmware; fwupd solo muestra actualizaciones compatibles que el dispositivo publique.
+- Diagnóstico y preparación del adaptador MediaTek MT7902 mediante el driver del kernel mt7921e y firmware MediaTek.
+- Supervisor de memoria con PSI y ZRAM; no fuerza limpiezas periódicas de caché.
+- Herramientas informativas de Fortnite/EAC y configuración de CachyOS.
+
+## Estado de pruebas
+
+El build verde demuestra que se creó la ISO, se comprobaron estáticamente los componentes y se verificaron las firmas y el checksum. **No sustituye una prueba física.** El arranque Secure Boot en el ASUS X1502VA, la conexión real del MT7902, la instalación con Windows preservado, el arranque del SSD y la ejecución de juegos/EAC aún deben probarse en el equipo. No se afirma certificación de Epic ni compatibilidad garantizada de Fortnite.
+
+Ver [estado detallado de construcción y pruebas](BUILD-AND-TEST-STATUS.md) y [arquitectura técnica](ARQUITECTURA-CACHYOS.md).

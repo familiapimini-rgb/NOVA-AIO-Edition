@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA BIOS & Drivers
+GenericName=Hardware, BIOS and driver assistant
+Comment=Inspect BIOS, firmware, missing driver bindings and MT7902 Wi-Fi
+Exec=/usr/bin/nova-hardware-assistant
+Icon=computer
+Terminal=false
+Categories=Settings;System;

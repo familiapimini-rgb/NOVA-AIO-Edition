@@ -1,0 +1,6 @@
+enable NetworkManager.service
+enable lightdm.service
+enable power-profiles-daemon.service
+enable nova-wifi-prepare.service
+enable novaos-firstboot.service
+enable nova-asus-control-apply.service

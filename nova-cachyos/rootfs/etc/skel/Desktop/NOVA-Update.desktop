@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Update
+Exec=/usr/bin/nova-update-manager
+Icon=system-software-update
+Terminal=false

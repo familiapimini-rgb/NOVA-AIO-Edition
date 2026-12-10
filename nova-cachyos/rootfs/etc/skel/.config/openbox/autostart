@@ -1,0 +1,25 @@
+#!/bin/sh
+# NOVAOS lightweight Openbox session
+xsetroot -solid "#0b1224" &
+feh --bg-fill /usr/share/backgrounds/nova/nova-wallpaper.svg >/dev/null 2>&1 &
+picom --backend xrender --vsync -b >/dev/null 2>&1 &
+tint2 >/dev/null 2>&1 &
+nm-applet --indicator >/dev/null 2>&1 &
+xfce4-power-manager --daemon >/dev/null 2>&1 &
+sleep 1
+# Plank stores dock preferences in GSettings/dconf, not in the legacy INI file.
+PLANK_SCHEMA='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
+if command -v gsettings >/dev/null 2>&1 && gsettings list-keys "$PLANK_SCHEMA" >/dev/null 2>&1; then
+  gsettings set "$PLANK_SCHEMA" hide-mode 'auto' >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" theme 'NOVA-Glass' >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" icon-size 44 >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" zoom-enabled true >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" zoom-percent 135 >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" position 'bottom' >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" alignment 'center' >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" hide-delay 0 >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" unhide-delay 0 >/dev/null 2>&1 || true
+fi
+plank >/dev/null 2>&1 &
+sleep 3
+/usr/bin/nova-startup-chime >/dev/null 2>&1 &

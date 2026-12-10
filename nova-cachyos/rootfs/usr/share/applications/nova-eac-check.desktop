@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA EAC Status
+GenericName=EAC Linux v2 diagnostic
+Comment=Inspect kernel, Secure Boot, TPM and IOMMU readiness
+Exec=lxterminal -e /usr/bin/nova-eac-check
+Icon=security-high
+Terminal=false
+Categories=System;Utility;

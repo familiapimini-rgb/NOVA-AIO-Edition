@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Performance
+GenericName=Intel CPU and iGPU performance
+Comment=Manage supported Turbo Boost and Intel GT frequency ceilings
+Exec=/usr/bin/python /usr/lib/nova-aio/nova-performance.py
+Icon=utilities-system-monitor
+Terminal=false
+Categories=Settings;System;

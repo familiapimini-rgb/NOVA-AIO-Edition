@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=About NOVAOS
+Comment=About NOVAOS
+Exec=/usr/bin/python /usr/lib/nova-aio/nova-about.py
+Icon=help-about
+Terminal=false
+Categories=System;

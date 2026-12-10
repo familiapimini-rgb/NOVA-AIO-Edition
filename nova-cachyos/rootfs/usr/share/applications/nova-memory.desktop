@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Memory
+GenericName=RAM and ZRAM monitor
+Comment=View RAM, ZRAM and Linux memory pressure
+Exec=/usr/bin/python /usr/lib/nova-aio/nova-memory.py
+Icon=utilities-system-monitor
+Terminal=false
+Categories=Settings;System;

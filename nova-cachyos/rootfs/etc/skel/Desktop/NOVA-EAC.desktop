@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA EAC Status
+Exec=lxterminal -e /usr/bin/nova-eac-check
+Icon=security-high
+Terminal=false

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Thermal & Power
+Exec=/usr/bin/python /usr/lib/nova-aio/nova-asus-control.py
+Icon=preferences-system-power
+Terminal=false

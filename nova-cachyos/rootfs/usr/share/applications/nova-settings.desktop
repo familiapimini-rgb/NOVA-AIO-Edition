@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Settings
+GenericName=NOVA system control center
+Comment=Open NOVA system and hardware tools
+Exec=/usr/bin/nova-settings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;

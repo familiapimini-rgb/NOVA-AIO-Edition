@@ -1,0 +1,28 @@
+---
+componentName: novaos
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 980px,620px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+  productName: NOVAOS
+  shortProductName: NOVAOS
+  version: "Rolling"
+  shortVersion: "Rolling"
+  versionedName: NOVAOS
+  shortVersionedName: NOVAOS
+  bootloaderEntryName: NOVAOS
+images:
+  productLogo: "logo.png"
+  productIcon: "icon.png"
+  productWelcome: "welcome.png"
+style:
+  SidebarBackground: "#101a2c"
+  SidebarText: "#edf5ff"
+  SidebarTextCurrent: "#101a2c"
+  SidebarBackgroundCurrent: "#8acfff"
+slideshow: "show.qml"
+slideshowAPI: 2

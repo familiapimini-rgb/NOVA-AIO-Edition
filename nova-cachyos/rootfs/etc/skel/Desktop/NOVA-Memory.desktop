@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Memory
+Exec=/usr/bin/nova-memory
+Icon=utilities-system-monitor
+Terminal=false
