@@ -205,28 +205,40 @@ mcopy -D oO -i "$UEFI_IMG" "$PATCH/MOK.cer" ::/MOK.cer
 
 REPACK="$WORK/NOVAOS-CachyOS-SecureBoot.iso"
 rm -f "$REPACK"
-xorriso -indev "$ISO" -outdev "$REPACK" \
-  -map "$SHIM" /EFI/BOOT/BOOTx64.EFI \
-  -map "$SHIM" /EFI/BOOT/shimx64.efi \
-  -map "$PATCH/grubx64.efi" /EFI/BOOT/grubx64.efi \
-  -map "$MOK_MANAGER" /EFI/BOOT/mmx64.efi \
-  -map "$PATCH/MOK.cer" /MOK.cer \
-  -map "$PATCH/grub-installed.efi" /EFI/NOVAOS/grubx64.efi \
-  -map "$PATCH/vmlinuz-linux-cachyos" /arch/boot/x86_64/vmlinuz-linux-cachyos \
-  -boot_image any replay \
-  -append_partition 2 0xef "$UEFI_IMG" >/dev/null
+# Use a Bash array so xorriso receives only actual arguments; no shell
+# continuation characters can leak into xorriso's command parser.
+REPACK_ARGS=(
+  -indev "$ISO"
+  -outdev "$REPACK"
+  -map "$SHIM" /EFI/BOOT/BOOTx64.EFI
+  -map "$SHIM" /EFI/BOOT/shimx64.efi
+  -map "$PATCH/grubx64.efi" /EFI/BOOT/grubx64.efi
+  -map "$MOK_MANAGER" /EFI/BOOT/mmx64.efi
+  -map "$PATCH/MOK.cer" /MOK.cer
+  -map "$PATCH/grub-installed.efi" /EFI/NOVAOS/grubx64.efi
+  -map "$PATCH/vmlinuz-linux-cachyos" /arch/boot/x86_64/vmlinuz-linux-cachyos
+  -append_partition all revoke -
+  -boot_image any replay
+  -append_partition 2 0xef "$UEFI_IMG"
+)
+printf 'Running xorriso with %s explicit arguments.\\n' "${#REPACK_ARGS[@]}"
+xorriso "${REPACK_ARGS[@]}" >/dev/null
 [[ -s "$REPACK" ]] || { echo "xorriso did not create the Secure Boot ISO." >&2; exit 16; }
 mv -f "$REPACK" "$ISO"
 
 echo "Verifying the signed EFI chain from the rebuilt ISO and its El Torito UEFI partition."
 VERIFY="$WORK/verify"
 mkdir -p "$VERIFY"
-xorriso -osirrox on -indev "$ISO" \
-  -extract /EFI/BOOT/BOOTx64.EFI "$VERIFY/shim.efi" \
-  -extract /EFI/BOOT/grubx64.efi "$VERIFY/grub.efi" \
-  -extract /EFI/BOOT/mmx64.efi "$VERIFY/mmx64.efi" \
-  -extract /EFI/NOVAOS/grubx64.efi "$VERIFY/grub-installed.efi" \
+VERIFY_ARGS=(
+  -osirrox on
+  -indev "$ISO"
+  -extract /EFI/BOOT/BOOTx64.EFI "$VERIFY/shim.efi"
+  -extract /EFI/BOOT/grubx64.efi "$VERIFY/grub.efi"
+  -extract /EFI/BOOT/mmx64.efi "$VERIFY/mmx64.efi"
+  -extract /EFI/NOVAOS/grubx64.efi "$VERIFY/grub-installed.efi"
   -extract /arch/boot/x86_64/vmlinuz-linux-cachyos "$VERIFY/kernel.efi"
+)
+xorriso "${VERIFY_ARGS[@]}" >/dev/null
 for binary in shim.efi grub.efi mmx64.efi grub-installed.efi kernel.efi; do
   [[ -s "$VERIFY/$binary" ]] || { echo "Missing signed ISO file: $binary" >&2; exit 17; }
   sbverify --list "$VERIFY/$binary" >/dev/null || { echo "Invalid PE signature: $binary" >&2; exit 18; }
