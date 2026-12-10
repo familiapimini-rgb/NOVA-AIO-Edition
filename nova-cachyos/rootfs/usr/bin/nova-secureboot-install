@@ -37,20 +37,36 @@ fi
 ISO_ROOT=/run/archiso/bootmnt
 SHIM_SOURCE="$ISO_ROOT/EFI/BOOT/shimx64.efi"
 MM_SOURCE="$ISO_ROOT/EFI/BOOT/mmx64.efi"
-GRUB_SOURCE="$ISO_ROOT/EFI/NOVAOS/grubx64.efi"
+LIVE_GRUB_SOURCE="$ISO_ROOT/EFI/BOOT/grubx64.efi"
+GRUB_SOURCE="$ISO_ROOT/EFI/NOVAOS/grub-installed-unsigned.efi"
 BUILD_MOK_SOURCE="$ISO_ROOT/MOK.cer"
-for source in "$SHIM_SOURCE" "$MM_SOURCE" "$GRUB_SOURCE" "$BUILD_MOK_SOURCE"; do
+for source in "$SHIM_SOURCE" "$MM_SOURCE" "$LIVE_GRUB_SOURCE" "$GRUB_SOURCE" "$BUILD_MOK_SOURCE"; do
   [[ -s "$source" ]] || {
-    echo "NOVA Secure Boot: missing signed asset on Live media: $source" >&2
+    echo "NOVA Secure Boot: missing boot asset on Live media: $source" >&2
     exit 5
   }
 done
-for signed_binary in "$SHIM_SOURCE" "$MM_SOURCE" "$GRUB_SOURCE"; do
+for signed_binary in "$SHIM_SOURCE" "$MM_SOURCE"; do
   sbverify --list "$signed_binary" >/dev/null || {
-    echo "NOVA Secure Boot: invalid EFI signature: $signed_binary" >&2
+    echo "NOVA Secure Boot: invalid vendor EFI signature: $signed_binary" >&2
     exit 6
   }
 done
+
+# Verify that the Live GRUB came from this USB's MOK and that the user enrolled it.
+LIVE_MOK_CERT="$(mktemp)"
+trap 'rm -f "$LIVE_MOK_CERT"' EXIT
+openssl x509 -inform DER -in "$BUILD_MOK_SOURCE" -out "$LIVE_MOK_CERT"
+sbverify --cert "$LIVE_MOK_CERT" "$LIVE_GRUB_SOURCE" >/dev/null || {
+  echo "NOVA Secure Boot: Live GRUB does not match the USB MOK certificate." >&2
+  exit 6
+}
+mokutil --test-key "$BUILD_MOK_SOURCE" >/dev/null 2>&1 || {
+  echo "NOVA Secure Boot: USB MOK is not enrolled; refusing installation." >&2
+  exit 6
+}
+rm -f "$LIVE_MOK_CERT"
+trap - EXIT
 
 # Find the FAT EFI System Partition mounted by Calamares below TARGET_ROOT.
 ESP_MOUNT=""
