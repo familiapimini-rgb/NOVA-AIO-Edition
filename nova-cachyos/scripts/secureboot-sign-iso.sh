@@ -11,7 +11,7 @@ DEB_ROOT="$WORK/debian-shim"
 PATCH="$WORK/secureboot-patch"
 mkdir -p "$DEB_ROOT" "$PATCH" "$(dirname "$MOK_OUTPUT")"
 
-for cmd in curl ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump find; do
+for cmd in curl ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump find strings; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing Secure Boot build tool: $cmd" >&2; exit 10; }
 done
 [[ -s "$ISO" ]] || { echo "Input ISO does not exist: $ISO" >&2; exit 11; }
@@ -85,9 +85,10 @@ chmod u+w "$PATCH/vmlinuz-linux-cachyos-unsigned"
 
 SBAT_CSV="/usr/share/grub/sbat.csv"
 [[ -s "$SBAT_CSV" ]] || { echo "Arch GRUB package does not provide its SBAT metadata: $SBAT_CSV" >&2; exit 22; }
-SHIM_LOCK_MOD="$(find /usr/lib/grub -type f -name shim_lock.mod -print -quit)"
-[[ -s "$SHIM_LOCK_MOD" ]] || { echo "Arch GRUB package lacks the shim_lock verifier module." >&2; exit 25; }
-LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial shim_lock sleep tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
+# GRUB's shim_lock verifier is linked into the EFI core image; it is not a
+# standalone shim_lock.mod. Keep the default verifier enabled by NOT passing
+# --disable-shim-lock and never list shim_lock as an external module.
+LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial sleep tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
 grub-mkstandalone -O x86_64-efi \
   --modules="$LIVE_GRUB_MODULES" \
   --locales="en@quot" \
@@ -98,6 +99,10 @@ grub-mkstandalone -O x86_64-efi \
 objdump -j .sbat -s "$PATCH/grub-live-unsigned.efi" >/dev/null 2>&1 || {
   echo "Rebuilt Live GRUB lacks an SBAT section." >&2
   exit 23
+}
+strings "$PATCH/grub-live-unsigned.efi" | grep -q 'shim_lock' || {
+  echo "Rebuilt Live GRUB lacks the built-in shim_lock verifier." >&2
+  exit 25
 }
 
 echo "Creating an ephemeral build-only MOK key. Only the public certificate is shipped."
@@ -141,12 +146,16 @@ sleep 8
 reboot
 EOF_INSTALLED_GRUB
 
-GRUB_MODULES="all_video boot btrfs cat chain configfile echo efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label shim_lock sleep squash4 test true xfs"
+GRUB_MODULES="all_video boot btrfs cat chain configfile echo efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep squash4 test true xfs"
 grub-mkstandalone -O x86_64-efi \
   --modules="$GRUB_MODULES" \
   --sbat "$SBAT_CSV" \
   -o "$PATCH/grub-installed-unsigned.efi" \
   "boot/grub/grub.cfg=$PATCH/grub-installed.cfg" >/dev/null
+strings "$PATCH/grub-installed-unsigned.efi" | grep -q 'shim_lock' || {
+  echo "Installed GRUB lacks the built-in shim_lock verifier." >&2
+  exit 25
+}
 sbsign --key "$PATCH/NOVAOS-MOK.key" --cert "$PATCH/NOVAOS-MOK.crt" \
   --output "$PATCH/grub-installed.efi" "$PATCH/grub-installed-unsigned.efi" >/dev/null
 sbverify --list "$PATCH/grub-installed.efi" >/dev/null
