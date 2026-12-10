@@ -51,6 +51,12 @@ jobs:
             -w /workspace \
             archlinux:base-devel \
             bash -Eeuo pipefail /workspace/nova-cachyos/scripts/build-iso.sh
+          # Docker runs as root and creates root-owned files in the bind-mounted
+          # workspace. Return output ownership to the Actions runner before
+          # splitting, checksumming and uploading release assets.
+          sudo chown -R "$(id -u):$(id -g)" output
+          test -r output/NOVAOS-CachyOS.iso
+          test -w output
 
       - name: Split and independently verify the Secure Boot ISO
         shell: bash
