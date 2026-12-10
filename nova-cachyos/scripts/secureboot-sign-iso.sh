@@ -20,7 +20,7 @@ DEB_ROOT="$WORK/debian-shim"
 PATCH="$WORK/secureboot-patch"
 mkdir -p "$DEB_ROOT" "$PATCH" "$(dirname "$MOK_OUTPUT")"
 
-for cmd in curl ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump find strings; do
+for cmd in curl ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump objcopy find strings; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing Secure Boot build tool: $cmd" >&2; exit 10; }
 done
 [[ -s "$ISO" ]] || { echo "Input ISO does not exist: $ISO" >&2; exit 11; }
@@ -221,12 +221,18 @@ grub-mkstandalone --directory="$GRUB_MODULE_DIR" -O x86_64-efi \
   --sbat "$PATCH/grub-sbat.csv" \
   -o "$PATCH/grub-live-unsigned.efi" \
   "boot/grub/grub.cfg=$EMBED_CFG" >/dev/null
-objdump -j .sbat -s "$PATCH/grub-live-unsigned.efi" > "$PATCH/live-sbat.txt" 2>&1 || {
-  echo "Rebuilt Live GRUB lacks an SBAT section." >&2
+LIVE_SBAT_CSV="$PATCH/live-sbat.csv"
+objcopy --dump-section ".sbat=$LIVE_SBAT_CSV" "$PATCH/grub-live-unsigned.efi" || {
+  echo "Could not extract the Live GRUB .sbat section." >&2
   exit 23
 }
-grep -q "grub,$SBAT_BUILD_LEVEL," "$PATCH/live-sbat.txt" || {
-  echo "Live GRUB SBAT generation does not match the build-time level." >&2
+[[ -s "$LIVE_SBAT_CSV" ]] || {
+  echo "Rebuilt Live GRUB has an empty .sbat section." >&2
+  exit 23
+}
+grep -aEq "^grub,${SBAT_BUILD_LEVEL}," "$LIVE_SBAT_CSV" || {
+  echo "Live GRUB SBAT generation does not match build-time level ${SBAT_BUILD_LEVEL}. Actual embedded SBAT follows:" >&2
+  cat "$LIVE_SBAT_CSV" >&2
   exit 23
 }
 if strings "$PATCH/grub-live-unsigned.efi" | grep -E 'nvme[.]mod' >/dev/null; then
@@ -297,12 +303,18 @@ grep -q 'NOVAOS-SHIM-LOCK-REQUIRED' "$PATCH/grub-installed.cfg" || {
   echo "Installed GRUB does not enforce the runtime shim_lock gate." >&2
   exit 25
 }
-objdump -j .sbat -s "$PATCH/grub-installed-unsigned.efi" > "$PATCH/installed-sbat.txt" 2>&1 || {
-  echo "Installed GRUB template lacks an SBAT section." >&2
+INSTALLED_SBAT_CSV="$PATCH/installed-sbat.csv"
+objcopy --dump-section ".sbat=$INSTALLED_SBAT_CSV" "$PATCH/grub-installed-unsigned.efi" || {
+  echo "Could not extract the installed GRUB .sbat section." >&2
   exit 24
 }
-grep -q "grub,$SBAT_BUILD_LEVEL," "$PATCH/installed-sbat.txt" || {
-  echo "Installed GRUB template SBAT generation is incorrect." >&2
+[[ -s "$INSTALLED_SBAT_CSV" ]] || {
+  echo "Installed GRUB template has an empty .sbat section." >&2
+  exit 24
+}
+grep -aEq "^grub,${SBAT_BUILD_LEVEL}," "$INSTALLED_SBAT_CSV" || {
+  echo "Installed GRUB template SBAT generation does not match build-time level ${SBAT_BUILD_LEVEL}. Actual embedded SBAT follows:" >&2
+  cat "$INSTALLED_SBAT_CSV" >&2
   exit 24
 }
 if strings "$PATCH/grub-installed-unsigned.efi" | grep -E 'nvme[.]mod' >/dev/null; then
