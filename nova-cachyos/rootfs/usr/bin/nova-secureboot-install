@@ -102,7 +102,7 @@ openssl x509 -in "$CERT" -outform DER -out "$DER"
 chmod 0600 "$KEY" "$CERT"
 chmod 0644 "$DER"
 
-HASH="$(mokutil --generate-hash=NOVAMOK 2>/dev/null | grep -oE '\$6\$[^[:space:]]+' | tail -n 1 || true)"
+HASH="$(mokutil --generate-hash=NOVA-MOK-2026 2>/dev/null | grep -oE '\$6\$[^[:space:]]+' | tail -n 1 || true)"
 [[ "$HASH" == \$6\$* ]] || {
   echo "NOVA Secure Boot: could not generate the one-time MokManager password hash." >&2
   exit 10
@@ -152,7 +152,7 @@ En el siguiente reinicio aparecerá el gestor azul MokManager:
 1. Selecciona "Enroll MOK".
 2. Selecciona "Continue".
 3. Confirma con "Yes".
-4. Escribe la contraseña temporal: NOVAMOK
+4. Escribe la contraseña temporal: NOVA-MOK-2026
 5. Selecciona "Reboot".
 
 Después del registro, NOVAOS arrancará desde el SSD con Secure Boot activo.
