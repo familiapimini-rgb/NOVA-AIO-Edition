@@ -47,6 +47,34 @@ cp "$PROFILE/profiledef.sh" "$ARCHISO/profiledef.sh"
 cp "$PROFILE/packages.x86_64" "$ARCHISO/packages.x86_64"
 # NOVA core files are installed by the signed Arch package; never pre-copy them into pacstrap root.
 cp -a "$PROFILE/airootfs/." "$ARCHISO/airootfs/"
+# This image boots from USB/ISO media, not network PXE. Upstream enables optional
+# PXE hooks whose helpers (ipconfig, nbd-client, nfsmount) are not in this image.
+# Keep the required USB live hooks and omit only the four network-boot hooks.
+MKINITCPIO_ARCHISO_CONF="$ARCHISO/airootfs/etc/mkinitcpio.conf.d/archiso.conf"
+[[ -s "$MKINITCPIO_ARCHISO_CONF" ]] || {
+  echo "CachyOS ArchISO mkinitcpio drop-in is missing: $MKINITCPIO_ARCHISO_CONF" >&2
+  exit 18
+}
+python - "$MKINITCPIO_ARCHISO_CONF" <<'PY'
+from pathlib import Path
+import re, sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+match = re.search(r"(?m)^HOOKS=\\(([^)]*)\\)", text)
+if not match:
+    raise SystemExit(f"HOOKS array not found in {path}")
+hooks = match.group(1).split()
+required = {"archiso", "archiso_loop_mnt"}
+if not required.issubset(hooks):
+    raise SystemExit(f"Required USB live hooks missing: {sorted(required - set(hooks))}")
+pxe = {"archiso_pxe_common", "archiso_pxe_nbd", "archiso_pxe_http", "archiso_pxe_nfs"}
+hooks = [hook for hook in hooks if hook not in pxe]
+replacement = "HOOKS=(" + " ".join(hooks) + ")"
+text = text[:match.start()] + replacement + text[match.end():]
+path.write_text(text)
+print("ArchISO USB initramfs hooks: PASS (PXE-only hooks removed)")
+PY
 # The pinned upstream profile ships a linux-lts preset, but NOVA only ships
 # CachyOS regular and EAC kernels. Remove that stale preset so mkinitcpio
 # never tries to build an initramfs for a kernel that is not installed.

@@ -6,6 +6,7 @@ set -Eeuo pipefail
 ISO="${1:?Usage: secureboot-sign-iso.sh ISO WORKDIR MOK_CERT_OUTPUT}"
 WORK="${2:?Missing work directory}"
 MOK_OUTPUT="${3:?Missing MOK certificate output path}"
+ARCHISO_WORK_ROOT="${4:-$(dirname "$WORK")}"
 DEB_ROOT="$WORK/debian-shim"
 PATCH="$WORK/secureboot-patch"
 mkdir -p "$DEB_ROOT" "$PATCH" "$(dirname "$MOK_OUTPUT")"
@@ -68,9 +69,10 @@ UEFI_IMG="${EFI_IMAGES[0]}"
 # ArchISO upstream deliberately builds GRUB with --disable-shim-lock.
 # Rebuild the Live GRUB from ArchISO's own generated embedded config, but keep
 # shim_lock enabled so GRUB verifies the signed CachyOS kernel.
-EMBED_CFG="$(find "$WORK" -type f -name 'grub-embed.cfg' -print -quit)"
+[[ -d "$ARCHISO_WORK_ROOT" ]] || { echo "ArchISO work root does not exist: $ARCHISO_WORK_ROOT" >&2; exit 15; }
+EMBED_CFG="$(find "$ARCHISO_WORK_ROOT" -type f -name 'grub-embed.cfg' -print -quit)"
 [[ -s "$EMBED_CFG" ]] || {
-  echo "ArchISO-generated grub-embed.cfg was not found in $WORK." >&2
+  echo "ArchISO-generated grub-embed.cfg was not found under $ARCHISO_WORK_ROOT." >&2
   exit 15
 }
 xorriso -osirrox on -indev "$ISO" \
