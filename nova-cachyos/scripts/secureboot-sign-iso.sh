@@ -150,7 +150,7 @@ grub-mkstandalone -O x86_64-efi \
   --install-modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
   --compress=no --core-compress=none --sbat "$SBAT_CSV" \
   -o "$SBAT_PROBE" "boot/grub/grub.cfg=$EMBED_CFG" > /dev/null 2>"$SBAT_PROBE_LOG"
-SBAT_BUILD_LEVEL="$(sed -nE 's/.*build-time Global SBAT level ([0-9]+).*/\\1/p' "$SBAT_PROBE_LOG" | tail -n 1)"
+SBAT_BUILD_LEVEL="$(sed -nE 's/.*build-time Global SBAT level ([0-9]+).*/\1/p' "$SBAT_PROBE_LOG" | tail -n 1)"
 if [[ -n "$SBAT_BUILD_LEVEL" ]]; then
   awk -F, -v level="$SBAT_BUILD_LEVEL" 'BEGIN { OFS="," } $1 == "grub" { $2=level; found=1 } { print } END { if (!found) exit 1 }' \
     "$SBAT_CSV" > "$PATCH/grub-sbat.csv"
@@ -159,7 +159,7 @@ else
   SBAT_BUILD_LEVEL="$(awk -F, '$1 == "grub" { print $2; exit }' "$PATCH/grub-sbat.csv")"
 fi
 [[ -n "$SBAT_BUILD_LEVEL" ]] || { echo "Could not determine the GRUB SBAT generation." >&2; exit 22; }
-grep -qE "^grub,\${SBAT_BUILD_LEVEL}," "$PATCH/grub-sbat.csv" || {
+grep -qE "^grub,${SBAT_BUILD_LEVEL}," "$PATCH/grub-sbat.csv" || {
   echo "GRUB SBAT CSV does not match the build-time global generation." >&2
   exit 22
 }
