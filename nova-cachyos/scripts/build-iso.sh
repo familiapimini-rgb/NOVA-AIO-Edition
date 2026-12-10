@@ -253,5 +253,15 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
   echo "ISO SHA-256: $(sha256sum "$ISO" | awk '{print $1}')"
   echo "Physical WLAN scan, WPA association and DHCP: NOT RUN (requires the ASUS VivoBook)"
 } | tee "$OUT/BUILD-VERIFICATION.txt"
+
+[[ -s "$OUT/NOVAOS-CachyOS-MOK-VERIFICATION.txt" ]] || {
+  echo "Secure Boot MOK signature verification report missing." >&2
+  exit 39
+}
+cat "$OUT/NOVAOS-CachyOS-MOK-VERIFICATION.txt" >> "$OUT/BUILD-VERIFICATION.txt"
+[[ -s "$OUT/NOVAOS-CachyOS-MOK.cer" ]] || {
+  echo "Public MOK certificate missing from output." >&2
+  exit 40
+}
 (cd "$OUT" && sha256sum --check NOVAOS-CachyOS.iso.sha256)
 echo "NOVAOS ISO packaging and static MT7902 verification completed."
