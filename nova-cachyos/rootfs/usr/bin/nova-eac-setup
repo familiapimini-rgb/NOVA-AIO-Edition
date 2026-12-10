@@ -7,33 +7,75 @@ if [[ -d /run/archiso ]]; then
   exit 1
 fi
 if ! command -v eac-setup >/dev/null 2>&1; then
-  echo "No se encontró eac-setup. Comprueba que cachyos-settings esté instalado y actualizado."
+  echo "No se encontro eac-setup. Actualiza cachyos-settings desde NOVA Update."
   read -r -p "Pulsa Enter para cerrar..."
   exit 1
 fi
+
+arg=""
+if [[ $# -gt 0 ]]; then arg="$1"; fi
+case "$arg" in
+  --status)
+    shift
+    if [[ "$EUID" -ne 0 ]]; then exec sudo /usr/bin/eac-status "$@"; fi
+    exec /usr/bin/eac-status "$@"
+    ;;
+  --boot)
+    shift
+    if [[ "$EUID" -ne 0 ]]; then exec sudo /usr/bin/eac-setup boot "$@"; fi
+    exec /usr/bin/eac-setup boot "$@"
+    ;;
+esac
+
 if [[ "$EUID" -ne 0 ]]; then
   cat <<'NOTICE'
-NOVAOS · Preparación oficial de Easy Anti-Cheat Linux v2
+NOVAOS · Secure Boot + Easy Anti-Cheat Linux v2 · ASUS VivoBook
 
-Se abrirá eac-setup, el asistente oficial de CachyOS. Para Fortnite Beta
-necesita TPM 2.0, IOMMU/VT-d, UEFI y Secure Boot con una autoridad de firma
-que Epic reconozca.
+Este asistente abre la herramienta oficial eac-setup de CachyOS.
+Fortnite tiene beta para Linux desde el 2 de diciembre de 2026. El
+arranque EAC solo funciona cuando Secure Boot, TPM 2.0, IOMMU/VT-d,
+kernel firmado, lockdown y modulos firmados pasan todas las pruebas.
 
-IMPORTANTE PARA EL ARRANQUE DE WINDOWS:
-- Esta operación NO se ejecuta automáticamente ni durante la instalación.
-- Lee cada pantalla y confirma solo si entiendes el cambio solicitado.
-- No borres las claves Secure Boot de fábrica ni las claves Microsoft.
-- Si el asistente pide borrar todas las claves para entrar en Setup Mode,
-  cancela y revisa primero cómo conservar Windows Boot Manager.
-- No continúes si Windows deja de aparecer en el menú UEFI.
+ANTES DE CAMBIAR CLAVES:
+1. En Windows, comprueba si Device Encryption/BitLocker esta activo.
+   Guarda la clave de recuperacion en tu cuenta Microsoft o en un lugar
+   seguro y tenla a mano. El cambio de claves puede activar recovery.
+2. No borres ni formatees particiones EFI y no desactives TPM/PTT.
+3. No ejecutes un restablecimiento de claves de fabrica despues de
+   completar el asistente: eliminaria la CA EAC de CachyOS.
+4. Mantén disponible Windows Boot Manager. eac-setup inscribe las
+   claves Microsoft junto con la clave EAC, para conservar el dual boot.
 
-CachyOS usa una entrada UEFI firmada de systemd-boot y BootNext para EAC.
-La sesión de juego requiere iniciar expresamente la ruta EAC; el siguiente
-arranque normal debe volver a NOVAOS/Windows según tu selección.
+NOTA ASUS UEFI:
+- En Boot > Secure Boot, usa OS Type = Windows UEFI Mode.
+  En ASUS, Other OS puede desactivar Secure Boot aunque parezca habilitado.
+- Secure Boot Mode = Custom.
+- Si las claves OEM impiden entrar en Setup Mode y eac-setup lo solicita,
+  entra en Key Management y selecciona Delete all Secure Boot Variables.
+  Esto borra temporalmente las claves y deja Secure Boot deshabilitado.
+  Arranca de nuevo NOVAOS y ejecuta este asistente; eac-setup crea claves
+  propias e inscribe Microsoft + CachyOS EAC. No uses --firmware-builtin
+  manualmente en algunas placas ASUS/Gigabyte.
+- No hagas ese paso si no guardaste antes la clave de recuperacion de
+  BitLocker/Device Encryption.
+
+RUTA EAC:
+- eac-setup configura GRUB experimental, firma el arranque normal con
+  tu clave y crea una entrada UEFI separada "CachyOS EAC" con systemd-boot
+  firmado por CachyOS. No arranques el kernel EAC directamente desde GRUB.
+- Despues de la configuracion, habilita Secure Boot en UEFI.
+- Para arrancar una sola vez en EAC, usa: sudo eac-setup boot
+- Verifica con: sudo eac-status
+  Todas las pruebas deben terminar con "All checks passed".
+
+AVISO: no se garantiza Fortnite hasta que eac-status pase y el juego
+complete un inicio real. NOVA nunca borra claves ni cambia el firmware
+automaticamente.
 NOTICE
   echo
-  read -r -p "Escribe CONFIGURAR para abrir el asistente oficial: " answer
-  [[ "$answer" == "CONFIGURAR" ]] || { echo "Cancelado; no se modificó el arranque."; exit 0; }
+  read -r -p "Si ya guardaste la clave de recuperacion y entiendes los cambios, escribe CONFIGURAR: " answer
+  [[ "$answer" == "CONFIGURAR" ]] || { echo "Cancelado; no se modifico el arranque."; exit 0; }
   exec sudo -- /usr/bin/eac-setup "$@"
 fi
+
 exec /usr/bin/eac-setup "$@"
