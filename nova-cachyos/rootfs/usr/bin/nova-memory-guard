@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+CONFIG=/etc/novaos-memory.conf
+LOG_TAG=nova-memory-guard
+[[ -r "$CONFIG" ]] || { logger -t "$LOG_TAG" "config missing; exiting"; exit 1; }
+
+log(){ logger -t "$LOG_TAG" -- "$*"; }
+read_mem_kb(){
+  awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t>0) print t, a}' /proc/meminfo
+}
+read_psi_full_avg10(){
+  awk '$1=="full" {for(i=1;i<=NF;i++) if($i ~ /^avg10=/){split($i,a,"="); print a[2]; exit}}' /proc/pressure/memory 2>/dev/null || true
+}
+
+last_reclaim=0
+log "started; only clean page cache may be reclaimed, never application memory"
+while true; do
+  # Config is root-owned; re-read it so GUI changes take effect after service restart.
+  unset ENABLED AVAIL_THRESHOLD_PERCENT PSI_FULL_AVG10_MIN COOLDOWN_SECONDS POLL_SECONDS
+  . "$CONFIG"
+  total_kb=0
+  available_kb=0
+  read -r total_kb available_kb < <(read_mem_kb)
+  if [[ "$ENABLED" == "1" && "$total_kb" =~ ^[0-9]+$ && "$available_kb" =~ ^[0-9]+$ ]] && (( total_kb > 0 )); then
+    available_pct=$(( available_kb * 100 / total_kb ))
+    psi_full="$(read_psi_full_avg10)"
+    now="$(date +%s)"
+    if [[ "$psi_full" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+      pressure_ok="$(awk -v actual="$psi_full" -v minimum="$PSI_FULL_AVG10_MIN" 'BEGIN {print (actual >= minimum) ? 1 : 0}')"
+    else
+      pressure_ok=0
+    fi
+    if (( available_pct <= AVAIL_THRESHOLD_PERCENT )) && [[ "$pressure_ok" == 1 ]] && (( now - last_reclaim >= COOLDOWN_SECONDS )); then
+      # drop_caches=1 asks Linux to reclaim only clean page cache. It does not drop slab or application memory.
+      if printf '1\n' > /proc/sys/vm/drop_caches; then
+        last_reclaim="$now"
+        log "clean page-cache reclaim triggered: MemAvailable="$available_pct"% PSI_full_avg10="$psi_full
+      else
+        log "cache reclaim request rejected by kernel"
+      fi
+    fi
+  fi
+  sleep "$POLL_SECONDS"
+done
