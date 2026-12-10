@@ -2,15 +2,15 @@
 set -Eeuo pipefail
 
 if [[ -d /run/archiso ]]; then
-  echo "Este asistente debe ejecutarse desde NOVAOS instalado en el disco interno, no desde el Live USB."
+  echo "Ejecuta NOVA EAC Setup desde NOVAOS instalado, no desde el Live USB."
   read -r -p "Pulsa Enter para cerrar..."
   exit 1
 fi
-if ! command -v eac-setup >/dev/null 2>&1; then
+command -v eac-setup >/dev/null 2>&1 || {
   echo "No se encontro eac-setup. Actualiza cachyos-settings desde NOVA Update."
   read -r -p "Pulsa Enter para cerrar..."
   exit 1
-fi
+}
 
 arg=""
 if [[ $# -gt 0 ]]; then arg="$1"; fi
@@ -29,51 +29,56 @@ esac
 
 if [[ "$EUID" -ne 0 ]]; then
   cat <<'NOTICE'
-NOVAOS · Secure Boot + Easy Anti-Cheat Linux v2 · ASUS VivoBook
+NOVAOS · Secure Boot + Easy Anti-Cheat Linux v2 · ASUS VivoBook X1502VA
 
-Este asistente abre la herramienta oficial eac-setup de CachyOS.
-Fortnite tiene beta para Linux desde el 2 de diciembre de 2026. El
-arranque EAC solo funciona cuando Secure Boot, TPM 2.0, IOMMU/VT-d,
-kernel firmado, lockdown y modulos firmados pasan todas las pruebas.
+NOVA abre el eac-setup oficial de CachyOS. No escribe claves UEFI por
+su cuenta. La herramienta revisa TPM, IOMMU, gestor de arranque, firmas
+y configura el kernel EAC dedicado.
 
 ANTES DE CAMBIAR CLAVES:
-1. En Windows, comprueba si Device Encryption/BitLocker esta activo.
-   Guarda la clave de recuperacion en tu cuenta Microsoft o en un lugar
-   seguro y tenla a mano. El cambio de claves puede activar recovery.
-2. No borres ni formatees particiones EFI y no desactives TPM/PTT.
-3. No ejecutes un restablecimiento de claves de fabrica despues de
-   completar el asistente: eliminaria la CA EAC de CachyOS.
-4. Mantén disponible Windows Boot Manager. eac-setup inscribe las
-   claves Microsoft junto con la clave EAC, para conservar el dual boot.
+1. En Windows, comprueba Device Encryption/BitLocker y guarda la clave
+   de recuperacion. Un cambio de claves UEFI puede activar BitLocker.
+2. No formatees la particion EFI, no borres Windows Boot Manager y no
+   desactives Intel PTT ni Intel VT-d.
+3. El procedimiento de CachyOS conserva las claves Microsoft al crear
+   e inscribir las claves propias y la CA de CachyOS EAC.
 
-NOTA ASUS UEFI:
-- En Boot > Secure Boot, usa OS Type = Windows UEFI Mode.
-  En ASUS, Other OS puede desactivar Secure Boot aunque parezca habilitado.
-- Secure Boot Mode = Custom.
-- Si las claves OEM impiden entrar en Setup Mode y eac-setup lo solicita,
-  entra en Key Management y selecciona Delete all Secure Boot Variables.
-  Esto borra temporalmente las claves y deja Secure Boot deshabilitado.
-  Arranca de nuevo NOVAOS y ejecuta este asistente; eac-setup crea claves
-  propias e inscribe Microsoft + CachyOS EAC. No uses --firmware-builtin
-  manualmente en algunas placas ASUS/Gigabyte.
-- No hagas ese paso si no guardaste antes la clave de recuperacion de
-  BitLocker/Device Encryption.
+SECUENCIA PARA ASUS SI TODAVIA TIENES LAS CLAVES OEM DE FABRICA:
+A. Si Secure Boot esta activo, desactivalo temporalmente.
+B. En UEFI: Boot > Secure Boot > Key Management > Clear Secure Boot Keys
+   (el nombre puede variar). Esto deja el firmware en Setup Mode.
+   No uses "Restore Factory Keys" durante esta preparacion.
+C. Arranca NOVAOS y vuelve a ejecutar este asistente. Confirma eac-setup:
+   detecta ASUS y evita --firmware-builtin para no duplicar claves; inscribe
+   tus claves, claves Microsoft y CachyOS EAC CA.
+D. Cuando eac-setup termine, vuelve al UEFI. En ASUS X1502VA usa:
+   OS Type = Windows UEFI Mode
+   Secure Boot Mode = Custom
+   En este modelo Windows UEFI Mode es lo que activa Secure Boot; Other OS
+   puede dejarlo deshabilitado aunque el menu parezca configurado.
+E. Guarda cambios y arranca NOVAOS normalmente.
 
-RUTA EAC:
-- eac-setup configura GRUB experimental, firma el arranque normal con
-  tu clave y crea una entrada UEFI separada "CachyOS EAC" con systemd-boot
-  firmado por CachyOS. No arranques el kernel EAC directamente desde GRUB.
-- Despues de la configuracion, habilita Secure Boot en UEFI.
-- Para arrancar una sola vez en EAC, usa: sudo eac-setup boot
-- Verifica con: sudo eac-status
-  Todas las pruebas deben terminar con "All checks passed".
+No hagas el paso B sin guardar primero la clave de recuperacion. No vuelvas
+a "Restore Factory Keys" despues de la inscripcion: quitarias la CA EAC.
 
-AVISO: no se garantiza Fortnite hasta que eac-status pase y el juego
-complete un inicio real. NOVA nunca borra claves ni cambia el firmware
-automaticamente.
+FORTNITE / EAC:
+- GRUB esta soportado por CachyOS de forma experimental. eac-setup firma
+  el arranque normal y crea una entrada UEFI separada "CachyOS EAC" con
+  systemd-boot firmado por CachyOS. No arranques linux-cachyos-eac desde
+  la entrada GRUB normal: no pasara la verificacion TPM/EAC.
+- Arranca la ruta EAC una sola vez con: sudo eac-setup boot
+- Comprueba: sudo eac-status
+  Todas las comprobaciones de la entrada EAC deben mostrar [ OK ] y la
+  ultima linea debe ser "All checks passed".
+- Epic Launcher instala la version Windows de Fortnite bajo Proton.
+  La beta Linux comenzo el 2 de diciembre de 2026. Tournaments especiales
+  todavia no estan soportados. Una ISO compilada no demuestra que el juego
+  funcione en tu laptop: requiere esta verificacion y un inicio real.
+
+NOVA no borra claves, no flashea BIOS ni cambia el firmware automaticamente.
 NOTICE
   echo
-  read -r -p "Si ya guardaste la clave de recuperacion y entiendes los cambios, escribe CONFIGURAR: " answer
+  read -r -p "Si guardaste la clave de recuperacion y quieres ejecutar el asistente oficial, escribe CONFIGURAR: " answer
   [[ "$answer" == "CONFIGURAR" ]] || { echo "Cancelado; no se modifico el arranque."; exit 0; }
   exec sudo -- /usr/bin/eac-setup "$@"
 fi
