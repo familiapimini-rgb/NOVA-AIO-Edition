@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Pacman post-transaction hook target. Signs only the regular CachyOS kernel.
+# The EAC-specialized kernel is intentionally left with the official CachyOS signature.
+set -Eeuo pipefail
+
+[[ -d /sys/firmware/efi ]] || exit 0
+command -v mokutil >/dev/null 2>&1 || exit 0
+mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled' || exit 0
+
+KEY=/etc/secureboot/NOVAOS-Installed-MOK.key
+CERT=/etc/secureboot/NOVAOS-Installed-MOK.crt
+KERNEL=/boot/vmlinuz-linux-cachyos
+TMP=/boot/.vmlinuz-linux-cachyos.nova-signed
+[[ -s "$KEY" && -s "$CERT" && -s "$KERNEL" ]] || exit 0
+
+if sbverify --cert "$CERT" "$KERNEL" >/dev/null 2>&1; then
+  exit 0
+fi
+
+rm -f "$TMP"
+sbsign --key "$KEY" --cert "$CERT" --output "$TMP" "$KERNEL" >/dev/null
+sbverify --cert "$CERT" "$TMP" >/dev/null
+install -m 0644 "$TMP" "$KERNEL"
+rm -f "$TMP"
+logger -t novaos-secureboot "Signed updated linux-cachyos kernel with the enrolled NOVAOS MOK."
