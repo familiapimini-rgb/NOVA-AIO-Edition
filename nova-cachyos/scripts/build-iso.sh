@@ -190,6 +190,8 @@ for KVER in "${KERNEL_DIRS[@]}"; do
   grep -Eiq 'pci:v000014C3d00007902' "$ALIAS_FILE" || { echo "mt7921e PCI alias 14c3:7902 missing from kernel $KVER" >&2; exit 25; }
   MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'mt7921e.ko*' -print -quit 2>/dev/null)"
   [[ -s "$MODULE" ]] || { echo "mt7921e module missing from kernel $KVER" >&2; exit 26; }
+  TCC_MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'intel_tcc_cooling.ko*' -print -quit 2>/dev/null)"
+  [[ -s "$TCC_MODULE" ]] || { echo "Intel TCC offset cooling module missing from kernel $KVER" >&2; exit 37; }
 done
 KVER_LIST="$(printf '%s ' "${KERNEL_DIRS[@]}")"
 
@@ -230,6 +232,7 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
   echo "Upstream CachyOS Live ISO commit: $CACHY_COMMIT"
   echo "Kernel module trees tested: $KVER_LIST"
   echo "mt7921e module and PCI alias 14c3:7902: PASS"
+  echo "Intel TCC offset cooling module: PASS (DPTF or thermal cooling-device backend; programmability still hardware-dependent)"
   echo "MT7902 patch MCU SHA-256/size: PASS"
   echo "MT7902 RAM code SHA-256/size: PASS"
   echo "NetworkManager, iw and NOVA MT7902 diagnostic apps: PASS"
