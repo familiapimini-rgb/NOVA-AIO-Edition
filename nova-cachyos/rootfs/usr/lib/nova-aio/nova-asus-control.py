@@ -10,7 +10,7 @@ COMMAND = "/usr/bin/nova-asus-control"
 CONFIG = pathlib.Path("/etc/default/nova-asus-control")
 
 def read_config():
-    values = {"PL1_W": 18, "PL2_W": 30, "PROCHOT_OFFSET_C": 0}
+    values = {"PL1_W": 18, "PL2_W": 30, "PROCHOT_OFFSET_C": 40}
     try:
         for line in CONFIG.read_text(encoding="utf-8").splitlines():
             if "=" not in line:
