@@ -6,8 +6,27 @@ ORIGINALS=$STATE_DIR/rapl-original.tsv
 PL1_W=18
 PL2_W=30
 if [[ -r "$CONF" ]]; then . "$CONF"; fi
+
 msg(){ printf '%s\n' "$*"; }
 warn(){ printf 'NOTICE: %s\n' "$*" >&2; }
+need_root(){
+  if (( EUID != 0 )); then
+    command -v pkexec >/dev/null 2>&1 || { echo "pkexec/polkit unavailable" >&2; exit 3; }
+    exec pkexec /usr/bin/nova-asus-control "$@"
+  fi
+}
+save_config(){
+  install -d -m 0755 /etc/default
+  tmp=$(mktemp /etc/default/nova-asus-control.XXXXXX)
+  {
+    printf 'PL1_W=%s\n' "$PL1_W"
+    printf 'PL2_W=%s\n' "$PL2_W"
+    printf 'DEFAULT_PROFILE=balanced\n'
+    printf 'APPLY_LIMITS_ON_BOOT=0\n'
+  } > "$tmp"
+  install -m 0644 "$tmp" "$CONF"
+  rm -f "$tmp"
+}
 find_zone(){
   for base in /sys/class/powercap /sys/devices/virtual/powercap; do
     [[ -d "$base" ]] || continue
@@ -33,7 +52,7 @@ set_profile(){
     choices="$(cat /sys/firmware/acpi/platform_profile_choices 2>/dev/null || true)"
     if [[ " $choices " == *" $wanted "* ]] && [[ -w "$profile_file" ]]; then
       printf '%s\n' "$wanted" > "$profile_file"
-      msg "ACPI profile: $wanted"
+      msg "ACPI platform profile: $wanted"
       return 0
     fi
   fi
@@ -47,23 +66,24 @@ set_profile(){
 apply_limits(){
   [[ "$PL1_W" =~ ^[0-9]+$ && "$PL2_W" =~ ^[0-9]+$ ]] || { warn "PL1/PL2 must be integer watts"; return 2; }
   (( PL1_W > 0 && PL2_W >= PL1_W )) || { warn "PL2 must be at least PL1"; return 2; }
+  local zone long_name short_name long_file short_file long_uw short_uw name target prefix maxfile minfile
   zone="$(find_zone || true)"
   [[ -n "$zone" ]] || { warn "Intel RAPL is not exposed. Firmware limits remain unchanged."; return 0; }
   long_name="$(constraint "$zone" long_term || true)"
   short_name="$(constraint "$zone" short_term || true)"
-  [[ -n "$long_name" && -n "$short_name" ]] || { warn "Long/short RAPL constraints not both available."; return 0; }
+  [[ -n "$long_name" && -n "$short_name" ]] || { warn "Long/short RAPL constraints are not both available."; return 0; }
   long_file="$(printf '%s' "$long_name" | sed 's/_name$//')_power_limit_uw"
   short_file="$(printf '%s' "$short_name" | sed 's/_name$//')_power_limit_uw"
   [[ -w "$long_file" && -w "$short_file" ]] || { warn "RAPL power limits are read-only; no change made."; return 0; }
   long_uw=$((PL1_W * 1000000))
   short_uw=$((PL2_W * 1000000))
-  for namefile in "$long_name" "$short_name"; do
-    if [[ "$namefile" == "$long_name" ]]; then target="$long_uw"; else target="$short_uw"; fi
-    prefix="$(printf '%s' "$namefile" | sed 's/_name$//')"
+  for name in "$long_name" "$short_name"; do
+    if [[ "$name" == "$long_name" ]]; then target="$long_uw"; else target="$short_uw"; fi
+    prefix="$(printf '%s' "$name" | sed 's/_name$//')"
     maxfile="$prefix"_max_power_uw
     minfile="$prefix"_min_power_uw
-    [[ ! -r "$maxfile" ]] || (( target <= $(cat "$maxfile") )) || { warn "Requested limit exceeds hardware/kernel maximum."; return 2; }
-    [[ ! -r "$minfile" ]] || (( target >= $(cat "$minfile") )) || { warn "Requested limit is below hardware/kernel minimum."; return 2; }
+    [[ ! -r "$maxfile" ]] || (( target <= $(cat "$maxfile") )) || { warn "Requested limit exceeds the hardware/kernel maximum."; return 2; }
+    [[ ! -r "$minfile" ]] || (( target >= $(cat "$minfile") )) || { warn "Requested limit is below the hardware/kernel minimum."; return 2; }
   done
   install -d -m 0700 "$STATE_DIR"
   if [[ ! -s "$ORIGINALS" ]]; then
@@ -74,8 +94,8 @@ apply_limits(){
   fi
   printf '%s\n' "$long_uw" > "$long_file"
   printf '%s\n' "$short_uw" > "$short_file"
-  msg "PL1 set/readback: $(( $(cat "$long_file") / 1000000 )) W"
-  msg "PL2 set/readback: $(( $(cat "$short_file") / 1000000 )) W"
+  msg "PL1 requested/readback: $(( $(cat "$long_file") / 1000000 )) W"
+  msg "PL2 requested/readback: $(( $(cat "$short_file") / 1000000 )) W"
   msg "PROCHOT and hardware thermal safeguards remain enabled."
 }
 restore_limits(){
@@ -86,17 +106,19 @@ restore_limits(){
   rm -f "$ORIGINALS"
 }
 fan_status(){
-  local hwmon pwm enable fan name found=0
+  local hwmon pwm enable fan name found=0 choices
+  choices="$(cat /sys/firmware/acpi/platform_profile_choices 2>/dev/null || echo unavailable)"
+  msg "ACPI thermal/fan profiles: $choices"
   for hwmon in /sys/class/hwmon/hwmon*; do
     [[ -d "$hwmon" ]] || continue
     name="$(cat "$hwmon/name" 2>/dev/null || echo unknown)"
     for pwm in "$hwmon"/pwm[0-9]; do
       [[ -e "$pwm" ]] || continue
       enable="$pwm"_enable
-      fan="$hwmon/fan$(basename "$pwm" | sed 's/^pwm//')"_input
+      fan="$hwmon/fan$(basename "$pwm" | sed 's/^pwm//')_input"
       [[ -e "$enable" ]] || continue
       found=1
-      msg "$name $(basename "$pwm"): current=$(cat "$pwm" 2>/dev/null || echo unreadable), mode=$(cat "$enable" 2>/dev/null || echo unreadable), RPM=$(cat "$fan" 2>/dev/null || echo no-feedback)"
+      msg "$name $(basename "$pwm"): current=$(cat "$pwm" 2>/dev/null || echo unreadable), mode=$(cat "$enable" 2>/dev/null || echo unreadable), RPM=$(cat "$fan" 2>/dev/null || echo no-feedback), writable=$(if [[ -w "$pwm" && -w "$enable" && -r "$fan" ]]; then echo yes; else echo no; fi)"
     done
   done
   if (( found == 0 )); then
@@ -111,22 +133,22 @@ fan_auto(){
       [[ -e "$pwm" ]] || continue
       enable="$pwm"_enable
       [[ -w "$enable" ]] || continue
-      printf '2\\n' > "$enable" || continue
+      printf '2\n' > "$enable" || continue
       found=1
     done
   done
-  if (( found == 0 )); then warn "No writable automatic fan-control interface is exposed."; else msg "Automatic fan mode requested for detected PWM controllers."; fi
+  if (( found == 0 )); then warn "No writable PWM interface is exposed; OEM automatic curve remains active."; else msg "Automatic fan mode requested."; fi
 }
 fan_set(){
   local percent="$1" hwmon pwm enable fan maximum minimum target found=0
   [[ "$percent" =~ ^[0-9]+$ ]] || { warn "Fan percentage must be an integer."; return 2; }
-  (( percent >= 50 && percent <= 100 )) || { warn "For safety, manual fan requests are limited to 50–100%."; return 2; }
+  (( percent >= 50 && percent <= 100 )) || { warn "Manual fan requests are limited to 50–100%."; return 2; }
   for hwmon in /sys/class/hwmon/hwmon*; do
     [[ -d "$hwmon" ]] || continue
     for pwm in "$hwmon"/pwm[0-9]; do
       [[ -e "$pwm" ]] || continue
       enable="$pwm"_enable
-      fan="$hwmon/fan$(basename "$pwm" | sed 's/^pwm//')"_input
+      fan="$hwmon/fan$(basename "$pwm" | sed 's/^pwm//')_input"
       [[ -w "$pwm" && -w "$enable" && -r "$fan" ]] || continue
       maximum=255
       minimum=0
@@ -134,8 +156,8 @@ fan_set(){
       [[ ! -r "$pwm"_min ]] || minimum="$(cat "$pwm"_min)"
       target=$((maximum * percent / 100))
       (( target >= minimum && target <= maximum )) || { warn "Fan controller rejected the requested safe range."; return 2; }
-      if ! printf '1\\n' > "$enable" || ! printf '%s\\n' "$target" > "$pwm"; then
-        printf '2\\n' > "$enable" 2>/dev/null || true
+      if ! printf '1\n' > "$enable" || ! printf '%s\n' "$target" > "$pwm"; then
+        printf '2\n' > "$enable" 2>/dev/null || true
         warn "PWM write failed; automatic mode was requested."
         return 1
       fi
@@ -145,12 +167,34 @@ fan_set(){
   done
   if (( found == 0 )); then warn "No writable PWM controller with RPM feedback exists on this system."; return 1; fi
 }
+prochot_status(){
+  local cpu first=1 path value name
+  msg "PROCHOT / thermal-throttle counters (read-only, since boot):"
+  for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
+    [[ -d "$cpu/thermal_throttle" ]] || continue
+    for name in core_throttle_count core_throttle_total_time_ms package_throttle_count package_throttle_total_time_ms; do
+      path="$cpu/thermal_throttle/$name"
+      [[ -r "$path" ]] || continue
+      value="$(cat "$path")"
+      if (( first == 1 )); then msg "$(basename "$cpu"): $name=$value"; first=0; fi
+    done
+  done
+  local tcc_found=0
+  for path in /sys/bus/pci/devices/*/tcc_offset_degree_celsius; do
+    [[ -r "$path" ]] || continue
+    tcc_found=1
+    msg "TCC offset $(dirname "$path"): $(cat "$path") °C$(if [[ -w "$path" ]]; then echo ' (writable, not modified by NOVA)'; else echo ' (read-only)'; fi)"
+  done
+  (( tcc_found == 1 )) || msg "TCC offset interface: not exposed by this firmware/kernel."
+  msg "NOVA never disables PROCHOT or raises its hardware trip point."
+}
 status(){
   msg "NOVA Thermal & Power"
   msg "Kernel: $(uname -r)"
   msg "CPU: $(awk -F': ' '/model name/ {print $2; exit}' /proc/cpuinfo)"
   msg "ACPI profile: $(cat /sys/firmware/acpi/platform_profile 2>/dev/null || echo unavailable)"
   msg "ACPI choices: $(cat /sys/firmware/acpi/platform_profile_choices 2>/dev/null || echo unavailable)"
+  local zone namefile name pfile
   zone="$(find_zone || true)"
   if [[ -n "$zone" ]]; then
     msg "Intel RAPL zone: $zone"
@@ -168,33 +212,80 @@ status(){
     msg "Intel RAPL: unavailable"
   fi
   msg ""
-  msg "Fan and temperature telemetry:"
-  command -v sensors >/dev/null 2>&1 && sensors 2>/dev/null || true
+  msg "Temperature sensors:"
+  command -v sensors >/dev/null 2>&1 && sensors 2>/dev/null || msg "lm_sensors data unavailable."
   msg ""
-  msg "PROCHOT: protected by kernel/firmware; NOVA never disables it."
-  msg "Manual fan curves are not assumed; this laptop keeps the OEM fan curve unless an explicitly supported EC interface exists."
-}
-need_root(){
-  if (( EUID != 0 )); then
-    command -v pkexec >/dev/null 2>&1 || { echo "pkexec/polkit unavailable" >&2; exit 3; }
-    exec pkexec /usr/bin/nova-asus-control "$@"
-  fi
+  prochot_status
+  msg ""
+  msg "Fan interface:"
+  fan_status
+  msg ""
+  msg "NOVA writes PL1/PL2 only within kernel-exposed RAPL bounds. PROCHOT stays protected."
 }
 if (( $# > 0 )); then action="$1"; shift; else action=status; fi
 case "$action" in
   status) status ;;
-  profile) if (( $# > 0 )); then profile_name="$1"; else profile_name=balanced; fi; need_root profile "$profile_name"; set_profile "$profile_name" ;;
-  gaming) need_root gaming; set_profile performance; apply_limits ;;
-  cool) need_root cool; set_profile quiet ;;
+  profile)
+    profile_name=balanced
+    if (( $# > 0 )); then profile_name="$1"; fi
+    need_root profile "$profile_name"
+    set_profile "$profile_name"
+    ;;
+  gaming)
+    need_root gaming
+    set_profile performance
+    apply_limits
+    ;;
+  cool)
+    need_root cool
+    set_profile quiet
+    ;;
   limits)
-    if (( $# > 0 )); then subaction="$1"; else subaction=apply; fi
+    subaction=apply
+    if (( $# > 0 )); then subaction="$1"; fi
     case "$subaction" in
-      apply) need_root limits apply; apply_limits ;;
-      restore) need_root limits restore; restore_limits ;;
-      *) exit 2 ;;
+      apply)
+        need_root limits apply
+        apply_limits
+        ;;
+      set)
+        (( $# == 3 )) || { echo "Usage: nova-asus-control limits set PL1_W PL2_W" >&2; exit 2; }
+        need_root limits set "$2" "$3"
+        PL1_W="$2"
+        PL2_W="$3"
+        [[ "$PL1_W" =~ ^[0-9]+$ && "$PL2_W" =~ ^[0-9]+$ ]] || { warn "PL1/PL2 must be integer watts."; exit 2; }
+        (( PL1_W > 0 && PL2_W >= PL1_W )) || { warn "PL2 must be at least PL1."; exit 2; }
+        save_config
+        apply_limits
+        ;;
+      restore)
+        need_root limits restore
+        restore_limits
+        ;;
+      *)
+        echo "Usage: nova-asus-control limits [apply|set PL1_W PL2_W|restore]" >&2
+        exit 2
+        ;;
     esac
     ;;
-  fans) if (( $# > 0 )); then fan_action="$1"; else fan_action=status; fi; case "$fan_action" in status) fan_status ;; auto) need_root fans auto; fan_auto ;; set) if (( $# > 1 )); then fan_percent="$2"; else echo "Usage: nova-asus-control fans set 50..100" >&2; exit 2; fi; need_root fans set "$fan_percent"; fan_set "$fan_percent" ;; *) echo "Usage: nova-asus-control fans [status|auto|set 50..100]" >&2; exit 2 ;; esac ;;
+  fans)
+    fan_action=status
+    if (( $# > 0 )); then fan_action="$1"; fi
+    case "$fan_action" in
+      status) fan_status ;;
+      auto) need_root fans auto; fan_auto ;;
+      set)
+        (( $# == 2 )) || { echo "Usage: nova-asus-control fans set 50..100" >&2; exit 2; }
+        need_root fans set "$2"
+        fan_set "$2"
+        ;;
+      *) echo "Usage: nova-asus-control fans [status|auto|set 50..100]" >&2; exit 2 ;;
+    esac
+    ;;
+  prochot) prochot_status ;;
   restore) need_root restore; restore_limits; set_profile balanced ;;
-  *) echo "Usage: nova-asus-control {status|profile|gaming|cool|limits [apply|restore]|restore}" >&2; exit 2 ;;
+  *)
+    echo "Usage: nova-asus-control {status|profile|gaming|cool|limits [apply|set PL1 PL2|restore]|fans [status|auto|set 50..100]|prochot|restore}" >&2
+    exit 2
+    ;;
 esac
