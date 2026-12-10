@@ -3,6 +3,15 @@
 # Secure Boot remains enabled. The owner enrolls MOK.cer once in MokManager.
 set -Eeuo pipefail
 
+# Never let a failed signing/repacking command disappear behind a generic CI exit.
+nova_secureboot_err() {
+  local rc=$?
+  printf 'NOVA Secure Boot build failed: exit=%s line=%s command=%s\n' \
+    "$rc" "${BASH_LINENO[0]:-$LINENO}" "$BASH_COMMAND" >&2
+  exit "$rc"
+}
+trap nova_secureboot_err ERR
+
 ISO="${1:?Usage: secureboot-sign-iso.sh ISO WORKDIR MOK_CERT_OUTPUT}"
 WORK="${2:?Missing work directory}"
 MOK_OUTPUT="${3:?Missing MOK certificate output path}"
@@ -145,11 +154,15 @@ GRUB_MODULES="all_video boot btrfs cat chain configfile echo efidisk efifwsetup 
 # installed grub-mkstandalone binary, instead of shipping a stale generation.
 SBAT_PROBE="$PATCH/grub-sbat-probe.efi"
 SBAT_PROBE_LOG="$PATCH/grub-sbat-probe.log"
-grub-mkstandalone -O x86_64-efi \
+if ! grub-mkstandalone -O x86_64-efi \
   --modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
   --install-modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
   --compress=no --core-compress=none --sbat "$SBAT_CSV" \
-  -o "$SBAT_PROBE" "boot/grub/grub.cfg=$EMBED_CFG" > /dev/null 2>"$SBAT_PROBE_LOG"
+  -o "$SBAT_PROBE" "boot/grub/grub.cfg=$EMBED_CFG" >"$SBAT_PROBE_LOG" 2>&1; then
+  echo "GRUB SBAT probe could not generate its test EFI image; full diagnostic follows:" >&2
+  cat "$SBAT_PROBE_LOG" >&2
+  exit 22
+fi
 SBAT_BUILD_LEVEL="$(sed -nE 's/.*build-time Global SBAT level ([0-9]+).*/\1/p' "$SBAT_PROBE_LOG" | tail -n 1)"
 if [[ -n "$SBAT_BUILD_LEVEL" ]]; then
   awk -F, -v level="$SBAT_BUILD_LEVEL" 'BEGIN { OFS="," } $1 == "grub" { $2=level; found=1 } { print } END { if (!found) exit 1 }' \
@@ -183,7 +196,7 @@ grep -q "grub,$SBAT_BUILD_LEVEL," "$PATCH/live-sbat.txt" || {
   echo "Live GRUB SBAT generation does not match the build-time level." >&2
   exit 23
 }
-if strings "$PATCH/grub-live-unsigned.efi" | grep -q 'nvme\.mod'; then
+if strings "$PATCH/grub-live-unsigned.efi" | grep -E 'nvme[.]mod' >/dev/null; then
   echo "Live GRUB unexpectedly contains the native NVMe module." >&2
   exit 26
 fi
@@ -259,7 +272,7 @@ grep -q "grub,$SBAT_BUILD_LEVEL," "$PATCH/installed-sbat.txt" || {
   echo "Installed GRUB template SBAT generation is incorrect." >&2
   exit 24
 }
-if strings "$PATCH/grub-installed-unsigned.efi" | grep -q 'nvme\.mod'; then
+if strings "$PATCH/grub-installed-unsigned.efi" | grep -E 'nvme[.]mod' >/dev/null; then
   echo "Installed GRUB unexpectedly contains the native NVMe module." >&2
   exit 26
 fi
