@@ -147,6 +147,38 @@ SBAT_CSV="/usr/share/grub/sbat.csv"
 LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efidisk efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial sleep test tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
 GRUB_MODULES="all_video boot btrfs cat chain configfile echo efidisk efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio halt iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep squash4 test true xfs"
 
+# mkarchiso installs GRUB's platform modules inside the generated Live image.
+# The host builder may have grub-mkstandalone but not the x86_64-efi .mod files
+# in /usr/lib/grub. Reuse the exact modules shipped in this ISO instead of
+# relying on the host's optional platform-module directory.
+GRUB_MODULE_DIR=""
+for candidate in \
+  "$WORK/airootfs/usr/lib/grub/x86_64-efi" \
+  "$WORK/iso/boot/grub/x86_64-efi" \
+  "$WORK/grub/x86_64-efi" \
+  "/usr/lib/grub/x86_64-efi"; do
+  if [[ -s "$candidate/efidisk.mod" ]]; then
+    GRUB_MODULE_DIR="$candidate"
+    break
+  fi
+done
+if [[ -z "$GRUB_MODULE_DIR" ]]; then
+  GRUB_MODULE_DIR="$PATCH/grub-modules"
+  xorriso -osirrox on -indev "$ISO" -extract /boot/grub/x86_64-efi "$GRUB_MODULE_DIR" >/dev/null
+fi
+[[ -s "$GRUB_MODULE_DIR/efidisk.mod" ]] || {
+  echo "GRUB x86_64-efi module directory is missing efidisk.mod; searched the Live work tree and ISO /boot/grub/x86_64-efi." >&2
+  find "$WORK" "$PATCH" -type f -name 'efidisk.mod' -o -type d -path '*/x86_64-efi' >&2 || true
+  exit 22
+}
+for module in fat iso9660 part_gpt part_msdos search search_fs_file; do
+  [[ -s "$GRUB_MODULE_DIR/$module.mod" ]] || {
+    echo "Required GRUB EFI module is missing: $GRUB_MODULE_DIR/$module.mod" >&2
+    exit 22
+  }
+done
+echo "Using GRUB x86_64-efi modules from: $GRUB_MODULE_DIR"
+
 # GRUB 2.16's default standalone image installs every module, including the
 # native nvme driver. Keep the EFI firmware Block I/O path and omit nvme.mod:
 # this avoids known GRUB 2.16 native-NVMe read issues on some Samsung OEM SSDs.
@@ -154,7 +186,7 @@ GRUB_MODULES="all_video boot btrfs cat chain configfile echo efidisk efifwsetup 
 # installed grub-mkstandalone binary, instead of shipping a stale generation.
 SBAT_PROBE="$PATCH/grub-sbat-probe.efi"
 SBAT_PROBE_LOG="$PATCH/grub-sbat-probe.log"
-if ! grub-mkstandalone -O x86_64-efi \
+if ! grub-mkstandalone --directory="$GRUB_MODULE_DIR" -O x86_64-efi \
   --modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
   --install-modules="efidisk fat iso9660 part_gpt part_msdos search search_fs_file" \
   --compress=no --core-compress=none --sbat "$SBAT_CSV" \
@@ -178,7 +210,7 @@ grep -qE "^grub,${SBAT_BUILD_LEVEL}," "$PATCH/grub-sbat.csv" || {
 }
 rm -f "$SBAT_PROBE" "$SBAT_PROBE_LOG"
 
-grub-mkstandalone -O x86_64-efi \
+grub-mkstandalone --directory="$GRUB_MODULE_DIR" -O x86_64-efi \
   --modules="$LIVE_GRUB_MODULES" \
   --install-modules="$LIVE_GRUB_MODULES" \
   --compress=no \
@@ -252,7 +284,7 @@ sleep 8
 reboot
 EOF_INSTALLED_GRUB
 
-grub-mkstandalone -O x86_64-efi \
+grub-mkstandalone --directory="$GRUB_MODULE_DIR" -O x86_64-efi \
   --modules="$GRUB_MODULES" \
   --install-modules="$GRUB_MODULES" \
   --compress=no \
