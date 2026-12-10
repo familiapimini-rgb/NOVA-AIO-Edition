@@ -102,6 +102,14 @@ insmod fat
 insmod iso9660
 insmod search
 insmod search_fs_file
+# GRUB 2.16 carries the shim_lock verifier in its EFI core. This runtime
+# gate is authoritative: never boot the kernel through UEFI unless shim has
+# registered the verifier and the shim/MOK trust path is actually active.
+if [ "$shim_lock" != "y" ]; then
+    echo "NOVAOS-SHIM-LOCK-REQUIRED: verifier absent; refusing UEFI boot."
+    sleep 10
+    halt
+fi
 if search --no-floppy --file --set=root /arch/x86_64/airootfs.sfs; then
     set prefix=($root)/boot/grub
     configfile $prefix/grub.cfg
@@ -141,8 +149,8 @@ objdump -j .sbat -s "$PATCH/grub-live-unsigned.efi" >/dev/null 2>&1 || {
   echo "Rebuilt Live GRUB lacks an SBAT section." >&2
   exit 23
 }
-strings "$PATCH/grub-live-unsigned.efi" | grep -q 'shim_lock' || {
-  echo "Rebuilt Live GRUB lacks the built-in shim_lock verifier." >&2
+grep -q 'NOVAOS-SHIM-LOCK-REQUIRED' "$EMBED_CFG" || {
+  echo "Live GRUB does not enforce the runtime shim_lock gate." >&2
   exit 25
 }
 
@@ -174,6 +182,12 @@ insmod ntfs
 insmod search
 insmod search_fs_file
 insmod configfile
+# Installed UEFI boot must also refuse to continue without shim verification.
+if [ "$shim_lock" != "y" ]; then
+  echo "NOVAOS-SHIM-LOCK-REQUIRED: verifier absent; refusing installed boot."
+  sleep 10
+  halt
+fi
 if search --no-floppy --file --set=root /grub/grub.cfg; then
   set prefix=($root)/grub
   configfile $prefix/grub.cfg
@@ -195,8 +209,8 @@ grub-mkstandalone -O x86_64-efi \
   --sbat "$SBAT_CSV" \
   -o "$PATCH/grub-installed-unsigned.efi" \
   "boot/grub/grub.cfg=$PATCH/grub-installed.cfg" >/dev/null
-strings "$PATCH/grub-installed-unsigned.efi" | grep -q 'shim_lock' || {
-  echo "Installed GRUB lacks the built-in shim_lock verifier." >&2
+grep -q 'NOVAOS-SHIM-LOCK-REQUIRED' "$PATCH/grub-installed.cfg" || {
+  echo "Installed GRUB does not enforce the runtime shim_lock gate." >&2
   exit 25
 }
 sbsign --key "$PATCH/NOVAOS-MOK.key" --cert "$PATCH/NOVAOS-MOK.crt" \
