@@ -163,6 +163,25 @@ El kernel especial de EAC de CachyOS no se modifica ni se vuelve a firmar.
 EOF
 chmod 0644 "$KEYDIR/ENROLL-MOK.txt"
 
+for HOME_DIR in "$TARGET_ROOT"/home/*; do
+  [[ -d "$HOME_DIR" ]] || continue
+  OWNER="$(stat -c '%U' "$HOME_DIR")"
+  GROUP="$(stat -c '%G' "$HOME_DIR")"
+  install -d -m 0755 "$HOME_DIR/Desktop"
+  cat > "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" <<'EOF_DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=NOVA Secure Boot enrollment
+Comment=Instructions for the first installed-system boot
+Exec=mousepad /etc/secureboot/ENROLL-MOK.txt
+Icon=security-high
+Terminal=false
+Categories=System;
+EOF_DESKTOP
+  chmod 0755 "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop"
+  chown "$OWNER:$GROUP" "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" 2>/dev/null || true
+done
+
 echo "NOVA Secure Boot: shim Microsoft + GRUB MOK + kernel firmado localmente."
 echo "NOVA Secure Boot: MOK de instalación importada para el siguiente reinicio."
 echo "NOVA Secure Boot: Windows Boot Manager y EFI fallback permanecen intactos."
