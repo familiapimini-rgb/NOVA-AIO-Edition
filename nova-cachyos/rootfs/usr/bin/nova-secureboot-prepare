@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
-# Create a persistent post-install kernel-signing MOK and queue it with shim.
-# This runs only on an installed NOVAOS system, never on the Live USB.
+# Create and queue a persistent post-install kernel-signing MOK.
+# This runs only in an installed NOVAOS system, never on the Live USB.
 set -Eeuo pipefail
 
 [[ ! -d /run/archiso ]] || exit 0
 [[ -d /sys/firmware/efi ]] || exit 0
-command -v mokutil >/dev/null 2>&1 || exit 0
-command -v sbsign >/dev/null 2>&1 || exit 0
-command -v sbverify >/dev/null 2>&1 || exit 0
-command -v openssl >/dev/null 2>&1 || exit 0
+for command_name in mokutil sbsign sbverify openssl; do
+  command -v "$command_name" >/dev/null 2>&1 || {
+    logger -t novaos-secureboot "Missing required tool: $command_name"
+    exit 1
+  }
+done
 
 if ! mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled'; then
-  logger -t novaos-secureboot "Secure Boot is not active; keeping the installed boot profile unchanged."
+  logger -t novaos-secureboot "Secure Boot is not active; no kernel signing changes were made."
   exit 0
 fi
 
@@ -20,13 +22,14 @@ KEY="$KEYDIR/NOVAOS-Installed-MOK.key"
 CERT="$KEYDIR/NOVAOS-Installed-MOK.crt"
 DER="$KEYDIR/NOVAOS-Installed-MOK.cer"
 HASHFILE="$KEYDIR/mok-password.hash"
+QUEUED="$KEYDIR/.mok-import-queued"
 KERNEL=/boot/vmlinuz-linux-cachyos
 SIGNED_TMP=/boot/.vmlinuz-linux-cachyos.nova-signed
 
 install -d -m 0700 "$KEYDIR"
 [[ -s "$KERNEL" ]] || {
-  logger -t novaos-secureboot "Installed CachyOS kernel not found; deferred local MOK creation."
-  exit 0
+  logger -t novaos-secureboot "Installed CachyOS kernel not found: $KERNEL"
+  exit 1
 }
 
 if [[ ! -s "$KEY" || ! -s "$CERT" || ! -s "$DER" ]]; then
@@ -39,6 +42,26 @@ if [[ ! -s "$KEY" || ! -s "$CERT" || ! -s "$DER" ]]; then
   chmod 0644 "$DER"
 fi
 
+# Queue the key BEFORE replacing the currently trusted boot kernel. If this
+# operation fails, the existing Live-MOK-signed kernel remains bootable.
+if mokutil --test-key "$DER" >/dev/null 2>&1; then
+  rm -f "$QUEUED"
+else
+  if [[ ! -e "$QUEUED" ]]; then
+    HASH="$(mokutil --generate-hash=NOVAMOK 2>/dev/null | grep -oE '\$6\$[^[:space:]]+' | tail -n 1 || true)"
+    [[ "$HASH" == \$6\$* ]] || {
+      logger -t novaos-secureboot "Could not generate the one-time MokManager password hash."
+      exit 1
+    }
+    printf '%s\n' "$HASH" > "$HASHFILE"
+    chmod 0600 "$HASHFILE"
+    mokutil --import "$DER" --hash-file "$HASHFILE"
+    touch "$QUEUED"
+  fi
+fi
+
+# It is now safe to sign the next boot kernel: the public key is already
+# enrolled or pending enrollment in MokManager.
 if ! sbverify --cert "$CERT" "$KERNEL" >/dev/null 2>&1; then
   rm -f "$SIGNED_TMP"
   sbsign --key "$KEY" --cert "$CERT" --output "$SIGNED_TMP" "$KERNEL" >/dev/null
@@ -47,18 +70,7 @@ if ! sbverify --cert "$CERT" "$KERNEL" >/dev/null 2>&1; then
   rm -f "$SIGNED_TMP"
 fi
 
-if ! mokutil --test-key "$DER" >/dev/null 2>&1; then
-  if ! mokutil --list-new 2>/dev/null | grep -qi 'NOVAOS Installed Kernel MOK'; then
-    HASH="$(mokutil --generate-hash=NOVAMOK 2>/dev/null | grep -oE '\$6\$[^[:space:]]+' | tail -n 1 || true)"
-    [[ "$HASH" == \$6\$* ]] || {
-      logger -t novaos-secureboot "Could not generate a MokManager password hash; kernel signed but MOK enrollment must be completed manually."
-      exit 0
-    }
-    printf '%s\n' "$HASH" > "$HASHFILE"
-    chmod 0600 "$HASHFILE"
-    mokutil --import "$DER" --hash-file "$HASHFILE"
-  fi
-  cat > "$KEYDIR/ENROLL-MOK.txt" <<'EOF'
+cat > "$KEYDIR/ENROLL-MOK.txt" <<'EOF'
 NOVAOS Secure Boot: one-time key enrollment
 ===========================================
 
@@ -74,16 +86,17 @@ At the next restart, a blue MokManager screen may appear:
 5. Select "Reboot".
 
 This is not your Windows, NOVAOS, or firmware password.
-After enrollment, NOVAOS can sign future linux-cachyos kernel updates locally.
+After enrollment, NOVAOS can sign future regular linux-cachyos kernel updates.
 The separate CachyOS EAC kernel is never re-signed by this helper.
 EOF
-  chmod 0644 "$KEYDIR/ENROLL-MOK.txt"
-  for HOME_DIR in /home/*; do
-    [[ -d "$HOME_DIR" ]] || continue
-    OWNER="$(stat -c '%U' "$HOME_DIR")"
-    GROUP="$(stat -c '%G' "$HOME_DIR")"
-    install -d -m 0755 "$HOME_DIR/Desktop"
-    cat > "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" <<'EOF'
+chmod 0644 "$KEYDIR/ENROLL-MOK.txt"
+
+for HOME_DIR in /home/*; do
+  [[ -d "$HOME_DIR" ]] || continue
+  OWNER="$(stat -c '%U' "$HOME_DIR")"
+  GROUP="$(stat -c '%G' "$HOME_DIR")"
+  install -d -m 0755 "$HOME_DIR/Desktop"
+  cat > "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=NOVA Secure Boot enrollment
@@ -93,12 +106,9 @@ Icon=security-high
 Terminal=false
 Categories=System;
 EOF
-    chmod 0755 "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop"
-    chown "$OWNER:$GROUP" "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" 2>/dev/null || true
-  done
-  logger -t novaos-secureboot "Local kernel MOK created and queued. Enroll it in MokManager at the next restart."
-else
-  logger -t novaos-secureboot "Local kernel MOK is already enrolled."
-fi
+  chmod 0755 "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop"
+  chown "$OWNER:$GROUP" "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" 2>/dev/null || true
+done
 
+logger -t novaos-secureboot "Persistent NOVA MOK is enrolled or queued; regular CachyOS kernel is signed."
 exit 0
