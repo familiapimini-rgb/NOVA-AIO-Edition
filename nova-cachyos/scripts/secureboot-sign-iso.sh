@@ -130,6 +130,8 @@ SBAT_CSV="/usr/share/grub/sbat.csv"
 LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial sleep tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
 grub-mkstandalone -O x86_64-efi \
   --modules="$LIVE_GRUB_MODULES" \
+  --compress=no \
+  --core-compress=none \
   --locales="en@quot" \
   --themes="" \
   --sbat "$SBAT_CSV" \
@@ -188,6 +190,8 @@ EOF_INSTALLED_GRUB
 GRUB_MODULES="all_video boot btrfs cat chain configfile echo efifwsetup ext2 fat font gettext gfxterm gfxterm_background gzio iso9660 linux loadenv loopback ls lsefi lsefimmap lsefisystab memdisk minicmd normal ntfs ntfscomp part_gpt part_msdos png probe reboot regexp search search_fs_file search_fs_uuid search_label sleep squash4 test true xfs"
 grub-mkstandalone -O x86_64-efi \
   --modules="$GRUB_MODULES" \
+  --compress=no \
+  --core-compress=none \
   --sbat "$SBAT_CSV" \
   -o "$PATCH/grub-installed-unsigned.efi" \
   "boot/grub/grub.cfg=$PATCH/grub-installed.cfg" >/dev/null
