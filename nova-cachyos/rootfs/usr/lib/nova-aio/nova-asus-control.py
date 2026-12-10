@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NOVA Thermal & Power: RAPL limits, Intel DPTF TCC offset and verified fan control."""
+"""NOVA Thermal & Power: RAPL limits, Intel DPTF/TCC cooling offset and fan control."""
 import pathlib
 import subprocess
 import threading
@@ -52,7 +52,7 @@ class App:
         header.pack_propagate(False)
         ttk.Label(header, text="NOVA Thermal & Power", style="Header.TLabel",
                   background="#14223c").pack(anchor="w", padx=18, pady=(12, 2))
-        tk.Label(header, text="Intel RAPL · TCC/PROCHOT offset · temperature telemetry · fan controller",
+        tk.Label(header, text="Intel RAPL · TCC/PROCHOT offset (DPTF or intel_tcc_cooling) · temperatures · fan control",
                  bg="#14223c", fg="#b4c5df", font=("Inter", 9)).pack(anchor="w", padx=18)
 
         saved = read_config()
