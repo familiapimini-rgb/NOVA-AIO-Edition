@@ -111,10 +111,15 @@ printf '%s\n' "$HASH" > "$HASHFILE"
 chmod 0600 "$HASHFILE"
 mokutil --import "$DER" --hash-file "$HASHFILE"
 
-# Only after firmware enrollment is queued do we replace the target kernel.
-rm -f "$SIGNED_TMP"
+# # Sign BOTH the installed CachyOS kernel and the installed GRUB with the
+# same per-install MOK. Shim will trust this complete chain after the user
+# enrolls the per-install public certificate in MokManager at the next boot.
+GRUB_SIGNED_TMP="$KEYDIR/.grubx64.nova-signed.efi"
+rm -f "$SIGNED_TMP" "$GRUB_SIGNED_TMP"
 sbsign --key "$KEY" --cert "$CERT" --output "$SIGNED_TMP" "$TARGET_KERNEL" >/dev/null
 sbverify --cert "$CERT" "$SIGNED_TMP" >/dev/null
+sbsign --key "$KEY" --cert "$CERT" --output "$GRUB_SIGNED_TMP" "$GRUB_SOURCE" >/dev/null
+sbverify --cert "$CERT" "$GRUB_SIGNED_TMP" >/dev/null
 if [[ ! -s "$TARGET_ROOT/boot/vmlinuz-novaos-pre-secureboot-backup" ]]; then
   cp -a "$TARGET_KERNEL" "$TARGET_ROOT/boot/vmlinuz-novaos-pre-secureboot-backup"
 fi
@@ -128,7 +133,8 @@ ESP_NOVA="$ESP_MOUNT/EFI/NOVAOS"
 install -d -m 0755 "$ESP_NOVA"
 install -m 0644 "$SHIM_SOURCE" "$ESP_NOVA/shimx64.efi"
 install -m 0644 "$MM_SOURCE" "$ESP_NOVA/mmx64.efi"
-install -m 0644 "$GRUB_SOURCE" "$ESP_NOVA/grubx64.efi"
+install -m 0644 "$GRUB_SIGNED_TMP" "$ESP_NOVA/grubx64.efi"
+rm -f "$GRUB_SIGNED_TMP"
 
 PARENT="$(lsblk -ndo PKNAME "$ESP_DEVICE" | head -n 1)"
 PARTNO="$(lsblk -ndo PARTN "$ESP_DEVICE" | head -n 1)"
