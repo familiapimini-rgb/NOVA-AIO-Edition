@@ -1,0 +1,13 @@
+[Unit]
+Description=NOVA restore configured Intel RAPL and TCC limits
+After=systemd-modules-load.service
+ConditionPathExists=/var/lib/novaos/firstboot-complete
+ConditionPathExists=/etc/default/nova-asus-control
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nova-asus-control apply-saved
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
