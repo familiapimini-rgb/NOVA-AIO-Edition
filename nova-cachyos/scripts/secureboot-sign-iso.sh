@@ -200,10 +200,8 @@ mcopy -D oO -i "$UEFI_IMG" "$SHIM" ::/EFI/BOOT/BOOTx64.EFI
 mcopy -D oO -i "$UEFI_IMG" "$PATCH/grubx64.efi" ::/EFI/BOOT/grubx64.efi
 mcopy -D oO -i "$UEFI_IMG" "$MOK_MANAGER" ::/EFI/BOOT/mmx64.efi
 mcopy -D oO -i "$UEFI_IMG" "$PATCH/MOK.cer" ::/MOK.cer
-mmd -i "$UEFI_IMG" ::/arch 2>/dev/null || true
-mmd -i "$UEFI_IMG" ::/arch/boot 2>/dev/null || true
-mmd -i "$UEFI_IMG" ::/arch/boot/x86_64 2>/dev/null || true
-mcopy -D oO -i "$UEFI_IMG" "$PATCH/vmlinuz-linux-cachyos" ::/arch/boot/x86_64/
+# Keep the large CachyOS kernel in ISO 9660, not in the 23 MiB UEFI FAT image.
+# GRUB's embedded ISO-search stage sets root to the ISO volume before loading it.
 
 REPACK="$WORK/NOVAOS-CachyOS-SecureBoot.iso"
 rm -f "$REPACK"
@@ -240,8 +238,7 @@ mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/EFI/BOOT/BOOTx64.EFI "$VERIFY/esp-shim.efi
 mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/EFI/BOOT/grubx64.efi "$VERIFY/esp-grub.efi"
 mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/EFI/BOOT/mmx64.efi "$VERIFY/esp-mmx64.efi"
 mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/MOK.cer "$VERIFY/esp-MOK.cer"
-mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/arch/boot/x86_64/vmlinuz-linux-cachyos "$VERIFY/esp-kernel.efi"
-for binary in esp-shim.efi esp-grub.efi esp-mmx64.efi esp-kernel.efi; do
+for binary in esp-shim.efi esp-grub.efi esp-mmx64.efi; do
   sbverify --list "$VERIFY/$binary" >/dev/null || { echo "Invalid signature in EFI partition: $binary" >&2; exit 20; }
 done
 cmp -s "$VERIFY/esp-MOK.cer" "$PATCH/MOK.cer" || { echo "MOK certificate in the UEFI partition does not match." >&2; exit 21; }
@@ -255,7 +252,8 @@ install -m 0644 "$PATCH/MOK.cer" "$MOK_OUTPUT"
   echo "NOVA MOK-signed Live GRUB with shim_lock and SBAT: PASS"
   echo "NOVA MOK-signed CachyOS kernel: PASS"
   echo "NOVA MOK-signed installed-system GRUB with shim_lock and SBAT: PASS"
-  echo "EFI FAT image shim/GRUB/MokManager/kernel signatures: PASS"
+  echo "EFI FAT image shim/GRUB/MokManager signatures: PASS"
+  echo "MOK-signed CachyOS kernel in ISO 9660: PASS"
   echo "MOK.cer included in EFI FAT image and ISO: PASS"
   echo "Legacy BIOS Syslinux boot image preserved by xorriso replay: configured; physical BIOS test not run"
   echo "First UEFI boot: enroll MOK.cer in MokManager, then reboot with Secure Boot enabled"
