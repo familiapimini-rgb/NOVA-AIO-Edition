@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Update
+GenericName=System and NOVAOS updater
+Comment=Update packages, kernel, firmware and NOVA core
+Exec=/usr/bin/nova-update-manager
+Icon=system-software-update
+Terminal=false
+Categories=Settings;System;

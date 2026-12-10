@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Settings
+Exec=/usr/bin/nova-settings
+Icon=preferences-system
+Terminal=false

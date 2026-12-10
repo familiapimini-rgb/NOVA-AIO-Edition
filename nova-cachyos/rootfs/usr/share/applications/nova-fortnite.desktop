@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Fortnite (Beta)
+GenericName=Fortnite Linux beta setup
+Comment=Check EAC status and open official Epic Games Launcher
+Exec=lxterminal -e nova-fortnite
+Icon=applications-games
+Terminal=false
+Categories=Game;System;

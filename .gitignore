@@ -1,0 +1,9 @@
+/output/
+/tmp/
+/work/
+*.iso
+*.iso.part-*
+*.pkg.tar.zst
+*.log
+__pycache__/
+*.py[cod]

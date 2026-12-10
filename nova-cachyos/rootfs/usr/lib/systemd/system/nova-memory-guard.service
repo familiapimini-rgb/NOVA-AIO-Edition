@@ -1,0 +1,21 @@
+[Unit]
+Description=NOVA automatic memory pressure manager
+Documentation=man:proc(5)
+After=local-fs.target
+ConditionPathExists=/var/lib/novaos/firstboot-complete
+ConditionPathExists=/etc/novaos-memory.conf
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/nova-memory-guard
+Restart=on-failure
+RestartSec=20s
+Nice=10
+IOSchedulingClass=idle
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/proc/sys/vm/drop_caches /run
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

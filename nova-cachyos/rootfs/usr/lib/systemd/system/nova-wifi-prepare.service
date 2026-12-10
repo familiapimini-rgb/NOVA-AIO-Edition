@@ -1,0 +1,14 @@
+[Unit]
+Description=NOVAOS MediaTek MT7902 Wi-Fi radio preparation
+After=systemd-modules-load.service
+Before=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/nova-wifi-prepare --boot
+RemainAfterExit=yes
+TimeoutStartSec=45
+
+[Install]
+WantedBy=multi-user.target

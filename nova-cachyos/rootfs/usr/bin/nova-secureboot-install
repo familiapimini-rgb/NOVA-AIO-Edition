@@ -1,0 +1,227 @@
+#!/usr/bin/env bash
+# Calamares host-mode hook: install the shim/MOK Secure Boot chain on the target.
+# Does not disable Secure Boot, replace Windows Boot Manager, or overwrite EFI fallback.
+set -Eeuo pipefail
+
+TARGET_ROOT="${1:?Target root mount point is required}"
+TARGET_ROOT="${TARGET_ROOT%/}"
+[[ -n "$TARGET_ROOT" && "$TARGET_ROOT" != "/" && -d "$TARGET_ROOT/usr" ]] || {
+  echo "NOVA Secure Boot: invalid target root: $TARGET_ROOT" >&2
+  exit 2
+}
+
+# Legacy BIOS installations keep the BIOS bootloader. Secure Boot is a UEFI feature.
+if [[ ! -d /sys/firmware/efi ]]; then
+  echo "NOVA Secure Boot: installer is in Legacy BIOS mode; Secure Boot UEFI chain not applied."
+  exit 0
+fi
+if ! mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled'; then
+  echo "NOVA Secure Boot: firmware Secure Boot is not active; standard bootloader preserved."
+  exit 0
+fi
+
+for command_name in mokutil openssl sbsign sbverify efibootmgr lsblk findmnt; do
+  command -v "$command_name" >/dev/null 2>&1 || {
+    echo "NOVA Secure Boot: required command not found: $command_name" >&2
+    exit 3
+  }
+done
+if ! mountpoint -q /sys/firmware/efi/efivars; then
+  mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+fi
+[[ -d /sys/firmware/efi/efivars ]] || {
+  echo "NOVA Secure Boot: EFI variables are not accessible; refusing an unbootable install." >&2
+  exit 4
+}
+
+ISO_ROOT=/run/archiso/bootmnt
+SHIM_SOURCE="$ISO_ROOT/EFI/BOOT/shimx64.efi"
+MM_SOURCE="$ISO_ROOT/EFI/BOOT/mmx64.efi"
+LIVE_GRUB_SOURCE="$ISO_ROOT/EFI/BOOT/grubx64.efi"
+GRUB_SOURCE="$ISO_ROOT/EFI/NOVAOS/grub-installed-unsigned.efi"
+BUILD_MOK_SOURCE="$ISO_ROOT/MOK.cer"
+for source in "$SHIM_SOURCE" "$MM_SOURCE" "$LIVE_GRUB_SOURCE" "$GRUB_SOURCE" "$BUILD_MOK_SOURCE"; do
+  [[ -s "$source" ]] || {
+    echo "NOVA Secure Boot: missing boot asset on Live media: $source" >&2
+    exit 5
+  }
+done
+for signed_binary in "$SHIM_SOURCE" "$MM_SOURCE"; do
+  sbverify --list "$signed_binary" >/dev/null || {
+    echo "NOVA Secure Boot: invalid vendor EFI signature: $signed_binary" >&2
+    exit 6
+  }
+done
+
+# Verify that the Live GRUB came from this USB's MOK and that the user enrolled it.
+LIVE_MOK_CERT="$(mktemp)"
+trap 'rm -f "$LIVE_MOK_CERT"' EXIT
+openssl x509 -inform DER -in "$BUILD_MOK_SOURCE" -out "$LIVE_MOK_CERT"
+sbverify --cert "$LIVE_MOK_CERT" "$LIVE_GRUB_SOURCE" >/dev/null || {
+  echo "NOVA Secure Boot: Live GRUB does not match the USB MOK certificate." >&2
+  exit 6
+}
+mokutil --test-key "$BUILD_MOK_SOURCE" >/dev/null 2>&1 || {
+  echo "NOVA Secure Boot: USB MOK is not enrolled; refusing installation." >&2
+  exit 6
+}
+rm -f "$LIVE_MOK_CERT"
+trap - EXIT
+
+# Find the FAT EFI System Partition mounted by Calamares below TARGET_ROOT.
+ESP_MOUNT=""
+ESP_DEVICE=""
+while read -r mount_target mount_source mount_type; do
+  [[ "$mount_type" == "vfat" ]] || continue
+  case "$mount_target" in
+    "$TARGET_ROOT"/*)
+      if (( ${#mount_target} > ${#ESP_MOUNT} )); then
+        ESP_MOUNT="$mount_target"
+        ESP_DEVICE="$mount_source"
+      fi
+      ;;
+  esac
+done < <(findmnt -rn -o TARGET,SOURCE,FSTYPE)
+
+[[ -n "$ESP_MOUNT" && -n "$ESP_DEVICE" ]] || {
+  echo "NOVA Secure Boot: no FAT EFI System Partition mounted below $TARGET_ROOT." >&2
+  exit 7
+}
+
+# Sign the installed kernel, not the Live kernel: repository updates may have
+# changed its version since the ISO was built.
+TARGET_KERNEL="$TARGET_ROOT/boot/vmlinuz-linux-cachyos"
+[[ -s "$TARGET_KERNEL" ]] || {
+  echo "NOVA Secure Boot: installed kernel missing: $TARGET_KERNEL" >&2
+  exit 8
+}
+
+KEYDIR="$TARGET_ROOT/etc/secureboot"
+KEY="$KEYDIR/NOVAOS-Installed-MOK.key"
+CERT="$KEYDIR/NOVAOS-Installed-MOK.crt"
+DER="$KEYDIR/NOVAOS-Installed-MOK.cer"
+HASHFILE="$KEYDIR/mok-password.hash"
+SIGNED_TMP="$TARGET_ROOT/boot/.vmlinuz-linux-cachyos.nova-signed"
+install -d -m 0700 "$KEYDIR"
+if [[ -e "$KEY" || -e "$CERT" || -e "$DER" ]]; then
+  echo "NOVA Secure Boot: refusing to overwrite an existing installation MOK." >&2
+  exit 9
+fi
+
+# A per-install 2048-bit key is created locally. Its private part never ships
+# in the ISO/release. Queue enrollment before replacing the installed kernel.
+umask 077
+openssl req -new -x509 -newkey rsa:2048 -sha256 -nodes -days 3650 \
+  -subj "/CN=NOVAOS Installed Kernel MOK/" \
+  -keyout "$KEY" -out "$CERT" >/dev/null 2>&1
+openssl x509 -in "$CERT" -outform DER -out "$DER"
+chmod 0600 "$KEY" "$CERT"
+chmod 0644 "$DER"
+
+HASH="$(mokutil --generate-hash=NOVA-MOK-2026 2>/dev/null | grep -oE '\$6\$[^[:space:]]+' | tail -n 1 || true)"
+[[ "$HASH" == \$6\$* ]] || {
+  echo "NOVA Secure Boot: could not generate the one-time MokManager password hash." >&2
+  exit 10
+}
+printf '%s\n' "$HASH" > "$HASHFILE"
+chmod 0600 "$HASHFILE"
+mokutil --import "$DER" --hash-file "$HASHFILE"
+
+# # Sign BOTH the installed CachyOS kernel and the installed GRUB with the
+# same per-install MOK. Shim will trust this complete chain after the user
+# enrolls the per-install public certificate in MokManager at the next boot.
+GRUB_SIGNED_TMP="$KEYDIR/.grubx64.nova-signed.efi"
+rm -f "$SIGNED_TMP" "$GRUB_SIGNED_TMP"
+sbsign --key "$KEY" --cert "$CERT" --output "$SIGNED_TMP" "$TARGET_KERNEL" >/dev/null
+sbverify --cert "$CERT" "$SIGNED_TMP" >/dev/null
+sbsign --key "$KEY" --cert "$CERT" --output "$GRUB_SIGNED_TMP" "$GRUB_SOURCE" >/dev/null
+sbverify --cert "$CERT" "$GRUB_SIGNED_TMP" >/dev/null
+if [[ ! -s "$TARGET_ROOT/boot/vmlinuz-novaos-pre-secureboot-backup" ]]; then
+  cp -a "$TARGET_KERNEL" "$TARGET_ROOT/boot/vmlinuz-novaos-pre-secureboot-backup"
+fi
+install -m 0644 "$SIGNED_TMP" "$TARGET_KERNEL"
+rm -f "$SIGNED_TMP"
+install -m 0644 "$BUILD_MOK_SOURCE" "$KEYDIR/NOVAOS-Live-MOK.cer"
+
+# Install a separate boot directory and NVRAM entry. Windows Boot Manager and
+# EFI/BOOT/BOOTX64.EFI are deliberately untouched.
+ESP_NOVA="$ESP_MOUNT/EFI/NOVAOS"
+install -d -m 0755 "$ESP_NOVA"
+install -m 0644 "$SHIM_SOURCE" "$ESP_NOVA/shimx64.efi"
+install -m 0644 "$MM_SOURCE" "$ESP_NOVA/mmx64.efi"
+install -m 0644 "$GRUB_SIGNED_TMP" "$ESP_NOVA/grubx64.efi"
+rm -f "$GRUB_SIGNED_TMP"
+
+PARENT="$(lsblk -ndo PKNAME "$ESP_DEVICE" | head -n 1)"
+PARTNO="$(lsblk -ndo PARTN "$ESP_DEVICE" | head -n 1)"
+[[ -n "$PARENT" && -n "$PARTNO" ]] || {
+  echo "NOVA Secure Boot: cannot identify the ESP's parent disk/partition." >&2
+  exit 11
+}
+DISK="/dev/$PARENT"
+
+# Calamares' standard bootloader step creates a direct GRUB NVRAM entry for
+# BIOS/non-Secure-Boot compatibility. In Secure Boot mode that direct path
+# must not remain: it bypasses shim and is not trusted by the firmware.
+# Remove only NOVAOS entries pointing at its GRUB/shim files; never touch
+# Windows Boot Manager or any other vendor's entry.
+while IFS= read -r boot_line; do
+  [[ "$boot_line" =~ ^Boot([[:xdigit:]]{4})\\*?[[:space:]] ]] || continue
+  boot_number="${BASH_REMATCH[1]}"
+  lower_line="${boot_line,,}"
+  case "$lower_line" in
+    *'file(\efi\novaos\grubx64.efi)'*|*'file(\efi\novaos\shimx64.efi)'*)
+      echo "NOVA Secure Boot: replacing direct NOVA EFI entry Boot$boot_number with shim."
+      efibootmgr --bootnum "$boot_number" --delete-bootnum
+      ;;
+  esac
+done < <(efibootmgr -v)
+
+efibootmgr --create --disk "$DISK" --part "$PARTNO" \
+  --label "NOVAOS Secure Boot" --loader '\EFI\NOVAOS\shimx64.efi'
+
+cat > "$KEYDIR/ENROLL-MOK.txt" <<'EOF'
+NOVAOS Secure Boot — primer arranque instalado
+================================================
+
+Secure Boot permanece activado. NOVAOS preparó una clave local para firmar
+las futuras actualizaciones del kernel CachyOS de este equipo.
+
+En el siguiente reinicio aparecerá el gestor azul MokManager:
+
+1. Selecciona "Enroll MOK".
+2. Selecciona "Continue".
+3. Confirma con "Yes".
+4. Escribe la contraseña temporal: NOVA-MOK-2026
+5. Selecciona "Reboot".
+
+Después del registro, NOVAOS arrancará desde el SSD con Secure Boot activo.
+Esta no es la contraseña de Windows, de NOVAOS ni de la BIOS.
+
+La clave privada queda guardada localmente en /etc/secureboot y no se publica.
+El kernel especial de EAC de CachyOS no se modifica ni se vuelve a firmar.
+EOF
+chmod 0644 "$KEYDIR/ENROLL-MOK.txt"
+
+for HOME_DIR in "$TARGET_ROOT"/home/*; do
+  [[ -d "$HOME_DIR" ]] || continue
+  OWNER="$(stat -c '%U' "$HOME_DIR")"
+  GROUP="$(stat -c '%G' "$HOME_DIR")"
+  install -d -m 0755 "$HOME_DIR/Desktop"
+  cat > "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" <<'EOF_DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=NOVA Secure Boot enrollment
+Comment=Instructions for the first installed-system boot
+Exec=mousepad /etc/secureboot/ENROLL-MOK.txt
+Icon=security-high
+Terminal=false
+Categories=System;
+EOF_DESKTOP
+  chmod 0755 "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop"
+  chown "$OWNER:$GROUP" "$HOME_DIR/Desktop/NOVA-SecureBoot.desktop" 2>/dev/null || true
+done
+
+echo "NOVA Secure Boot: shim Microsoft + GRUB MOK + kernel firmado localmente."
+echo "NOVA Secure Boot: MOK de instalación importada para el siguiente reinicio."
+echo "NOVA Secure Boot: Windows Boot Manager y EFI fallback permanecen intactos."

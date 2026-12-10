@@ -1,14 +1,18 @@
-name: Validate NOVA project
+name: Validate NOVAOS CachyOS
 
 on:
   push:
     branches: [main]
+    paths:
+      - 'nova-cachyos/**'
+      - 'VALIDATE-PROJECT.sh'
+      - '.github/workflows/validate.yml'
   pull_request:
     branches: [main]
-
-concurrency:
-  group: novaos-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    paths:
+      - 'nova-cachyos/**'
+      - 'VALIDATE-PROJECT.sh'
+      - '.github/workflows/validate.yml'
 
 permissions:
   contents: read
@@ -16,23 +20,26 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate project structure and Bash syntax
+
+      - name: Validate NOVAOS CachyOS profile
+        shell: bash
         run: |
+          set -Eeuo pipefail
           chmod +x VALIDATE-PROJECT.sh
           ./VALIDATE-PROJECT.sh
-      - name: Validate SVG assets
+
+      - name: Validate NOVA branding assets
+        shell: bash
         run: |
+          set -Eeuo pipefail
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
-          files = [
-              Path("config/includes.chroot/usr/share/backgrounds/nova/nova-wallpaper.svg"),
-              Path("config/includes.chroot/usr/share/icons/hicolor/scalable/apps/nova-finder.svg"),
-          ]
-          for path in files:
-              ET.parse(path)
-              print(f"SVG OK: {path}")
+          svg = Path("nova-cachyos/rootfs/usr/share/backgrounds/nova/nova-wallpaper.svg")
+          ET.parse(svg)
+          print("SVG OK:", svg)
           PY

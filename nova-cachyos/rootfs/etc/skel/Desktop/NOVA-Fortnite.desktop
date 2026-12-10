@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Fortnite (Beta)
+Comment=Check Secure Boot/EAC and open Epic Games Launcher
+Exec=lxterminal -e nova-fortnite
+Icon=applications-games
+Terminal=false
+Categories=Game;System;

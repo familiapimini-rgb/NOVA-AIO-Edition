@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+CONFIG=/etc/novaos-memory.conf
+usage(){ echo "Usage: nova-memory-config save ENABLED(0|1) AVAILABLE_PERCENT(5..40) PSI_FULL_AVG10(0.10..10) COOLDOWN_SECONDS(60..1800)"; }
+if (( EUID != 0 )); then
+  command -v pkexec >/dev/null 2>&1 || { echo "pkexec/polkit unavailable" >&2; exit 3; }
+  exec pkexec /usr/bin/nova-memory-config "$@"
+fi
+[[ $# -eq 5 && "$1" == "save" ]] || { usage >&2; exit 2; }
+enabled="$2"
+threshold="$3"
+psi="$4"
+cooldown="$5"
+[[ "$enabled" =~ ^[01]$ ]] || { echo "ENABLED must be 0 or 1" >&2; exit 2; }
+[[ "$threshold" =~ ^[0-9]+$ ]] && (( threshold >= 5 && threshold <= 40 )) || { echo "Available-memory threshold must be 5..40%" >&2; exit 2; }
+[[ "$psi" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "PSI threshold must be a decimal number" >&2; exit 2; }
+awk -v x="$psi" 'BEGIN {exit !(x >= 0.10 && x <= 10.0)}' || { echo "PSI full avg10 threshold must be 0.10..10.0" >&2; exit 2; }
+[[ "$cooldown" =~ ^[0-9]+$ ]] && (( cooldown >= 60 && cooldown <= 1800 )) || { echo "Cooldown must be 60..1800 seconds" >&2; exit 2; }
+install -d -m 0755 /etc
+tmp="$(mktemp /etc/novaos-memory.conf.XXXXXX)"
+cat > "$tmp" <<EOF
+ENABLED=$enabled
+AVAIL_THRESHOLD_PERCENT=$threshold
+PSI_FULL_AVG10_MIN=$psi
+COOLDOWN_SECONDS=$cooldown
+POLL_SECONDS=15
+EOF
+install -m 0644 "$tmp" "$CONFIG"
+rm -f "$tmp"
+systemctl daemon-reload
+if [[ "$enabled" == "1" ]]; then
+  systemctl enable --now nova-memory-guard.service
+  echo "Automatic NOVA memory guard enabled and running."
+else
+  systemctl disable --now nova-memory-guard.service 2>/dev/null || true
+  echo "Automatic NOVA memory guard disabled."
+fi
+echo "Saved: MemAvailable <= "$threshold"% AND PSI full avg10 >= "$psi", cooldown "$cooldown"s."

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+install -d -m 0755 /var/lib/novaos
+install -m 0644 /usr/share/nova-aio/os-release /etc/os-release
+
+# Generate the language entry in the installed system's existing glibc config.
+if [[ -f /etc/locale.gen ]]; then
+  sed -i 's/^# *es_CO.UTF-8 UTF-8/es_CO.UTF-8 UTF-8/' /etc/locale.gen
+  locale-gen es_CO.UTF-8 || true
+fi
+
+# Colombia timezone; keep timezone files out of the NOVA package to avoid collisions.
+if [[ -e /usr/share/zoneinfo/America/Bogota ]]; then
+  ln -snf /usr/share/zoneinfo/America/Bogota /etc/localtime
+  printf '%s\n' America/Bogota > /etc/timezone
+  timedatectl set-timezone America/Bogota 2>/dev/null || true
+fi
+
+install -d -m 0755 /etc/lightdm
+cat > /etc/lightdm/lightdm-gtk-greeter.conf <<'EOF'
+[greeter]
+background=/usr/share/backgrounds/nova/nova-wallpaper.svg
+theme-name=adw-gtk3-dark
+icon-theme-name=Papirus-Dark
+font-name=Inter 10
+EOF
+
+# ArchISO uses a temporary live account; do not enable automatic login on installed NOVAOS.
+if [[ ! -e /run/archiso/bootmnt ]]; then
+  cat > /etc/lightdm/lightdm.conf <<'EOF'
+[LightDM]
+[Seat:*]
+greeter-session=lightdm-gtk-greeter
+user-session=openbox
+EOF
+fi
+
+systemctl enable NetworkManager.service 2>/dev/null || true
+systemctl enable lightdm.service 2>/dev/null || true
+systemctl enable power-profiles-daemon.service 2>/dev/null || true
+systemctl enable nova-wifi-prepare.service 2>/dev/null || true
+systemctl enable systemd-timesyncd.service 2>/dev/null || true
+
+# Do not mark the Live USB as an installed system or start persistent managers there.
+if [[ ! -d /run/archiso ]]; then
+  touch /var/lib/novaos/firstboot-complete
+  systemctl enable nova-asus-control-apply.service 2>/dev/null || true
+  if grep -qx 'ENABLED=1' /etc/novaos-memory.conf 2>/dev/null; then
+    systemctl enable --now nova-memory-guard.service 2>/dev/null || true
+  fi
+fi

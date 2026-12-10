@@ -1,82 +1,99 @@
-# Instalar NOVAOS en la HP All-in-One desde una USB
+# Descargar, grabar y probar NOVAOS CachyOS Secure Boot
 
-## Antes de comenzar
+## 1. Descargar la versión
 
-Necesitas la ISO resultante de una ejecución **exitosa** de GitHub Actions, el archivo SHA-256 y el Kingston USB de 4 GB. Conecta el HP a la corriente y, de ser posible, usa Ethernet durante la instalación.
+Abre el [release NOVAOS CachyOS Secure Boot build 32](https://github.com/familiapimini-rgb/NOVA-AIO-Edition/releases/tag/novaos-cachyos-sb-mok-48643627366-1) y descarga todos estos archivos:
 
-**Haz copia de seguridad de tus archivos antes de instalar.** El particionado puede borrar el disco interno. No selecciones borrar disco hasta haber comprobado el destino y confirmado que no necesitas conservar Windows ni sus datos.
+- NOVAOS-CachyOS.iso.part-00
+- NOVAOS-CachyOS.iso.part-01
+- NOVAOS-CachyOS.iso.sha256
+- NOVAOS-CachyOS-MOK.cer (certificado público de la edición Live)
 
-## 1. Descargar y verificar la ISO
+Guárdalos en una misma carpeta. No necesitas descargar ni instalar herramientas del constructor.
 
-Abre el repositorio y entra en Actions. Descarga el artefacto `NOVA-AIO-ISO` únicamente de la ejecución cuyo resultado sea Success. Dentro debe estar la ISO y su archivo `.sha256`.
+## 2. Reconstruir la ISO
 
-En Windows, extrae el ZIP y abre PowerShell en esa carpeta:
+En Windows, abre CMD en esa carpeta y ejecuta:
 
-    Get-FileHash .\NOVA-AIO-Edition.iso -Algorithm SHA256
-    Get-Content .\NOVA-AIO-Edition.iso.sha256
+    copy /b NOVAOS-CachyOS.iso.part-00+NOVAOS-CachyOS.iso.part-01 NOVAOS-CachyOS.iso
+    certutil -hashfile NOVAOS-CachyOS.iso SHA256
 
-Los hashes deben ser idénticos. Comprueba también que la ISO mida menos de **3.500.000.000 bytes**. No uses compilaciones fallidas, canceladas o antiguas.
+El resultado SHA-256 debe ser exactamente:
 
-## 2. Crear la USB con Rufus
+    059e092b322e73e734f77835e1bdf6a286b7223e00e1becc5cf129f08c3af717
 
-1. Descarga Rufus desde https://rufus.ie/.
-2. Conecta el Kingston. Se borrará por completo.
-3. En Rufus, selecciona el Kingston correcto por nombre y capacidad.
-4. Selecciona `NOVA-AIO-Edition.iso`.
-5. Pulsa Empezar. Si pregunta entre modo ISO y modo DD, selecciona **DD** para escribir la imagen híbrida sin alterarla.
-6. Espera a que finalice y expulsa la memoria de forma segura.
+Compáralo también con el contenido de NOVAOS-CachyOS.iso.sha256. Si no coincide, no grabes la memoria: vuelve a descargar las partes.
 
-**No selecciones el disco duro/SSD interno del HP ni otra memoria.** Verifica dos veces la capacidad de la unidad de destino.
+En Linux:
 
-## 3. Arrancar la HP desde la USB
+    cat NOVAOS-CachyOS.iso.part-* > NOVAOS-CachyOS.iso
+    sha256sum -c NOVAOS-CachyOS.iso.sha256
 
-1. Apaga el equipo por completo y deja la USB conectada.
-2. Enciende y pulsa repetidamente **Esc** apenas arranque.
-3. En el Startup Menu de HP, pulsa **F9** (Boot Device Options).
-4. Selecciona el Kingston, preferentemente la entrada que empieza por `UEFI:`.
-5. Selecciona **NOVAOS Live**. No instales todavía.
+La imagen ocupa 1.932.525.568 bytes; cabe en la memoria Kingston de 4 GB del proyecto.
 
-En muchos HP All-in-One Esc abre Startup Menu y F9 permite elegir el dispositivo de arranque; la tecla exacta puede variar según el modelo. <https://h30434.www3.hp.com/t5/Desktop-Boot-and-Lockup/How-to-access-Boot-Menu-on-HP-Envy-all-in-one/td-p/9643847>
+## 3. Grabar la memoria USB
 
-Si no aparece la USB, prueba otro puerto y vuelve a grabarla con Rufus en modo DD. No cambies SATA/RAID ni desactives Secure Boot sin anotar la configuración original.
+1. Conecta la Kingston y verifica por nombre y capacidad que seleccionas la unidad USB correcta. El proceso borra su contenido.
+2. Abre Rufus, selecciona NOVAOS-CachyOS.iso y pulsa Empezar.
+3. Cuando Rufus pregunte el modo de escritura, selecciona DD Image mode.
+4. Espera a que termine y expulsa la USB de forma segura.
 
-## 4. Probar el modo Live
+Descarga Rufus desde https://rufus.ie/. No selecciones el SSD interno.
 
-Espera al splash NOVA y luego al escritorio. En esta fase no debes modificar el disco interno.
+## 4. Primer arranque UEFI y enrolamiento de la MOK del Live
 
-Comprueba pantalla y resolución, teclado, mouse, Wi-Fi/Ethernet, altavoces, micrófono, cámara, dock, barra superior y administrador de componentes. Si algo esencial no funciona, no instales todavía.
+Mantén Secure Boot activado. En el menú de arranque del ASUS selecciona la entrada UEFI correspondiente a Kingston (no Legacy/CSM).
 
-## 5. Instalar en el disco interno
+En el primer arranque, shim puede mostrar una pantalla de seguridad/MokManager porque todavía no conoce la clave pública que firmó el GRUB de NOVA. Es el proceso esperado de enrolamiento de la clave propia:
 
-En el escritorio Live abre el icono **Instalar NOVA AIO**. También puedes buscar Calamares/Instalar desde el menú NOVA.
+1. En MokManager elige Enroll key from disk.
+2. Selecciona el volumen EFI de la memoria (normalmente identificado como ARCHISO_EFI).
+3. Selecciona MOK.cer en la raíz del volumen.
+4. Confirma el enrolamiento y reinicia.
+5. Vuelve a seleccionar la Kingston en modo UEFI. Secure Boot debe seguir activado.
 
-1. Escoge idioma y distribución del teclado.
-2. Zona horaria: **America/Bogota**.
-3. En particionado, identifica el disco interno por capacidad y modelo.
-4. La opción de borrar disco elimina el sistema y los datos existentes. Úsala solo con copia de seguridad hecha y si deseas reemplazar todo.
-5. Para conservar Windows o archivos, no selecciones borrado automático. El particionado manual exige identificar la partición EFI, sistema y datos; si no estás seguro, cancela antes de escribir cambios.
-6. Crea el usuario y contraseña y guárdalos.
-7. Revisa el resumen: disco, particiones y acciones. Confirma solo si todo corresponde a lo que deseas.
-8. Espera a que Calamares termine sin apagar el equipo.
-9. Reinicia y retira la USB cuando se indique.
+Shim está diseñado para iniciar MokManager cuando no reconoce la firma MOK del siguiente cargador; la clave se almacena en la lista MOK del equipo. Consulta también la [documentación de Secure Boot de ArchWiki](https://wiki.archlinux.org/title/Unified_Extensible_Firmware_Interface/Secure_Boot#shim).
 
-## 6. Primer inicio y actualizaciones
+Si no aparece MokManager, el certificado no se muestra o aparece un error distinto, detente y guarda una foto del mensaje. No desactives Secure Boot como solución improvisada.
 
-Inicia sesión con el usuario y contraseña que creaste. NOVA aplica el perfil del escritorio y el temporizador hace comprobaciones diarias.
+## 5. Probar el modo Live antes de instalar
 
-Abre **NOVA Update** desde el dock o menú. Busca paquetes Debian, kernel, firmware/controladores y actualizaciones UEFI compatibles mediante fwupd. Las búsquedas son automáticas; instalar actualizaciones requiere confirmación. Las actualizaciones de firmware solo deben ejecutarse con corriente estable y sin apagar el equipo.
+Comprueba primero que el escritorio abre y que funcionan, en la medida posible, pantalla, teclado, touchpad, brillo, audio, Ethernet y Wi‑Fi. Para el MT7902 abre NOVA Wi‑Fi Diagnostic y guarda el informe si no detecta redes o no conecta.
 
-La consulta de la rama privada de NOVAOS necesita un token Fine-grained de GitHub con permiso mínimo **Contents: Read**. Se guarda solo en el HP, no en el repositorio:
+La inclusión estática del driver y del firmware pasó el build, pero el escaneo, autenticación WPA y DHCP no han sido probados físicamente en este ASUS. No instales todavía si algún componente esencial no funciona.
 
-    sudo install -o root -g root -m 0600 /dev/null /etc/novaos-updater-token
-    sudo nano /etc/novaos-updater-token
+## 6. Instalar conservando Windows
 
-Pega el token, guarda y cierra. Sin token, NOVA Update sigue comprobando Debian, kernel, drivers y firmware; no podrá consultar ni actualizar la rama privada de NOVAOS.
+**La unidad interna del VivoBook usa GPT y contiene Windows. No la conviertas a MBR. No elijas “borrar disco”.**
 
-## 7. Si algo falla
+En Calamares:
 
-Puedes arrancar otra vez desde la USB y usar el modo Live para recuperar archivos. No formatees ni reinstales repetidamente antes de recuperar datos. La ISO Live permite diagnosticar hardware y respaldar información.
+1. Selecciona particionado manual.
+2. Identifica por capacidad y modelo el SSD interno correcto.
+3. Conserva las particiones de Windows.
+4. Reutiliza la partición EFI System Partition existente como partición EFI del sistema instalado, sin formatearla.
+5. Crea la partición Linux de NOVAOS únicamente en espacio libre o espacio que hayas preparado previamente.
+6. Antes de confirmar, revisa el resumen de particiones y operaciones. Cancela si aparece una acción que borre o formatee Windows o la ESP.
 
-Proyecto: https://github.com/familiapimini-rgb/NOVA-AIO-Edition  
-Acciones y artefactos: https://github.com/familiapimini-rgb/NOVA-AIO-Edition/actions  
-Rufus: https://rufus.ie/
+El instalador NOVA conserva Windows Boot Manager y no sobrescribe el archivo EFI fallback. NOVAOS tendrá una entrada de arranque propia. El GRUB de NOVA no encadena directamente el cargador de Windows; para volver a Windows elige Windows Boot Manager desde el menú de arranque UEFI.
+
+## 7. Segundo enrolamiento: MOK del sistema instalado
+
+Cuando Calamares termina con Secure Boot activo, NOVAOS crea una segunda clave MOK local para el kernel y GRUB del SSD, y deja una solicitud pendiente. En el primer arranque desde el SSD, MokManager presentará el segundo enrolamiento:
+
+1. Selecciona Enroll MOK y luego Continue.
+2. Confirma con Yes.
+3. Introduce la contraseña temporal que muestra el instalador: NOVA-MOK-2026.
+4. Reinicia.
+
+Esta contraseña solo confirma el enrolamiento de la MOK local; no es la contraseña de Windows, de usuario ni de BIOS. La clave privada de instalación queda guardada localmente en el SSD y no se publica.
+
+## 8. Límites conocidos
+
+- La ISO y sus firmas tienen verificación automatizada; el arranque real en el X1502VA todavía no está certificado.
+- BIOS/Legacy conserva una ruta Syslinux, pero Secure Boot solo existe en UEFI.
+- El comportamiento del ventilador y los límites RAPL dependen de las interfaces que exponga el firmware.
+- NOVA incluye asistente Fortnite/EAC, pero no declara que Epic haya certificado este equipo ni que el juego haya sido probado.
+- Haz una copia de seguridad antes de tocar particiones.
+
+Release: https://github.com/familiapimini-rgb/NOVA-AIO-Edition/releases/tag/novaos-cachyos-sb-mok-48643627366-1

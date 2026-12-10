@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#071226"/><stop offset=".55" stop-color="#142b50"/><stop offset="1" stop-color="#090f20"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#82caff" stop-opacity=".40"/><stop offset="1" stop-color="#82caff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1920" height="1080" fill="url(#bg)"/>
+<circle cx="1430" cy="280" r="650" fill="url(#glow)"/>
+<g fill="none" stroke="#a7d6ff" stroke-opacity=".12">
+ <path d="M0 800 Q480 500 960 800 T1920 770" stroke-width="3"/>
+ <path d="M0 880 Q480 580 960 880 T1920 850" stroke-width="2"/>
+ <path d="M0 960 Q480 660 960 960 T1920 930" stroke-width="1"/>
+</g>
+<g transform="translate(840 310)">
+ <rect x="0" y="0" width="240" height="240" rx="68" fill="#12274b" stroke="#d5eaff" stroke-opacity=".35" stroke-width="4"/>
+ <path d="M55 190V50h28l95 94V50h30v140h-28L85 96v94z" fill="#8acfff"/>
+ <circle cx="190" cy="45" r="9" fill="#c7f6ff"/>
+</g>
+<text x="960" y="640" text-anchor="middle" fill="#edf5ff" font-size="54" font-family="Inter, sans-serif" letter-spacing="12">N O V A O S</text>
+<text x="960" y="695" text-anchor="middle" fill="#9eb8da" font-size="19" font-family="Inter, sans-serif" letter-spacing="5">LIGHT · FAST · YOURS</text>
+</svg>
