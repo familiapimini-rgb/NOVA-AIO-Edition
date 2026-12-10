@@ -1,32 +1,40 @@
 #!/usr/bin/env bash
 set -u
-echo "NOVAOS · EAC Linux v2 diagnostics"
+echo "NOVAOS · Secure Boot / Easy Anti-Cheat Linux v2"
 echo "Kernel: $(uname -r)"
-echo "EAC userspace and boot packages:"
-for package in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook; do
-  pacman -Q "$package" 2>/dev/null || echo "$package: NOT INSTALLED"
-done
+echo
 echo "EAC packages:"
-for package in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook; do
+for package in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook cachyos-eac-signing-key sbctl mokutil tpm2-tools; do
   pacman -Q "$package" 2>/dev/null || echo "$package: NOT INSTALLED"
 done
 echo
-if command -v eac-status >/dev/null 2>&1; then
-  eac-status || true
-else
-  echo "eac-status not found. Confirm CachyOS EAC packages and signing setup."
-fi
-echo
-echo "Secure Boot:"
-command -v mokutil >/dev/null 2>&1 && mokutil --sb-state || echo "mokutil unavailable"
+echo "Firmware Secure Boot:"
+if command -v mokutil >/dev/null 2>&1; then mokutil --sb-state; else echo "mokutil unavailable"; fi
+if command -v sbctl >/dev/null 2>&1; then sbctl status 2>&1 || true; fi
 echo
 echo "TPM 2.0:"
+found=0
 for path in /sys/class/tpm/tpm*/tpm_version_major; do
-  [[ -r "$path" ]] && printf '%s: %s\n' "$path" "$(cat "$path")"
+  [[ -r "$path" ]] || continue
+  found=1
+  printf '%s: %s\n' "$path" "$(cat "$path")"
 done
+(( found == 1 )) || echo "No TPM version file detected."
 echo
-echo "IOMMU groups:"
-find /sys/kernel/iommu_groups -mindepth 1 -maxdepth 1 -type d -print -quit 2>/dev/null || true
+echo "IOMMU:"
+find /sys/kernel/iommu_groups -mindepth 1 -maxdepth 1 -type d -print -quit 2>/dev/null || echo "No IOMMU groups detected."
 echo
-echo "EAC package/kernel presence is not a promise that Epic will authorise this distribution."
-echo "Secure Boot trust, TPM, IOMMU and a real game launch must be confirmed on the actual ASUS."
+echo "EAC verification:"
+if command -v eac-status >/dev/null 2>&1; then
+  eac-status 2>&1 || true
+else
+  echo "eac-status not found. Update cachyos-settings."
+fi
+echo
+echo "UEFI EAC entry:"
+if command -v efibootmgr >/dev/null 2>&1; then
+  efibootmgr 2>/dev/null | grep -E "BootCurrent|BootNext|CachyOS EAC|NOVAOS|Windows Boot Manager" || true
+fi
+echo
+echo "EAC package/kernel presence alone does not certify the boot or the game."
+echo "After using the EAC entry, eac-status must finish with 'All checks passed'."
