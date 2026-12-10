@@ -8,6 +8,8 @@ on:
       - 'config/**'
       - 'VALIDATE-PROJECT.sh'
       - '.github/workflows/build-secureboot-iso.yml'
+  pull_request:
+    branches: [novaos-cachyos-secureboot-v6]
 
 concurrency:
   group: novaos-secureboot-${{ github.ref }}
@@ -111,6 +113,7 @@ jobs:
           retention-days: 30
 
       - name: Publish Secure Boot release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: novaos-secureboot-${{ github.run_id }}-${{ github.run_attempt }}
