@@ -166,8 +166,8 @@ sbsign --key "$PATCH/NOVAOS-MOK.key" --cert "$PATCH/NOVAOS-MOK.crt" \
   --output "$PATCH/grubx64.efi" "$PATCH/grub-live-unsigned.efi" >/dev/null
 sbsign --key "$PATCH/NOVAOS-MOK.key" --cert "$PATCH/NOVAOS-MOK.crt" \
   --output "$PATCH/vmlinuz-linux-cachyos" "$PATCH/vmlinuz-linux-cachyos-unsigned" >/dev/null
-sbverify --list "$PATCH/grubx64.efi" >/dev/null
-sbverify --list "$PATCH/vmlinuz-linux-cachyos" >/dev/null
+sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$PATCH/grubx64.efi" >/dev/null
+sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$PATCH/vmlinuz-linux-cachyos" >/dev/null
 
 # A second standalone GRUB is embedded with a generic installed-system config.
 # It searches for Calamares' grub.cfg without overwriting Windows' EFI fallback.
@@ -215,7 +215,7 @@ grep -q 'NOVAOS-SHIM-LOCK-REQUIRED' "$PATCH/grub-installed.cfg" || {
 }
 sbsign --key "$PATCH/NOVAOS-MOK.key" --cert "$PATCH/NOVAOS-MOK.crt" \
   --output "$PATCH/grub-installed.efi" "$PATCH/grub-installed-unsigned.efi" >/dev/null
-sbverify --list "$PATCH/grub-installed.efi" >/dev/null
+sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$PATCH/grub-installed.efi" >/dev/null
 objdump -j .sbat -s "$PATCH/grubx64.efi" >/dev/null 2>&1 || { echo "Live GRUB lacks required SBAT section." >&2; exit 23; }
 objdump -j .sbat -s "$PATCH/grub-installed.efi" >/dev/null 2>&1 || { echo "Installed GRUB lacks required SBAT section." >&2; exit 24; }
 
@@ -263,12 +263,24 @@ VERIFY_ARGS=(
   -extract /EFI/BOOT/mmx64.efi "$VERIFY/mmx64.efi"
   -extract /EFI/NOVAOS/grubx64.efi "$VERIFY/grub-installed.efi"
   -extract /arch/boot/x86_64/vmlinuz-linux-cachyos "$VERIFY/kernel.efi"
+  -extract /MOK.cer "$VERIFY/iso-MOK.cer"
 )
 xorriso "${VERIFY_ARGS[@]}" >/dev/null
-for binary in shim.efi grub.efi mmx64.efi grub-installed.efi kernel.efi; do
+for binary in shim.efi mmx64.efi; do
   [[ -s "$VERIFY/$binary" ]] || { echo "Missing signed ISO file: $binary" >&2; exit 17; }
-  sbverify --list "$VERIFY/$binary" >/dev/null || { echo "Invalid PE signature: $binary" >&2; exit 18; }
+  sbverify --list "$VERIFY/$binary" >/dev/null || { echo "Invalid vendor signature: $binary" >&2; exit 18; }
 done
+for binary in grub.efi grub-installed.efi kernel.efi; do
+  [[ -s "$VERIFY/$binary" ]] || { echo "Missing MOK-signed ISO file: $binary" >&2; exit 17; }
+  sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$VERIFY/$binary" >/dev/null || {
+    echo "ISO file is not signed by the release MOK: $binary" >&2
+    exit 18
+  }
+done
+cmp -s "$VERIFY/iso-MOK.cer" "$PATCH/MOK.cer" || {
+  echo "MOK certificate in the ISO root does not match the signing key." >&2
+  exit 21
+}
 xorriso -osirrox on -indev "$ISO" -extract_boot_images "$VERIFY/boot-images"
 mapfile -t VERIFY_EFI_IMAGES < <(find "$VERIFY/boot-images" -maxdepth 1 -type f -iname 'eltorito_img*_uefi.img' -print)
 [[ "${#VERIFY_EFI_IMAGES[@]}" -eq 1 ]] || { echo "Could not re-extract the rebuilt UEFI boot image." >&2; exit 19; }
@@ -276,9 +288,13 @@ mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/EFI/BOOT/BOOTx64.EFI "$VERIFY/esp-shim.efi
 mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/EFI/BOOT/grubx64.efi "$VERIFY/esp-grub.efi"
 mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/EFI/BOOT/mmx64.efi "$VERIFY/esp-mmx64.efi"
 mcopy -i "${VERIFY_EFI_IMAGES[0]}" ::/MOK.cer "$VERIFY/esp-MOK.cer"
-for binary in esp-shim.efi esp-grub.efi esp-mmx64.efi; do
-  sbverify --list "$VERIFY/$binary" >/dev/null || { echo "Invalid signature in EFI partition: $binary" >&2; exit 20; }
+for binary in esp-shim.efi esp-mmx64.efi; do
+  sbverify --list "$VERIFY/$binary" >/dev/null || { echo "Invalid vendor signature in EFI partition: $binary" >&2; exit 20; }
 done
+sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$VERIFY/esp-grub.efi" >/dev/null || {
+  echo "EFI FAT GRUB is not signed by the release MOK." >&2
+  exit 20
+}
 cmp -s "$VERIFY/esp-MOK.cer" "$PATCH/MOK.cer" || { echo "MOK certificate in the UEFI partition does not match." >&2; exit 21; }
 openssl x509 -inform DER -in "$PATCH/MOK.cer" -noout >/dev/null
 
@@ -287,9 +303,9 @@ install -m 0644 "$PATCH/MOK.cer" "$MOK_OUTPUT"
   echo "NOVAOS CachyOS Secure Boot — static verification"
   echo "Microsoft shim CA 2011 + CA 2023 dual signatures: PASS"
   echo "Debian-signed MokManager: PASS"
-  echo "NOVA MOK-signed Live GRUB with shim_lock and SBAT: PASS"
-  echo "NOVA MOK-signed CachyOS kernel: PASS"
-  echo "NOVA MOK-signed installed-system GRUB with shim_lock and SBAT: PASS"
+  echo "NOVA MOK-signed Live GRUB verified against exact release certificate: PASS"
+  echo "NOVA MOK-signed CachyOS kernel verified against exact release certificate: PASS"
+  echo "NOVA MOK-signed installed-system GRUB verified against exact release certificate: PASS"
   echo "EFI FAT image shim/GRUB/MokManager signatures: PASS"
   echo "MOK-signed CachyOS kernel in ISO 9660: PASS"
   echo "MOK.cer included in EFI FAT image and ISO: PASS"
