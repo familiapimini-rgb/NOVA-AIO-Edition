@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+echo "NOVAOS · Fortnite Linux Beta / EAC Linux v2"
+echo
+if ! command -v eac-status >/dev/null 2>&1; then
+  echo "EAC setup is not installed. Update NOVAOS and run NOVA EAC Setup first."
+else
+  echo "Current EAC status:"
+  sudo eac-status || true
+fi
+echo
+cat <<'NOTICE'
+Fortnite Linux beta uses the Windows game through Proton and the Epic Games Launcher.
+Start Fortnite only after the firmware Secure Boot is enabled and the signed EAC boot
+entry has passed every check. The EAC boot entry is one-shot; after the game session,
+the normal NOVAOS/Windows boot path is restored.
+
+Epic's Linux beta does not currently support tournaments with special integrity
+requirements. NOVAOS cannot certify a real game launch until tested on this laptop.
+NOTICE
+echo
+read -r -p "Open the official Epic Games Launcher page? [y/N] " answer
+case "$answer" in y|Y|yes|YES) exec xdg-open "https://store.epicgames.com/en-US/download" ;; *) echo "Cancelled." ;; esac
