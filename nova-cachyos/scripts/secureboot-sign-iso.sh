@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Add a Microsoft-trusted shim + NOVA MOK-signed GRUB/kernel to the CachyOS ISO.
+# Build note: GRUB EFI modules are resolved from the generated Live image, not assumed on the host.
 # Secure Boot remains enabled. The owner enrolls MOK.cer once in MokManager.
 set -Eeuo pipefail
 
