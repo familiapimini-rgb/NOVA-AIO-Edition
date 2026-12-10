@@ -75,26 +75,20 @@ grep -q 'fan_set()' "$PROFILE/rootfs/usr/bin/nova-asus-control" || fail "safe ha
 grep -qx 'HideMode=2' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" || fail "Plank dock is not configured for automatic hiding"
 [[ -s "$PROFILE/rootfs/usr/share/plank/themes/NOVA-Glass/dock.theme" ]] || fail "NOVA glass dock theme missing"
 
-grep -q '^installEFIFallback: falsegrep -Eq '^[[:space:]]*GRUB_DISABLE_BOOTNEXT: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "EAC BootNext entry must remain available"
-
-grep -qx 'dconf' "$PROFILE/packages.x86_64" || fail "dconf backend missing for Plank preferences"
-grep -Eq '^[[:space:]]*-[[:space:]]+dconf[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system is missing the dconf backend"
-grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank GSettings path missing"
-grep -q "hide-mode 'auto'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide preference missing"
-grep -q "gsettings set.*theme 'NOVA-Glass'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
- "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "installer must not overwrite the generic EFI fallback path"
-grep -Eq '^[[:space:]]*GRUB_DISABLE_OS_PROBER: truegrep -Eq '^[[:space:]]*GRUB_DISABLE_BOOTNEXT: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "EAC BootNext entry must remain available"
-
-grep -qx 'dconf' "$PROFILE/packages.x86_64" || fail "dconf backend missing for Plank preferences"
-grep -Eq '^[[:space:]]*-[[:space:]]+dconf[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system is missing the dconf backend"
-grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank GSettings path missing"
-grep -q "hide-mode 'auto'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide preference missing"
-grep -q "gsettings set.*theme 'NOVA-Glass'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
- "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "shim-lock GRUB must not generate unsupported EFI chainloader entries; Windows firmware entry is preserved"
+grep -q '^installEFIFallback: false$' "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "installer must not overwrite the generic EFI fallback path"
+grep -Eq '^[[:space:]]*GRUB_DISABLE_OS_PROBER: true$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "shim-lock GRUB must not generate unsupported EFI chainloader entries; Windows firmware entry is preserved"
 grep -Eq '^[[:space:]]*GRUB_DISABLE_BOOTNEXT: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "EAC BootNext entry must remain available"
 
+grep -qx 'openssl' "$PROFILE/packages.x86_64" || fail "OpenSSL needed for the Secure Boot build MOK"
+grep -qx 'sbsigntools' "$PROFILE/packages.x86_64" || fail "sbsigntools needed for the Secure Boot ISO"
+grep -qx 'mokutil' "$PROFILE/packages.x86_64" || fail "mokutil missing from the Live system"
+grep -Eq '^[[:space:]]*-[[:space:]]+openssl[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system missing OpenSSL"
+grep -Eq '^[[:space:]]*-[[:space:]]+sbsigntools[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system missing sbsigntools"
+
 grep -qx 'dconf' "$PROFILE/packages.x86_64" || fail "dconf backend missing for Plank preferences"
 grep -Eq '^[[:space:]]*-[[:space:]]+dconf[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system is missing the dconf backend"
 grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank GSettings path missing"
 grep -q "hide-mode 'auto'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide preference missing"
 grep -q "gsettings set.*theme 'NOVA-Glass'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
+
+echo "NOVAOS Secure Boot + CachyOS static validation: PASS"
