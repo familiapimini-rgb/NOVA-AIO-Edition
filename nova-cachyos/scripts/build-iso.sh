@@ -15,7 +15,7 @@ export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
 
 pacman -Syu --noconfirm
-pacman -S --noconfirm --needed archiso mkinitcpio git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel grub syslinux
+pacman -S --noconfirm --needed archiso mkinitcpio git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel grub syslinux sbsigntools openssl binutils
 command -v lsinitcpio >/dev/null || { echo "lsinitcpio is required for boot verification" >&2; exit 12; }
 
 bash "$PROFILE/scripts/validate-project.sh"
@@ -163,6 +163,14 @@ ISO_SOURCE="$(find "$OUT" -maxdepth 1 -type f -name '*.iso' -size +0c -print -qu
 [[ -s "$ISO_SOURCE" ]] || { echo "mkarchiso produced no ISO" >&2; exit 22; }
 install -m 0644 "$ISO_SOURCE" "$OUT/NOVAOS-CachyOS.iso"
 rm -f "$ISO_SOURCE"
+
+# Secure Boot: Microsoft-trusted shim -> NOVA MOK-signed GRUB -> NOVA MOK-signed CachyOS kernel.
+# The MOK private key is build-only and deleted after signing; only the public DER certificate ships.
+bash "$PROFILE/scripts/secureboot-sign-iso.sh" \
+  "$OUT/NOVAOS-CachyOS.iso" \
+  "$WORK/secureboot" \
+  "$OUT/NOVAOS-CachyOS-MOK.cer"
+
 (
   cd "$OUT"
   sha256sum NOVAOS-CachyOS.iso > NOVAOS-CachyOS.iso.sha256
