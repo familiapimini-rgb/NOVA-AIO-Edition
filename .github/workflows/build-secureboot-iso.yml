@@ -1,0 +1,121 @@
+name: Build NOVAOS Secure Boot ISO
+on:
+  workflow_dispatch:
+  push:
+    branches: [novaos-cachyos-secureboot-v6]
+    paths:
+      - 'build.sh'
+      - 'config/**'
+      - 'VALIDATE-PROJECT.sh'
+      - '.github/workflows/build-secureboot-iso.yml'
+
+concurrency:
+  group: novaos-secureboot-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-secureboot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout NOVAOS
+        uses: actions/checkout@v4
+
+      - name: Validate the signed-boot build profile
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash -n build.sh
+          sh -n config/hooks/live/0300-nova-gaming-security.hook.chroot
+          grep -qx 'grub-efi-amd64-signed' config/package-lists/nova-aio.list.chroot
+          grep -qx 'shim-signed' config/package-lists/nova-aio.list.chroot
+          grep -Fq -- '--uefi-secure-boot enable' build.sh
+          echo "Secure Boot profile declarations: PASS"
+
+      - name: Build Debian 13 Live ISO with Secure Boot enabled
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo -E bash ./build.sh
+
+      - name: Rename, split and independently verify the ISO
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          SOURCE="output/NOVA-AIO-Edition.iso"
+          [[ -s "$SOURCE" ]] || { echo "Secure Boot ISO was not generated." >&2; exit 40; }
+          bytes="$(stat -c '%s' "$SOURCE")"
+          (( bytes <= 3500000000 )) || { echo "ISO too large for the 4 GB USB target: $bytes bytes" >&2; exit 41; }
+
+          cp -- "$SOURCE" output/NOVAOS-SecureBoot.iso
+          (
+            cd output
+            sha256sum NOVAOS-SecureBoot.iso > NOVAOS-SecureBoot.iso.sha256
+            sha256sum --check NOVAOS-SecureBoot.iso.sha256
+            split -b 1024M -d -a 2 NOVAOS-SecureBoot.iso NOVAOS-SecureBoot.iso.part-
+            mapfile -t parts < <(find . -maxdepth 1 -type f -name 'NOVAOS-SecureBoot.iso.part-*' -print | sort)
+            (( ${#parts[@]} >= 1 )) || { echo "No ISO parts were generated." >&2; exit 42; }
+            expected="$(awk 'NR==1 {print $1}' NOVAOS-SecureBoot.iso.sha256)"
+            actual="$(cat "${parts[@]}" | sha256sum | awk '{print $1}')"
+            [[ "$actual" == "$expected" ]] || { echo "ISO reconstruction hash mismatch." >&2; exit 43; }
+            sha256sum NOVAOS-SecureBoot.iso.part-* > NOVAOS-SecureBoot.parts.sha256
+            {
+              echo "NOVAOS Secure Boot Edition — ISO reconstruction"
+              echo
+              echo "Download every NOVAOS-SecureBoot.iso.part-* file into the same folder."
+              echo
+              echo "Windows CMD:"
+              printf 'copy /b '
+              printf '%s+' "${parts[@]#./}" | sed 's/+$//'
+              echo ' NOVAOS-SecureBoot.iso'
+              echo
+              echo "Linux:"
+              echo "cat NOVAOS-SecureBoot.iso.part-* > NOVAOS-SecureBoot.iso"
+              echo
+              echo "Expected SHA-256: $expected"
+              echo "Reconstructed SHA-256: $actual"
+              echo "ISO size: $bytes bytes"
+            } > RECONSTRUIR-SECUREBOOT.txt
+            {
+              echo "NOVAOS Secure Boot build verification"
+              echo "Base: Debian 13 Trixie"
+              echo "Live-build option: --uefi-secure-boot enable"
+              echo "Signed shim + signed GRUB + signed Trixie-backports kernel: checked during chroot build"
+              echo "BIOS Legacy + UEFI hybrid media: configured"
+              echo "ISO bytes: $bytes"
+              echo "ISO SHA-256: $actual"
+              echo "Physical ASUS Secure Boot boot test: NOT RUN"
+              echo "Epic EAC acceptance: NOT certified by this build"
+            } > SECURE-BOOT-VERIFICATION.txt
+          )
+
+      - name: Upload Secure Boot ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVAOS-SecureBoot-${{ github.run_number }}
+          path: |
+            output/NOVAOS-SecureBoot.iso.part-*
+            output/NOVAOS-SecureBoot.iso.sha256
+            output/NOVAOS-SecureBoot.parts.sha256
+            output/RECONSTRUIR-SECUREBOOT.txt
+            output/SECURE-BOOT-VERIFICATION.txt
+            output/build.log
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish Secure Boot release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: novaos-secureboot-${{ github.run_id }}-${{ github.run_attempt }}
+          name: NOVAOS Secure Boot build ${{ github.run_number }}
+          prerelease: true
+          generate_release_notes: false
+          files: |
+            output/NOVAOS-SecureBoot.iso.part-*
+            output/NOVAOS-SecureBoot.iso.sha256
+            output/NOVAOS-SecureBoot.parts.sha256
+            output/RECONSTRUIR-SECUREBOOT.txt
+            output/SECURE-BOOT-VERIFICATION.txt
