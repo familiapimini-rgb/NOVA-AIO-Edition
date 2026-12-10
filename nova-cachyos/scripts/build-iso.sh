@@ -61,7 +61,7 @@ import re, sys
 
 path = Path(sys.argv[1])
 text = path.read_text()
-match = re.search(r"(?m)^HOOKS=\\(([^)]*)\\)", text)
+match = re.search(r"(?m)^HOOKS=\(([^)]*)\)", text)
 if not match:
     raise SystemExit(f"HOOKS array not found in {path}")
 hooks = match.group(1).split()
