@@ -1,2 +1,6 @@
 #!/usr/bin/env bash
+set -Eeuo pipefail
+if [[ "$#" -gt 0 && "$1" == "reclaim" ]]; then
+  exec /usr/bin/python /usr/lib/nova-aio/nova-memory.py --reclaim
+fi
 exec /usr/bin/python /usr/lib/nova-aio/nova-memory.py "$@"
