@@ -5,6 +5,9 @@ STATE_DIR=/var/lib/nova-asus-control
 ORIGINALS=$STATE_DIR/rapl-original.tsv
 PL1_W=18
 PL2_W=30
+PROCHOT_OFFSET_C=0
+APPLY_LIMITS_ON_BOOT=0
+APPLY_TCC_OFFSET_ON_BOOT=0
 if [[ -r "$CONF" ]]; then . "$CONF"; fi
 
 msg(){ printf '%s\n' "$*"; }
@@ -21,8 +24,10 @@ save_config(){
   {
     printf 'PL1_W=%s\n' "$PL1_W"
     printf 'PL2_W=%s\n' "$PL2_W"
+    printf 'PROCHOT_OFFSET_C=%s\n' "$PROCHOT_OFFSET_C"
     printf 'DEFAULT_PROFILE=balanced\n'
-    printf 'APPLY_LIMITS_ON_BOOT=0\n'
+    printf 'APPLY_LIMITS_ON_BOOT=%s\n' "$APPLY_LIMITS_ON_BOOT"
+    printf 'APPLY_TCC_OFFSET_ON_BOOT=%s\n' "$APPLY_TCC_OFFSET_ON_BOOT"
   } > "$tmp"
   install -m 0644 "$tmp" "$CONF"
   rm -f "$tmp"
@@ -167,6 +172,48 @@ fan_set(){
   done
   if (( found == 0 )); then warn "No writable PWM controller with RPM feedback exists on this system."; return 1; fi
 }
+find_tcc_offset(){
+  local path
+  for path in /sys/bus/pci/devices/*/tcc_offset_degree_celsius; do
+    [[ -r "$path" ]] && { printf '%s\n' "$path"; return 0; }
+  done
+  return 1
+}
+set_tcc_offset(){
+  local offset="$1" path
+  [[ "$offset" =~ ^[0-9]+$ ]] || { warn "PROCHOT/TCC offset must be an integer in degrees Celsius."; return 2; }
+  (( offset >= 0 && offset <= 40 )) || { warn "For NOVA safety, TCC offset is limited to 0–40 °C."; return 2; }
+  path="$(find_tcc_offset || true)"
+  [[ -n "$path" ]] || { warn "This kernel/firmware does not expose the documented Intel DPTF tcc_offset_degree_celsius control. Nothing was changed."; return 1; }
+  [[ -w "$path" ]] || { warn "TCC offset is read-only (possibly firmware-locked). Nothing was changed."; return 1; }
+  printf '%s\n' "$offset" > "$path" || { warn "Firmware/kernel rejected the TCC offset. Nothing was changed."; return 1; }
+  [[ "$(cat "$path")" == "$offset" ]] || { warn "TCC offset readback differs; requested value was not confirmed."; return 1; }
+  PROCHOT_OFFSET_C="$offset"
+  APPLY_TCC_OFFSET_ON_BOOT=1
+  save_config
+  msg "TCC / PROCHOT activation offset readback: $(cat "$path") °C"
+  msg "This lowers the hardware throttle threshold by the configured offset; PROCHOT itself remains enabled."
+}
+apply_saved(){
+  if [[ "$APPLY_LIMITS_ON_BOOT" == 1 ]]; then
+    msg "Applying saved RAPL limits $PL1_W/$PL2_W W."
+    apply_limits || warn "Saved RAPL settings could not be restored."
+  fi
+  if [[ "$APPLY_TCC_OFFSET_ON_BOOT" == 1 ]]; then
+    msg "Applying saved TCC offset $PROCHOT_OFFSET_C °C."
+    set_tcc_offset_runtime "$PROCHOT_OFFSET_C" || warn "Saved TCC offset could not be applied."
+  fi
+}
+set_tcc_offset_runtime(){
+  local offset="$1" path
+  [[ "$offset" =~ ^[0-9]+$ ]] || { warn "Invalid saved TCC offset."; return 2; }
+  (( offset >= 0 && offset <= 40 )) || { warn "Saved TCC offset is outside 0–40 °C."; return 2; }
+  path="$(find_tcc_offset || true)"
+  [[ -n "$path" && -w "$path" ]] || { warn "TCC sysfs control unavailable or read-only."; return 1; }
+  printf '%s\n' "$offset" > "$path" || return 1
+  [[ "$(cat "$path")" == "$offset" ]] || return 1
+  msg "TCC offset applied/read back: $offset °C"
+}
 prochot_status(){
   local cpu first=1 path value name
   msg "PROCHOT / thermal-throttle counters (read-only, since boot):"
@@ -183,10 +230,11 @@ prochot_status(){
   for path in /sys/bus/pci/devices/*/tcc_offset_degree_celsius; do
     [[ -r "$path" ]] || continue
     tcc_found=1
-    msg "TCC offset $(dirname "$path"): $(cat "$path") °C$(if [[ -w "$path" ]]; then echo ' (writable, not modified by NOVA)'; else echo ' (read-only)'; fi)"
+    msg "TCC / PROCHOT offset $(dirname "$path"): $(cat "$path") °C$(if [[ -w "$path" ]]; then echo ' (writable via Intel DPTF sysfs)'; else echo ' (read-only / firmware-locked)'; fi)"
   done
-  (( tcc_found == 1 )) || msg "TCC offset interface: not exposed by this firmware/kernel."
-  msg "NOVA never disables PROCHOT or raises its hardware trip point."
+  (( tcc_found == 1 )) || msg "TCC/PROCHOT offset: no documented writable DPTF sysfs interface exposed by this kernel/firmware."
+  msg "Configured persistent TCC offset: $PROCHOT_OFFSET_C °C (apply-on-boot=$APPLY_TCC_OFFSET_ON_BOOT)."
+  msg "NOVA never disables PROCHOT, raises its hardware trip point, or writes raw MSRs."
 }
 status(){
   msg "NOVA Thermal & Power"
@@ -255,6 +303,7 @@ case "$action" in
         PL2_W="$3"
         [[ "$PL1_W" =~ ^[0-9]+$ && "$PL2_W" =~ ^[0-9]+$ ]] || { warn "PL1/PL2 must be integer watts."; exit 2; }
         (( PL1_W > 0 && PL2_W >= PL1_W )) || { warn "PL2 must be at least PL1."; exit 2; }
+        APPLY_LIMITS_ON_BOOT=1
         save_config
         apply_limits
         ;;
@@ -282,10 +331,33 @@ case "$action" in
       *) echo "Usage: nova-asus-control fans [status|auto|set 50..100]" >&2; exit 2 ;;
     esac
     ;;
-  prochot) prochot_status ;;
-  restore) need_root restore; restore_limits; set_profile balanced ;;
+  prochot)
+    subaction=status
+    if (( $# > 0 )); then subaction="$1"; fi
+    case "$subaction" in
+      status) prochot_status ;;
+      set)
+        (( $# == 2 )) || { echo "Usage: nova-asus-control prochot set OFFSET_C (0..40)" >&2; exit 2; }
+        need_root prochot set "$2"
+        set_tcc_offset "$2"
+        ;;
+      *) echo "Usage: nova-asus-control prochot [status|set OFFSET_C]" >&2; exit 2 ;;
+    esac
+    ;;
+  apply-saved)
+    need_root apply-saved
+    apply_saved
+    ;;
+  restore)
+    need_root restore
+    restore_limits
+    APPLY_LIMITS_ON_BOOT=0
+    APPLY_TCC_OFFSET_ON_BOOT=0
+    save_config
+    set_profile balanced
+    ;;
   *)
-    echo "Usage: nova-asus-control {status|profile|gaming|cool|limits [apply|set PL1 PL2|restore]|fans [status|auto|set 50..100]|prochot|restore}" >&2
+    echo "Usage: nova-asus-control {status|profile|gaming|cool|limits [apply|set PL1 PL2|restore]|fans [status|auto|set 50..100]|prochot [status|set OFFSET]|apply-saved|restore}" >&2
     exit 2
     ;;
 esac
