@@ -11,7 +11,7 @@ PATCH="$WORK/secureboot-patch"
 PACKAGES_XZ="$WORK/debian-trixie-Packages.xz"
 mkdir -p "$DEB_ROOT" "$PATCH" "$(dirname "$MOK_OUTPUT")"
 
-for cmd in curl xz awk ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump; do
+for cmd in curl xz awk ar tar sha256sum openssl sbsign sbverify xorriso mcopy mmd grub-mkstandalone objdump find strings; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Missing Secure Boot build tool: $cmd" >&2; exit 10; }
 done
 [[ -s "$ISO" ]] || { echo "Input ISO does not exist: $ISO" >&2; exit 11; }
@@ -62,8 +62,20 @@ MOK_MANAGER="$DEB_ROOT/helpers/usr/lib/shim/mmx64.efi.signed"
   echo "Debian signed shim or MokManager binary is missing." >&2
   exit 13
 }
-sbverify --list "$SHIM" >/dev/null
+SHIM_SIGNATURES="$(sbverify --list "$SHIM" 2>&1)"
 sbverify --list "$MOK_MANAGER" >/dev/null
+# Late-2026 UEFI firmware may contain only the new 2023 third-party CA.
+# Require a dual-signed Microsoft shim for both current and older firmware DBs.
+grep -q 'UEFI CA 2023' <<<"$SHIM_SIGNATURES" || {
+  echo "Microsoft UEFI CA 2023 signature missing from Debian shim; refusing outdated shim." >&2
+  printf '%s\n' "$SHIM_SIGNATURES" >&2
+  exit 14
+}
+grep -q 'UEFI CA 2011' <<<"$SHIM_SIGNATURES" || {
+  echo "Microsoft UEFI CA 2011 signature missing; shim is not dual-signed for older firmware." >&2
+  printf '%s\n' "$SHIM_SIGNATURES" >&2
+  exit 14
+}
 
 echo "Extracting the ArchISO UEFI boot image, GRUB and CachyOS kernel."
 xorriso -osirrox on -indev "$ISO" -extract_boot_images "$PATCH"
@@ -93,6 +105,8 @@ chmod u+w "$PATCH/vmlinuz-linux-cachyos-unsigned"
 
 SBAT_CSV="/usr/share/grub/sbat.csv"
 [[ -s "$SBAT_CSV" ]] || { echo "Arch GRUB package does not provide its SBAT metadata: $SBAT_CSV" >&2; exit 22; }
+SHIM_LOCK_MOD="$(find /usr/lib/grub -type f -name shim_lock.mod -print -quit)"
+[[ -s "$SHIM_LOCK_MOD" ]] || { echo "Arch GRUB package lacks the shim_lock verifier module." >&2; exit 25; }
 LIVE_GRUB_MODULES="all_video at_keyboard boot btrfs cat chain configfile echo efifwsetup efinet exfat ext2 f2fs fat font gfxmenu gfxterm gzio halt hfsplus iso9660 jpeg keylayouts linux loadenv loopback lsefi lsefimmap minicmd normal ntfs ntfscomp part_apple part_gpt part_msdos png probe read reboot regexp search search_fs_file search_fs_uuid search_label serial shim_lock sleep tpm udf usb usbserial_common usbserial_ftdi usbserial_pl2303 usbserial_usbdebug video xfs zstd"
 grub-mkstandalone -O x86_64-efi \
   --modules="$LIVE_GRUB_MODULES" \
@@ -104,6 +118,10 @@ grub-mkstandalone -O x86_64-efi \
 objdump -j .sbat -s "$PATCH/grub-live-unsigned.efi" >/dev/null 2>&1 || {
   echo "Rebuilt Live GRUB lacks an SBAT section." >&2
   exit 23
+}
+strings "$PATCH/grub-live-unsigned.efi" | grep -q 'shim_lock' || {
+  echo "Rebuilt Live GRUB does not contain the shim_lock verifier." >&2
+  exit 26
 }
 
 echo "Creating an ephemeral build-only MOK key. Only the public certificate is shipped."
@@ -211,11 +229,11 @@ openssl x509 -inform DER -in "$PATCH/MOK.cer" -noout >/dev/null
 install -m 0644 "$PATCH/MOK.cer" "$MOK_OUTPUT"
 {
   echo "NOVAOS CachyOS Secure Boot — static verification"
-  echo "Microsoft-signed Debian shim: PASS"
+  echo "Microsoft shim CA 2011 + CA 2023 dual signatures: PASS"
   echo "Debian-signed MokManager: PASS"
-  echo "NOVA MOK-signed Live GRUB: PASS"
+  echo "NOVA MOK-signed Live GRUB with shim_lock and SBAT: PASS"
   echo "NOVA MOK-signed CachyOS kernel: PASS"
-  echo "NOVA MOK-signed installed-system GRUB: PASS"
+  echo "NOVA MOK-signed installed-system GRUB with shim_lock and SBAT: PASS"
   echo "EFI FAT image shim/GRUB/MokManager signatures: PASS"
   echo "MOK.cer included in EFI FAT image and ISO: PASS"
   echo "Legacy BIOS Syslinux boot image preserved by xorriso replay: configured; physical BIOS test not run"
