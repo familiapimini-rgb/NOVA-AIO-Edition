@@ -106,8 +106,10 @@ grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$
 grep -q "hide-mode 'auto'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide preference missing"
 grep -q "gsettings set.*theme 'NOVA-Glass'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
 
-# NOVA's custom installer is the sole writer of the shim-based EFI boot chain.
-! grep -Fqx '  - bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares must not create an unsigned duplicate GRUB NVRAM entry"
+# Keep standard BIOS and Secure-Boot-disabled installs bootable, then switch the active UEFI entry to shim when Secure Boot is enabled.
+grep -Fqx '  - bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares standard bootloader module is required for BIOS/non-Secure-Boot installations"
 grep -Fqx '  - shellprocess@secureboot-install' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares must run the NOVA Secure Boot installer"
+grep -Fq 'efibootmgr --bootnum "$boot_number" --delete-bootnum' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Secure Boot installer must remove Calamares direct-GRUB NVRAM entry"
+grep -Fq -- "--loader '\\EFI\\NOVAOS\\shimx64.efi'" "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "NOVA UEFI entry must start through Microsoft-signed shim"
 
 echo "NOVAOS Secure Boot + CachyOS static validation: PASS"

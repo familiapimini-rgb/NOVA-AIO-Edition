@@ -159,6 +159,24 @@ PARTNO="$(lsblk -ndo PARTN "$ESP_DEVICE" | head -n 1)"
   exit 11
 }
 DISK="/dev/$PARENT"
+
+# Calamares' standard bootloader step creates a direct GRUB NVRAM entry for
+# BIOS/non-Secure-Boot compatibility. In Secure Boot mode that direct path
+# must not remain: it bypasses shim and is not trusted by the firmware.
+# Remove only NOVAOS entries pointing at its GRUB/shim files; never touch
+# Windows Boot Manager or any other vendor's entry.
+while IFS= read -r boot_line; do
+  [[ "$boot_line" =~ ^Boot([[:xdigit:]]{4})\\*?[[:space:]] ]] || continue
+  boot_number="${BASH_REMATCH[1]}"
+  lower_line="${boot_line,,}"
+  case "$lower_line" in
+    *'file(\\efi\\novaos\\grubx64.efi)'*|*'file(\\efi\\novaos\\shimx64.efi)'*)
+      echo "NOVA Secure Boot: replacing direct NOVA EFI entry Boot$boot_number with shim."
+      efibootmgr --bootnum "$boot_number" --delete-bootnum
+      ;;
+  esac
+done < <(efibootmgr -v)
+
 efibootmgr --create --disk "$DISK" --part "$PARTNO" \
   --label "NOVAOS Secure Boot" --loader '\EFI\NOVAOS\shimx64.efi'
 
