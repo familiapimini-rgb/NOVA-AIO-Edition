@@ -1,0 +1,10 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = linux-cachyos
+
+[Action]
+Description = Signing the updated NOVAOS CachyOS kernel for Secure Boot
+When = PostTransaction
+Exec = /usr/bin/nova-secureboot-sign-kernel
