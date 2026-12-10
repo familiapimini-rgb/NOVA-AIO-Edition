@@ -41,3 +41,8 @@ systemctl enable power-profiles-daemon.service 2>/dev/null || true
 systemctl enable nova-wifi-prepare.service 2>/dev/null || true
 systemctl enable systemd-timesyncd.service 2>/dev/null || true
 touch /var/lib/novaos/firstboot-complete
+systemctl enable nova-asus-control-apply.service 2>/dev/null || true
+if grep -q '^ENABLED=1
+ /etc/novaos-memory.conf 2>/dev/null; then
+  systemctl enable --now nova-memory-guard.service 2>/dev/null || true
+fi
