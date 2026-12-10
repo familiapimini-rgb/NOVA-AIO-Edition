@@ -46,7 +46,7 @@ if [[ ! -d /run/archiso ]]; then
   # Secure Boot install: create/enroll a persistent local MOK after the first
   # signed boot. Future regular CachyOS kernel updates are signed with this key.
   if [[ -x /usr/bin/nova-secureboot-prepare ]]; then
-    /usr/bin/nova-secureboot-prepare || logger -t novaos-firstboot "Secure Boot MOK preparation reported a warning."
+    /usr/bin/nova-secureboot-prepare
   fi
   touch /var/lib/novaos/firstboot-complete
   systemctl enable nova-asus-control-apply.service 2>/dev/null || true
