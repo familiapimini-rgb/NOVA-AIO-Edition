@@ -8,7 +8,7 @@ license=('GPL-3.0-or-later')
 depends=(
   'bash' 'python' 'tk' 'networkmanager' 'network-manager-applet' 'wpa_supplicant'
   'iw' 'rfkill' 'pciutils' 'pacman-contrib' 'openbox' 'tint2' 'plank' 'picom'
-  'dbus' 'dbus-x11' 'python-yaml' 'xfconf' 'exo' 'xfce4-session' 'xfce4-panel' 'xfce4-whiskermenu-plugin'
+  'dbus' 'dbus' 'python-yaml' 'xfconf' 'exo' 'xfce4-session' 'xfce4-panel' 'xfce4-whiskermenu-plugin'
   'xfce4-appfinder' 'xfce4-settings' 'xfwm4' 'xfdesktop'
   'xorg-server' 'xorg-xsetroot' 'xf86-input-libinput' 'libinput'
   'lightdm' 'lightdm-gtk-greeter' 'polkit' 'polkit-gnome'
