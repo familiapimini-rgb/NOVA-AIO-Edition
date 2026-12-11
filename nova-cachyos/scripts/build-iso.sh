@@ -245,11 +245,13 @@ LIVE_PROFILE="$ROOTFS/home/liveuser/.bash_profile"
 [[ -s "$LIVE_PROFILE" ]] || { echo "Live liveuser autostart profile missing from ISO" >&2; exit 45; }
 grep -Fq 'startx /usr/bin/openbox-session' "$LIVE_PROFILE" || { echo "Live login shell does not start Openbox directly" >&2; exit 46; }
 [[ -x "$ROOTFS/usr/bin/startx" && -x "$ROOTFS/usr/bin/openbox-session" && -s "$ROOTFS/usr/share/xsessions/openbox.desktop" ]] || { echo "Xorg startx or Openbox session components missing from ISO" >&2; exit 47; }
-# LightDM remains configured in the installed novaos-core package, without Live autologin.
-LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf"
-[[ -s "$LIGHTDM_CONF" ]] || { echo "Installed-system LightDM configuration missing from ISO package payload" >&2; exit 48; }
+# LightDM remains configured for the installed system through a package-safe drop-in.
+# The Live image has no display-manager service, so this configuration cannot show a greeter.
+LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf.d/50-novaos.conf"
+[[ -s "$LIGHTDM_CONF" ]] || { echo "Installed-system LightDM drop-in missing from ISO package payload" >&2; exit 48; }
 grep -Fqx 'user-session=openbox' "$LIGHTDM_CONF" || { echo "Installed LightDM default session must be Openbox" >&2; exit 51; }
 ! grep -Eq '^autologin-user=' "$LIGHTDM_CONF" || { echo "Installed LightDM must retain a normal password login" >&2; exit 52; }
+[[ -s "$ROOTFS/etc/lightdm/lightdm.conf" ]] || { echo "Upstream LightDM base configuration missing after package installation" >&2; exit 53; }
 # Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
 # the squashfs/overlay live environment, not merely that a kernel file exists.
 for INITRD in "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos.img" "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos-eac.img"; do
