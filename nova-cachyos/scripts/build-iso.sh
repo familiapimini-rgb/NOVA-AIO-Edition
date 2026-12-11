@@ -213,7 +213,10 @@ for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
   [[ -s "/usr/lib/firmware/mediatek/$f.zst" || -s "/usr/lib/firmware/mediatek/$f" ]] || { echo "Missing MT7902 firmware $f" >&2; exit 20; }
 done
 
-grep -Eq '^\[multilib\]
+grep -Fqx '[multilib]' "$ARCHISO/pacman.conf" || { echo "CachyOS multilib repository is required for Steam/Proton and 32-bit Vulkan libraries" >&2; exit 18; }
+
+mkarchiso -v -w "$WORK" -o "$OUT" "$ARCHISO"
+
 ISO_SOURCE="$(find "$OUT" -maxdepth 1 -type f -name '*.iso' -size +0c -print -quit)"
 [[ -s "$ISO_SOURCE" ]] || { echo "mkarchiso produced no ISO" >&2; exit 22; }
 install -m 0644 "$ISO_SOURCE" "$OUT/NOVAOS-CachyOS.iso"
