@@ -24,7 +24,6 @@ xorg-xinit
 xorg-xrandr
 xorg-xsetroot
 dbus
-dbus
 python-yaml
 xfconf
 exo
@@ -44,9 +43,7 @@ pavucontrol
 lightdm
 lightdm-gtk-greeter
 openbox
-tint2
 plank
-picom
 dconf
 thunar
 thunar-volman
