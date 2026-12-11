@@ -29,5 +29,6 @@ package() {
   install -d "$pkgdir/etc/systemd/system"
   ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"
   chmod 0755 "$pkgdir/usr/bin/"nova-* 2>/dev/null || true
+  chmod 0755 "$pkgdir/etc/skel/Desktop/"*.desktop 2>/dev/null || true
   chmod 0755 "$pkgdir/usr/lib/nova-aio/"*.py 2>/dev/null || true
 }

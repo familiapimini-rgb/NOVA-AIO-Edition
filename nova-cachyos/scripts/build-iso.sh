@@ -259,17 +259,198 @@ find "$ROOTFS/usr/lib/xfce4/panel/plugins" -maxdepth 1 -iname '*whisker*' -print
 [[ -s "$ROOTFS/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" ]] || { echo "NOVA window controls config missing from ISO" >&2; exit 47; }
 [[ -s "$ROOTFS/etc/xdg/autostart/nova-desktop-session.desktop" && -x "$ROOTFS/usr/bin/nova-desktop-session" ]] || { echo "NOVA dock autostart helper missing from ISO" >&2; exit 47; }
 [[ -s "$ROOTFS/home/liveuser/Desktop/Install-NOVAOS.desktop" ]] || { echo "Live desktop launchers were not copied into liveuser home" >&2; exit 47; }
-for item in firefox thunar lxterminal nova-settings nova-update nova-wifi-diagnostic nova-asus-control nova-fortnite; do
+for item in 00-firefox 01-thunar 02-lxterminal 10-nova-settings 14-nova-fortnite nova-update nova-wifi-diagnostic nova-asus-control; do
   [[ -s "$ROOTFS/etc/skel/.config/plank/dock1/launchers/$item.dockitem" ]] || { echo "NOVA dock launcher missing from ISO: $item" >&2; exit 47; }
 done
-[[ ! -e "$ROOTFS/home/liveuser/Desktop/NOVA-Warframe.desktop" ]] || { echo "Steam-only Warframe shortcut must not appear in Live" >&2; exit 47; }
+[[ -s "$ROOTFS/etc/skel/.config/plank/dock1/launchers/15-nova-warframe.dockitem" ]] || { echo "Installed Warframe dock launcher missing from profile" >&2; exit 47; }
+[[ -s "$ROOTFS/usr/share/applications/nova-warframe.desktop" ]] || { echo "Warframe launcher entry missing from ISO payload" >&2; exit 47; }
+[[ ! -e "$ROOTFS/home/liveuser/Desktop/NOVA-Warframe.desktop" && ! -e "$ROOTFS/home/liveuser/.config/plank/dock1/launchers/15-nova-warframe.dockitem" ]] || { echo "Steam-only Warframe shortcut must not appear in Live" >&2; exit 47; }
 [[ -s "$ROOTFS/etc/calamares/modules/nova-installer-preflight.conf" && -s "$ROOTFS/etc/calamares/modules/nova-bootloader-choice.conf" ]] || { echo "Calamares preflight or bootloader chooser missing from ISO" >&2; exit 47; }
 # LightDM remains configured for the installed system through a package-safe drop-in.
 # The Live image has no display-manager service, so this configuration cannot show a greeter.
 LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf.d/50-novaos.conf"
 [[ -s "$LIGHTDM_CONF" ]] || { echo "Installed-system LightDM drop-in missing from ISO package payload" >&2; exit 48; }
 grep -Fqx 'user-session=xfce' "$LIGHTDM_CONF" || { echo "Installed LightDM default session must be Xfce" >&2; exit 51; }
-grep -Eq '^[[:space:]]*-[[:space:]]+steam[[:space:]]*
+grep -Eq '^[[:space:]]*-[[:space:]]+steam[[:space:]]*! grep -Eq '^autologin-user=' "$LIGHTDM_CONF" || { echo "Installed LightDM must retain a normal password login" >&2; exit 52; }
+[[ -s "$ROOTFS/etc/lightdm/lightdm.conf" ]] || { echo "Upstream LightDM base configuration missing after package installation" >&2; exit 53; }
+# Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
+# the squashfs/overlay live environment, not merely that a kernel file exists.
+for INITRD in "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos.img" "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos-eac.img"; do
+  [[ -s "$INITRD" ]] || { echo "Missing kernel initramfs in ISO: $INITRD" >&2; exit 32; }
+  lsinitcpio -l "$INITRD" | grep -q 'hooks/archiso' || { echo "ArchISO initramfs hook missing from $INITRD" >&2; exit 33; }
+  lsinitcpio -l "$INITRD" | grep -q 'hooks/archiso_loop_mnt' || { echo "ArchISO loop mount hook missing from $INITRD" >&2; exit 34; }
+done
+mapfile -t KERNEL_DIRS < <(find "$ROOTFS/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep 'cachyos' | sort -V)
+(( ${#KERNEL_DIRS[@]} >= 2 )) || { echo "Both normal and EAC CachyOS kernel module trees were expected in the ISO" >&2; exit 24; }
+for KVER in "${KERNEL_DIRS[@]}"; do
+  ALIAS_FILE="$ROOTFS/usr/lib/modules/$KVER/modules.alias"
+  [[ -s "$ALIAS_FILE" ]] || ALIAS_FILE="$ROOTFS/lib/modules/$KVER/modules.alias"
+  grep -Eiq 'pci:v000014C3d00007902' "$ALIAS_FILE" || { echo "mt7921e PCI alias 14c3:7902 missing from kernel $KVER" >&2; exit 25; }
+  MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'mt7921e.ko*' -print -quit 2>/dev/null)"
+  [[ -s "$MODULE" ]] || { echo "mt7921e module missing from kernel $KVER" >&2; exit 26; }
+  TCC_MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'intel_tcc_cooling.ko*' -print -quit 2>/dev/null)"
+  [[ -s "$TCC_MODULE" ]] || { echo "Intel TCC offset cooling module missing from kernel $KVER" >&2; exit 37; }
+done
+KVER_LIST="$(printf '%s ' "${KERNEL_DIRS[@]}")"
+
+for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
+  path="$ROOTFS/usr/lib/firmware/mediatek/$f.zst"
+  [[ -s "$path" ]] || path="$ROOTFS/usr/lib/firmware/mediatek/$f"
+  [[ -s "$path" ]] || { echo "ISO missing MT7902 firmware $f" >&2; exit 27; }
+  if [[ "$path" == *.zst ]]; then actual="$(zstd -dc "$path" | sha256sum | awk '{print $1}')"; size="$(zstd -dc "$path" | wc -c)"; else actual="$(sha256sum "$path" | awk '{print $1}')"; size="$(stat -c '%s' "$path")"; fi
+  case "$f" in
+    WIFI_MT7902_patch_mcu_1_1_hdr.bin) expected="d73ba9e982f781221a2b9f10c42031f20a9dce046929fc0d55c791a417efe30a"; expected_size=119328 ;;
+    WIFI_RAM_CODE_MT7902_1.bin) expected="b5958ac72c71fb8405e080f52d378d02b484812b9f1010c8843727056bbfc998"; expected_size=716944 ;;
+  esac
+  [[ "$actual" == "$expected" && "$size" == "$expected_size" ]] || { echo "MT7902 firmware hash/size mismatch: $f" >&2; exit 28; }
+done
+
+for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/bin/nova-memory-config usr/bin/nova-memory-guard   usr/bin/nova-hardware-assistant usr/bin/nova-fortnite usr/bin/nova-eac-setup usr/bin/nova-eac-check   usr/share/applications/nova-eac-setup.desktop usr/share/applications/nova-hardware-assistant.desktop   usr/share/applications/nova-fortnite.desktop   usr/lib/nova-aio/nova-wifi-diagnostic.py usr/lib/nova-aio/novaos-update-manager.py   usr/lib/nova-aio/nova-hardware-assistant.py   usr/lib/systemd/system/nova-memory-guard.service usr/lib/systemd/system/nova-asus-control-apply.service   etc/novaos-memory.conf etc/default/nova-asus-control   etc/skel/Desktop/NOVA-Hardware.desktop etc/skel/Desktop/NOVA-Fortnite.desktop   etc/skel/.config/plank/dock1/settings usr/bin/gsettings usr/bin/dconf   usr/share/plank/themes/NOVA-Glass/dock.theme usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
+  [[ -e "$ROOTFS/$required" ]] || { echo "ISO missing NOVA component: $required" >&2; exit 29; }
+done
+grep -q 'file:///usr/share/novaos/repo' "$ROOTFS/etc/pacman.conf" || { echo "Live pacman config lacks local NOVA repository" >&2; exit 30; }
+# Validate that the installed system receives the official EAC Linux v2 tooling.
+for pkg in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook; do
+  if ! compgen -G "$ROOTFS/var/lib/pacman/local/$pkg-*/desc" >/dev/null; then
+    echo "Installed EAC package missing from Live root: $pkg" >&2
+    exit 35
+  fi
+done
+settings_desc="$(find "$ROOTFS/var/lib/pacman/local" -maxdepth 2 -path '*/cachyos-settings-*/desc' -print -quit)"
+settings_version="$(awk '/^%VERSION%$/{getline; print; exit}' "$settings_desc")"
+[[ -n "$settings_version" ]] && (( $(vercmp "$settings_version" 1.4.5) >= 0 )) || {
+  echo "cachyos-settings >= 1.4.5 required for official GRUB EAC setup; found: ${settings_version:-missing}" >&2
+  exit 36
+}
+
+ISO_BYTES="$(stat -c '%s' "$ISO")"
+(( ISO_BYTES <= 3500000000 )) || { echo "ISO is too large for the small USB target: $ISO_BYTES bytes" >&2; exit 31; }
+{
+  echo "NOVAOS CachyOS ISO verification"
+  echo "Upstream CachyOS Live ISO commit: $CACHY_COMMIT"
+  echo "Kernel module trees tested: $KVER_LIST"
+  echo "mt7921e module and PCI alias 14c3:7902: PASS"
+  echo "Intel TCC offset cooling module: PASS (DPTF or thermal cooling-device backend; programmability still hardware-dependent)"
+  echo "MT7902 patch MCU SHA-256/size: PASS"
+  echo "MT7902 RAM code SHA-256/size: PASS"
+  echo "NetworkManager, iw and NOVA MT7902 diagnostic apps: PASS"
+  echo "NOVA automatic memory guard + editable PSI thresholds: PASS"
+  echo "NOVA RAPL PL1/PL2 manager + documented Intel DPTF TCC offset control: PASS (hardware interface requires runtime confirmation)"
+  echo "NOVA BIOS/driver diagnostics and official ASUS X1502VA guidance: PASS"
+  echo "NOVA Fortnite/EAC assistant + official cachyos-settings >= 1.4.5: PASS (game launch not run)"
+  echo "Xfce session + xfwm4 window controls + xfdesktop icons + Whisker menu: static checks PASS"
+  echo "Plank GSettings auto-hide and NOVA Glass autostart: static checks PASS"
+  echo "Calamares GRUB packagechooser + archive preflight before partition: static checks PASS"
+  echo "Steam installed only on target for Warframe/Proton; omitted from Live: PASS"
+  echo "Plank launchers + intelligent auto-hide: static checks PASS"
+  echo "NOVA core package: $(basename "$PKG_OUT")"
+  echo "ISO bytes: $ISO_BYTES"
+  echo "ISO SHA-256: $(sha256sum "$ISO" | awk '{print $1}')"
+  echo "Physical WLAN scan, WPA association and DHCP: NOT RUN (requires the ASUS VivoBook)"
+} | tee "$OUT/BUILD-VERIFICATION.txt"
+
+[[ -s "$OUT/NOVAOS-CachyOS-MOK-VERIFICATION.txt" ]] || {
+  echo "Secure Boot MOK signature verification report missing." >&2
+  exit 39
+}
+cat "$OUT/NOVAOS-CachyOS-MOK-VERIFICATION.txt" >> "$OUT/BUILD-VERIFICATION.txt"
+[[ -s "$OUT/NOVAOS-CachyOS-MOK.cer" ]] || {
+  echo "Public MOK certificate missing from output." >&2
+  exit 40
+}
+(cd "$OUT" && sha256sum --check NOVAOS-CachyOS.iso.sha256)
+echo "NOVAOS ISO packaging and static MT7902 verification completed."
+ "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || { echo "Installed system package list must include Steam for Warframe" >&2; exit 51; }
+! grep -qx 'steam' "$PROFILE/packages.x86_64" || { echo "Steam must not be installed in the Live session" >&2; exit 51; }
+! grep -Eq '^autologin-user=' "$LIGHTDM_CONF" || { echo "Installed LightDM must retain a normal password login" >&2; exit 52; }
+[[ -s "$ROOTFS/etc/lightdm/lightdm.conf" ]] || { echo "Upstream LightDM base configuration missing after package installation" >&2; exit 53; }
+# Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
+# the squashfs/overlay live environment, not merely that a kernel file exists.
+for INITRD in "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos.img" "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos-eac.img"; do
+  [[ -s "$INITRD" ]] || { echo "Missing kernel initramfs in ISO: $INITRD" >&2; exit 32; }
+  lsinitcpio -l "$INITRD" | grep -q 'hooks/archiso' || { echo "ArchISO initramfs hook missing from $INITRD" >&2; exit 33; }
+  lsinitcpio -l "$INITRD" | grep -q 'hooks/archiso_loop_mnt' || { echo "ArchISO loop mount hook missing from $INITRD" >&2; exit 34; }
+done
+mapfile -t KERNEL_DIRS < <(find "$ROOTFS/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep 'cachyos' | sort -V)
+(( ${#KERNEL_DIRS[@]} >= 2 )) || { echo "Both normal and EAC CachyOS kernel module trees were expected in the ISO" >&2; exit 24; }
+for KVER in "${KERNEL_DIRS[@]}"; do
+  ALIAS_FILE="$ROOTFS/usr/lib/modules/$KVER/modules.alias"
+  [[ -s "$ALIAS_FILE" ]] || ALIAS_FILE="$ROOTFS/lib/modules/$KVER/modules.alias"
+  grep -Eiq 'pci:v000014C3d00007902' "$ALIAS_FILE" || { echo "mt7921e PCI alias 14c3:7902 missing from kernel $KVER" >&2; exit 25; }
+  MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'mt7921e.ko*' -print -quit 2>/dev/null)"
+  [[ -s "$MODULE" ]] || { echo "mt7921e module missing from kernel $KVER" >&2; exit 26; }
+  TCC_MODULE="$(find "$ROOTFS/usr/lib/modules/$KVER" "$ROOTFS/lib/modules/$KVER" -type f -name 'intel_tcc_cooling.ko*' -print -quit 2>/dev/null)"
+  [[ -s "$TCC_MODULE" ]] || { echo "Intel TCC offset cooling module missing from kernel $KVER" >&2; exit 37; }
+done
+KVER_LIST="$(printf '%s ' "${KERNEL_DIRS[@]}")"
+
+for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
+  path="$ROOTFS/usr/lib/firmware/mediatek/$f.zst"
+  [[ -s "$path" ]] || path="$ROOTFS/usr/lib/firmware/mediatek/$f"
+  [[ -s "$path" ]] || { echo "ISO missing MT7902 firmware $f" >&2; exit 27; }
+  if [[ "$path" == *.zst ]]; then actual="$(zstd -dc "$path" | sha256sum | awk '{print $1}')"; size="$(zstd -dc "$path" | wc -c)"; else actual="$(sha256sum "$path" | awk '{print $1}')"; size="$(stat -c '%s' "$path")"; fi
+  case "$f" in
+    WIFI_MT7902_patch_mcu_1_1_hdr.bin) expected="d73ba9e982f781221a2b9f10c42031f20a9dce046929fc0d55c791a417efe30a"; expected_size=119328 ;;
+    WIFI_RAM_CODE_MT7902_1.bin) expected="b5958ac72c71fb8405e080f52d378d02b484812b9f1010c8843727056bbfc998"; expected_size=716944 ;;
+  esac
+  [[ "$actual" == "$expected" && "$size" == "$expected_size" ]] || { echo "MT7902 firmware hash/size mismatch: $f" >&2; exit 28; }
+done
+
+for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/bin/nova-memory-config usr/bin/nova-memory-guard   usr/bin/nova-hardware-assistant usr/bin/nova-fortnite usr/bin/nova-eac-setup usr/bin/nova-eac-check   usr/share/applications/nova-eac-setup.desktop usr/share/applications/nova-hardware-assistant.desktop   usr/share/applications/nova-fortnite.desktop   usr/lib/nova-aio/nova-wifi-diagnostic.py usr/lib/nova-aio/novaos-update-manager.py   usr/lib/nova-aio/nova-hardware-assistant.py   usr/lib/systemd/system/nova-memory-guard.service usr/lib/systemd/system/nova-asus-control-apply.service   etc/novaos-memory.conf etc/default/nova-asus-control   etc/skel/Desktop/NOVA-Hardware.desktop etc/skel/Desktop/NOVA-Fortnite.desktop   etc/skel/.config/plank/dock1/settings usr/bin/gsettings usr/bin/dconf   usr/share/plank/themes/NOVA-Glass/dock.theme usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
+  [[ -e "$ROOTFS/$required" ]] || { echo "ISO missing NOVA component: $required" >&2; exit 29; }
+done
+grep -q 'file:///usr/share/novaos/repo' "$ROOTFS/etc/pacman.conf" || { echo "Live pacman config lacks local NOVA repository" >&2; exit 30; }
+# Validate that the installed system receives the official EAC Linux v2 tooling.
+for pkg in cachyos-settings linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-grub-hook; do
+  if ! compgen -G "$ROOTFS/var/lib/pacman/local/$pkg-*/desc" >/dev/null; then
+    echo "Installed EAC package missing from Live root: $pkg" >&2
+    exit 35
+  fi
+done
+settings_desc="$(find "$ROOTFS/var/lib/pacman/local" -maxdepth 2 -path '*/cachyos-settings-*/desc' -print -quit)"
+settings_version="$(awk '/^%VERSION%$/{getline; print; exit}' "$settings_desc")"
+[[ -n "$settings_version" ]] && (( $(vercmp "$settings_version" 1.4.5) >= 0 )) || {
+  echo "cachyos-settings >= 1.4.5 required for official GRUB EAC setup; found: ${settings_version:-missing}" >&2
+  exit 36
+}
+
+ISO_BYTES="$(stat -c '%s' "$ISO")"
+(( ISO_BYTES <= 3500000000 )) || { echo "ISO is too large for the small USB target: $ISO_BYTES bytes" >&2; exit 31; }
+{
+  echo "NOVAOS CachyOS ISO verification"
+  echo "Upstream CachyOS Live ISO commit: $CACHY_COMMIT"
+  echo "Kernel module trees tested: $KVER_LIST"
+  echo "mt7921e module and PCI alias 14c3:7902: PASS"
+  echo "Intel TCC offset cooling module: PASS (DPTF or thermal cooling-device backend; programmability still hardware-dependent)"
+  echo "MT7902 patch MCU SHA-256/size: PASS"
+  echo "MT7902 RAM code SHA-256/size: PASS"
+  echo "NetworkManager, iw and NOVA MT7902 diagnostic apps: PASS"
+  echo "NOVA automatic memory guard + editable PSI thresholds: PASS"
+  echo "NOVA RAPL PL1/PL2 manager + documented Intel DPTF TCC offset control: PASS (hardware interface requires runtime confirmation)"
+  echo "NOVA BIOS/driver diagnostics and official ASUS X1502VA guidance: PASS"
+  echo "NOVA Fortnite/EAC assistant + official cachyos-settings >= 1.4.5: PASS (game launch not run)"
+  echo "Xfce session + xfwm4 window controls + xfdesktop icons + Whisker menu: static checks PASS"
+  echo "Plank GSettings auto-hide and NOVA Glass autostart: static checks PASS"
+  echo "Calamares GRUB packagechooser + archive preflight before partition: static checks PASS"
+  echo "NOVA core package: $(basename "$PKG_OUT")"
+  echo "ISO bytes: $ISO_BYTES"
+  echo "ISO SHA-256: $(sha256sum "$ISO" | awk '{print $1}')"
+  echo "Physical WLAN scan, WPA association and DHCP: NOT RUN (requires the ASUS VivoBook)"
+} | tee "$OUT/BUILD-VERIFICATION.txt"
+
+[[ -s "$OUT/NOVAOS-CachyOS-MOK-VERIFICATION.txt" ]] || {
+  echo "Secure Boot MOK signature verification report missing." >&2
+  exit 39
+}
+cat "$OUT/NOVAOS-CachyOS-MOK-VERIFICATION.txt" >> "$OUT/BUILD-VERIFICATION.txt"
+[[ -s "$OUT/NOVAOS-CachyOS-MOK.cer" ]] || {
+  echo "Public MOK certificate missing from output." >&2
+  exit 40
+}
+(cd "$OUT" && sha256sum --check NOVAOS-CachyOS.iso.sha256)
+echo "NOVAOS ISO packaging and static MT7902 verification completed."
+ "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || { echo "Installed system must include Steam for Warframe/Proton" >&2; exit 51; }
+! grep -qx 'steam' "$PROFILE/packages.x86_64" || { echo "Steam must not be installed in the Live session" >&2; exit 51; }
 ! grep -Eq '^autologin-user=' "$LIGHTDM_CONF" || { echo "Installed LightDM must retain a normal password login" >&2; exit 52; }
 [[ -s "$ROOTFS/etc/lightdm/lightdm.conf" ]] || { echo "Upstream LightDM base configuration missing after package installation" >&2; exit 53; }
 # Confirm both live kernels contain the ArchISO initramfs hooks needed to boot

@@ -10,7 +10,7 @@ for pkg in dbus xfconf exo xfce4-session xfce4-panel xfce4-whiskermenu-plugin xf
   grep -qx "$pkg" "$PROFILE/packages.x86_64" || fail "Live desktop package missing: $pkg"
   grep -Eq "^[[:space:]]*-[[:space:]]+$pkg[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed desktop package missing: $pkg"
 done
-grep -Eq '^[[:space:]]*-[[:space:]]+steam[[:space:]]* "$PROFILE/packages.x86_64" || fail "official eac-setup package missing"
+grep -qx 'cachyos-settings' "$PROFILE/packages.x86_64" || fail "official eac-setup package missing"
 grep -qx 'systemd-boot-cachyos-signed' "$PROFILE/packages.x86_64" || fail "CachyOS signed systemd-boot missing"
 grep -qx 'cachyos-eac-grub-hook' "$PROFILE/packages.x86_64" || fail "CachyOS EAC GRUB BootNext hook missing"
 grep -Eq '^[[:space:]]*-[[:space:]]+linux-cachyos-eac[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system does not get the EAC kernel"
@@ -72,7 +72,7 @@ grep -Fq 'startx /usr/bin/dbus-launch --exit-with-x11 /usr/bin/startxfce4' "$PRO
 [[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ]] || fail "Whisker/panel layout missing"
 [[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml" ]] || fail "Desktop icon layout missing"
 [[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" ]] || fail "Window titlebar control layout missing"
-for item in firefox thunar lxterminal nova-settings nova-update nova-wifi-diagnostic nova-asus-control nova-fortnite nova-warframe; do
+for item in 00-firefox 01-thunar 02-lxterminal 10-nova-settings 14-nova-fortnite 15-nova-warframe nova-update nova-wifi-diagnostic nova-asus-control; do
   [[ -s "$PROFILE/rootfs/etc/skel/.config/plank/dock1/launchers/$item.dockitem" ]] || fail "Plank dock launcher missing: $item"
 done
 [[ -s "$PROFILE/rootfs/etc/skel/Desktop/NOVA-Warframe.desktop" ]] || fail "Warframe desktop shortcut missing"
