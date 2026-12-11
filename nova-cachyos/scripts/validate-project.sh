@@ -59,6 +59,9 @@ grep -q 'All checks passed' "$PROFILE/rootfs/usr/bin/nova-eac-setup" || fail "EA
 ! grep -q 'NOVAOS EAC signed kernel' "$PROFILE/scripts/build-iso.sh" || fail "unsafe direct GRUB EAC entry found"
 grep -qx 'linux-firmware-mediatek' "$PROFILE/packages.x86_64" || fail "MediaTek firmware package missing"
 grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package missing"
+grep -Fqx 'autologin-session=openbox' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM autologin must explicitly select Openbox"
+grep -Fqx 'autologin-user=liveuser' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM autologin user missing"
+grep -Fqx 'user-session=openbox' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM default session must be Openbox"
 if grep -Eqi '^(apt|apt-get|dpkg|live-build|debian|firmware-mediatek)$' "$PROFILE/packages.x86_64"; then
   fail "Debian packages/build system found in Arch package list"
 fi
