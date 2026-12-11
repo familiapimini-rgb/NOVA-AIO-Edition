@@ -211,6 +211,14 @@ xorriso -osirrox on -indev "$ISO" -extract /arch/x86_64/airootfs.sfs /tmp/novaos
 [[ -s /tmp/novaos-iso-check/airootfs.sfs ]] || { echo "airootfs.sfs missing inside ISO" >&2; exit 23; }
 unsquashfs -no-progress -d /tmp/novaos-iso-check/rootfs /tmp/novaos-iso-check/airootfs.sfs
 ROOTFS=/tmp/novaos-iso-check/rootfs
+# Verify that LightDM will launch the explicit Openbox Live session and that the
+# temporary ArchISO account is allowed to use LightDM autologin.
+LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf"
+[[ -s "$LIGHTDM_CONF" ]] || { echo "LightDM Live configuration missing from ISO" >&2; exit 41; }
+grep -Fqx 'autologin-user=liveuser' "$LIGHTDM_CONF" || { echo "Live LightDM autologin user missing" >&2; exit 42; }
+grep -Fqx 'autologin-session=openbox' "$LIGHTDM_CONF" || { echo "Live LightDM autologin session is not explicitly Openbox" >&2; exit 43; }
+grep -Eq '^autologin:[^:]*:[0-9]+:([^,]*,)?liveuser(,|$)' "$ROOTFS/etc/group" || { echo "Live user is not a member of the LightDM autologin group" >&2; exit 44; }
+[[ -x "$ROOTFS/usr/bin/openbox-session" && -s "$ROOTFS/usr/share/xsessions/openbox.desktop" ]] || { echo "Openbox X11 session entry or launcher missing from ISO" >&2; exit 45; }
 # Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
 # the squashfs/overlay live environment, not merely that a kernel file exists.
 for INITRD in "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos.img" "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos-eac.img"; do
