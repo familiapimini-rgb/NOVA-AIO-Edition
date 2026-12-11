@@ -23,6 +23,16 @@ xorg-server
 xorg-xinit
 xorg-xrandr
 xorg-xsetroot
+dbus
+xfconf
+exo
+xfce4-session
+xfce4-panel
+xfce4-whiskermenu-plugin
+xfce4-appfinder
+xfce4-settings
+xfwm4
+xfdesktop
 xf86-input-libinput
 libinput
 brightnessctl

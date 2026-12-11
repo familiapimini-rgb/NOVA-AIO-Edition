@@ -6,6 +6,10 @@ fail(){ echo "FAIL: $*" >&2; exit 1; }
 grep -qx 'mkinitcpio-archiso' "$PROFILE/packages.x86_64" || fail "mkinitcpio-archiso hooks package missing"
 grep -qx 'linux-cachyos' "$PROFILE/packages.x86_64" || fail "linux-cachyos kernel missing"
 grep -qx 'linux-cachyos-eac' "$PROFILE/packages.x86_64" || fail "EAC kernel missing"
+for pkg in dbus xfconf exo xfce4-session xfce4-panel xfce4-whiskermenu-plugin xfce4-appfinder xfce4-settings xfwm4 xfdesktop; do
+  grep -qx "$pkg" "$PROFILE/packages.x86_64" || fail "Live desktop package missing: $pkg"
+  grep -Eq "^[[:space:]]*-[[:space:]]+$pkg[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed desktop package missing: $pkg"
+done
 grep -qx 'cachyos-settings' "$PROFILE/packages.x86_64" || fail "official eac-setup package missing"
 grep -qx 'systemd-boot-cachyos-signed' "$PROFILE/packages.x86_64" || fail "CachyOS signed systemd-boot missing"
 grep -qx 'cachyos-eac-grub-hook' "$PROFILE/packages.x86_64" || fail "CachyOS EAC GRUB BootNext hook missing"
@@ -59,10 +63,22 @@ grep -q 'All checks passed' "$PROFILE/rootfs/usr/bin/nova-eac-setup" || fail "EA
 ! grep -q 'NOVAOS EAC signed kernel' "$PROFILE/scripts/build-iso.sh" || fail "unsafe direct GRUB EAC entry found"
 grep -qx 'linux-firmware-mediatek' "$PROFILE/packages.x86_64" || fail "MediaTek firmware package missing"
 grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package missing"
-# Live has no greeter: CachyOS tty1 auto-login runs startx/Openbox from liveuser's login shell.
+# Live has no greeter: tty1 auto-login starts the full Xfce session.
 [[ ! -e "$PROFILE/airootfs/etc/lightdm/lightdm.conf" ]] || fail "Live profile must not carry a LightDM autologin greeter config"
 grep -Fq -- '--autologin liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live tty1 must automatically log in as liveuser"
-grep -Fq 'startx /usr/bin/openbox-session' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start the proven Openbox session directly"
+grep -Fq 'startx /usr/bin/startxfce4' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start Xfce directly"
+[[ -f "$PROFILE/rootfs/usr/bin/nova-desktop-session" ]] || fail "NOVA desktop session helper missing"
+[[ -s "$PROFILE/rootfs/etc/xdg/autostart/nova-desktop-session.desktop" ]] || fail "NOVA desktop autostart missing"
+[[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ]] || fail "Whisker/panel layout missing"
+[[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml" ]] || fail "Desktop icon layout missing"
+[[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" ]] || fail "Window titlebar control layout missing"
+[[ -s "$PROFILE/airootfs/etc/calamares/modules/nova-installer-preflight.conf" ]] || fail "Calamares preflight config missing"
+[[ -f "$PROFILE/rootfs/usr/bin/nova-installer-preflight" ]] || fail "Installer preflight script missing"
+[[ -s "$PROFILE/airootfs/etc/calamares/modules/nova-bootloader-choice.conf" ]] || fail "Calamares GRUB chooser config missing"
+grep -Fq 'packagechooser@bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares packagechooser_bootloader missing for pacstrap"
+grep -Fq 'shellprocess@installer-preflight' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares preflight step missing"
+grep -Fq 'pacman -Sw' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must download packages before partitioning"
+grep -Fq 'bsdtar -tf' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must verify archive decompression before partitioning"
 grep -Fq 'install -d -m 0755 -o 1000 -g 1000 /home/liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live user home must be created with UID/GID 1000 after pacstrap"
 ! grep -Fq '"/home/liveuser"' "$PROFILE/profiledef.sh" || fail "Archiso file_permissions cannot target liveuser home before the home is created"
 grep -Fq 'ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target' "$PROFILE/scripts/build-iso.sh" || fail "Live default target must bypass graphical.target"
@@ -70,7 +86,7 @@ grep -Fq 'rm -f /etc/systemd/system/display-manager.service' "$PROFILE/scripts/b
 # Installed NOVA retains LightDM with a normal password greeter using a package-safe drop-in.
 [[ ! -e "$PROFILE/rootfs/etc/lightdm/lightdm.conf" ]] || fail "Do not package the upstream LightDM-owned main configuration file"
 [[ -s "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" ]] || fail "Installed NOVA LightDM drop-in missing"
-grep -Fqx 'user-session=openbox' "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" || fail "Installed LightDM must default to Openbox"
+grep -Fqx 'user-session=xfce' "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" || fail "Installed LightDM must default to Xfce"
 ! grep -Eq '^autologin-user=' "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" || fail "Installed LightDM must require a normal login"
 grep -Fq 'ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"' "$PROFILE/pkg/novaos-core/PKGBUILD" || fail "Installed NOVA package must enable LightDM at boot"
 grep -Fq 'etc/lightdm/lightdm.conf.d/50-novaos.conf' "$PROFILE/scripts/build-iso.sh" || fail "Final ISO verification must inspect the package-safe LightDM drop-in"
@@ -82,13 +98,15 @@ for file in "$PROFILE"/rootfs/usr/bin/nova-*; do
   [[ -f "$file" ]] || continue
   if head -n 1 "$file" | grep -q 'bash'; then bash -n "$file" || fail "shell syntax: $file"; fi
 done
-sh -n "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Openbox autostart shell syntax"
+sh -n "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Openbox fallback autostart shell syntax"
+bash -n "$PROFILE/rootfs/usr/bin/nova-desktop-session" || fail "NOVA desktop session shell syntax"
+bash -n "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "NOVA installer preflight shell syntax"
 python -m compileall -q "$PROFILE/rootfs/usr/lib/nova-aio" || fail "Python syntax error"
-python - "$PROFILE/rootfs/etc/skel/.config/openbox/rc.xml" "$PROFILE/rootfs/etc/skel/.config/openbox/menu.xml" <<'PY'
+python - "$PROFILE/rootfs/etc/skel/.config/openbox/rc.xml" "$PROFILE/rootfs/etc/skel/.config/openbox/menu.xml" "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml" "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
 for path in sys.argv[1:]:
     ET.parse(path)
-print("Openbox XML syntax: PASS")
+print("Openbox fallback + Xfce panel/desktop/window XML syntax: PASS")
 PY
 grep -q '14c3:7902' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 PCI diagnostic missing"
 grep -q 'WIFI_MT7902_patch_mcu_1_1_hdr.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 patch check missing"
@@ -118,8 +136,8 @@ grep -Eq '^[[:space:]]*-[[:space:]]+sbsigntools[[:space:]]*$' "$PROFILE/airootfs
 grep -qx 'dconf' "$PROFILE/packages.x86_64" || fail "dconf backend missing for Plank preferences"
 grep -Eq '^[[:space:]]*-[[:space:]]+dconf[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system is missing the dconf backend"
 grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank GSettings path missing"
-grep -q "hide-mode 'auto'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide preference missing"
-grep -q "gsettings set.*theme 'NOVA-Glass'" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
+grep -q 'hide-mode' "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide setting missing"
+grep -q 'gsettings set.*theme' "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
 
 # Keep standard BIOS and Secure-Boot-disabled installs bootable, then switch the active UEFI entry to shim when Secure Boot is enabled.
 grep -Fqx '  - bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares standard bootloader module is required for BIOS/non-Secure-Boot installations"

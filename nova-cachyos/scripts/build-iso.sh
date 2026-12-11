@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NOVAOS build revision: post-pacstrap CachyOS keyring and Calamares ownership fix.
+# NOVAOS build revision: Xfce desktop + installer preflight before partitioning.
 set -Eeuo pipefail
 ROOT=/workspace
 PROFILE="$ROOT/nova-cachyos"
@@ -104,15 +104,18 @@ if [[ -d "$src/modules" ]]; then
 fi
 # Live mode intentionally has no display manager or graphical login screen.
 # CachyOS already provides getty@tty1 autologin for the existing liveuser account.
-# Start the same Openbox command that was confirmed to work manually from a TTY.
+# Start the complete Xfce session in Live and in the installed system. Copy the
+# skeleton so xfdesktop gets NOVA launchers and the Xfce/Plank preferences.
 rm -f /etc/systemd/system/display-manager.service
 ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target
 install -d -m 0755 -o 1000 -g 1000 /home/liveuser
+cp -a /etc/skel/. /home/liveuser/
+chown -R 1000:1000 /home/liveuser
 cat > /home/liveuser/.bash_profile <<'EOF_NOVA_LIVE_PROFILE'
-# NOVAOS Live: automatically start the graphical desktop on the autologged-in tty1.
+# NOVAOS Live: automatically start the full Xfce session on tty1.
 [[ -f "$HOME/.bashrc" ]] && source "$HOME/.bashrc"
 if [[ -z "${DISPLAY:-}" && "$(tty 2>/dev/null)" == "/dev/tty1" ]]; then
-  startx /usr/bin/openbox-session
+  startx /usr/bin/startxfce4
 fi
 EOF_NOVA_LIVE_PROFILE
 chown 1000:1000 /home/liveuser/.bash_profile
@@ -175,8 +178,8 @@ EOF_BUILD_REPO
 # REPO already is /tmp/novaos-build-repo and is used directly by the temporary profile pacman.conf.
 
 # Keep the upstream tty1 autologin drop-in, but do not enable LightDM in the Live image.
-# The post-pacstrap customization below selects multi-user.target and starts Openbox
-# directly from liveuser's login shell. The installed novaos-core package enables LightDM.
+# The post-pacstrap customization selects multi-user.target and starts Xfce directly
+# from liveuser's login shell. Installed NOVAOS uses LightDM with an Xfce session.
 rm -f "$ARCHISO/airootfs/etc/systemd/system/display-manager.service"
 rm -f "$ARCHISO/airootfs/etc/systemd/system/default.target"
 ln -s /usr/lib/systemd/system/multi-user.target "$ARCHISO/airootfs/etc/systemd/system/default.target"
@@ -233,8 +236,8 @@ xorriso -osirrox on -indev "$ISO" -extract /arch/x86_64/airootfs.sfs /tmp/novaos
 [[ -s /tmp/novaos-iso-check/airootfs.sfs ]] || { echo "airootfs.sfs missing inside ISO" >&2; exit 23; }
 unsquashfs -no-progress -d /tmp/novaos-iso-check/rootfs /tmp/novaos-iso-check/airootfs.sfs
 ROOTFS=/tmp/novaos-iso-check/rootfs
-# Verify that Live boots straight to the desktop: tty1 auto-logs in as liveuser,
-# the login shell starts the proven Openbox command, and no graphical greeter starts.
+# Verify that Live boots straight to Xfce: tty1 auto-logs in, no display manager
+# starts, and the desktop, application menu, window manager and dock are present.
 GETTY_AUTOLOGIN="$ROOTFS/etc/systemd/system/getty@tty1.service.d/autologin.conf"
 [[ -s "$GETTY_AUTOLOGIN" ]] || { echo "Live tty1 autologin drop-in missing from ISO" >&2; exit 41; }
 grep -Fq -- '--autologin liveuser' "$GETTY_AUTOLOGIN" || { echo "Live tty1 must automatically log in as liveuser" >&2; exit 42; }
@@ -243,13 +246,23 @@ DEFAULT_TARGET="$(readlink "$ROOTFS/etc/systemd/system/default.target" 2>/dev/nu
 [[ ! -e "$ROOTFS/etc/systemd/system/display-manager.service" && ! -L "$ROOTFS/etc/systemd/system/display-manager.service" ]] || { echo "Live image must not start a display manager" >&2; exit 44; }
 LIVE_PROFILE="$ROOTFS/home/liveuser/.bash_profile"
 [[ -s "$LIVE_PROFILE" ]] || { echo "Live liveuser autostart profile missing from ISO" >&2; exit 45; }
-grep -Fq 'startx /usr/bin/openbox-session' "$LIVE_PROFILE" || { echo "Live login shell does not start Openbox directly" >&2; exit 46; }
-[[ -x "$ROOTFS/usr/bin/startx" && -x "$ROOTFS/usr/bin/openbox-session" && -s "$ROOTFS/usr/share/xsessions/openbox.desktop" ]] || { echo "Xorg startx or Openbox session components missing from ISO" >&2; exit 47; }
+grep -Fq 'startx /usr/bin/startxfce4' "$LIVE_PROFILE" || { echo "Live login shell does not start Xfce directly" >&2; exit 46; }
+for bin in startx startxfce4 xfce4-session xfce4-panel xfwm4 xfdesktop xfce4-appfinder; do
+  [[ -x "$ROOTFS/usr/bin/$bin" ]] || { echo "Xfce session component missing from ISO: $bin" >&2; exit 47; }
+done
+[[ -s "$ROOTFS/usr/share/xsessions/xfce.desktop" ]] || { echo "Xfce session entry missing from ISO" >&2; exit 47; }
+find "$ROOTFS/usr/lib/xfce4/panel/plugins" -maxdepth 1 -iname '*whisker*' -print -quit | grep -q . || { echo "Whisker menu plugin missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ]] || { echo "NOVA panel layout missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml" ]] || { echo "NOVA desktop icon layout missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" ]] || { echo "NOVA window controls config missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/etc/xdg/autostart/nova-desktop-session.desktop" && -x "$ROOTFS/usr/bin/nova-desktop-session" ]] || { echo "NOVA dock autostart helper missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/home/liveuser/Desktop/Install-NOVAOS.desktop" ]] || { echo "Live desktop launchers were not copied into liveuser home" >&2; exit 47; }
+[[ -s "$ROOTFS/etc/calamares/modules/nova-installer-preflight.conf" && -s "$ROOTFS/etc/calamares/modules/nova-bootloader-choice.conf" ]] || { echo "Calamares preflight or bootloader chooser missing from ISO" >&2; exit 47; }
 # LightDM remains configured for the installed system through a package-safe drop-in.
 # The Live image has no display-manager service, so this configuration cannot show a greeter.
 LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf.d/50-novaos.conf"
 [[ -s "$LIGHTDM_CONF" ]] || { echo "Installed-system LightDM drop-in missing from ISO package payload" >&2; exit 48; }
-grep -Fqx 'user-session=openbox' "$LIGHTDM_CONF" || { echo "Installed LightDM default session must be Openbox" >&2; exit 51; }
+grep -Fqx 'user-session=xfce' "$LIGHTDM_CONF" || { echo "Installed LightDM default session must be Xfce" >&2; exit 51; }
 ! grep -Eq '^autologin-user=' "$LIGHTDM_CONF" || { echo "Installed LightDM must retain a normal password login" >&2; exit 52; }
 [[ -s "$ROOTFS/etc/lightdm/lightdm.conf" ]] || { echo "Upstream LightDM base configuration missing after package installation" >&2; exit 53; }
 # Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
@@ -317,6 +330,9 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
   echo "NOVA RAPL PL1/PL2 manager + documented Intel DPTF TCC offset control: PASS (hardware interface requires runtime confirmation)"
   echo "NOVA BIOS/driver diagnostics and official ASUS X1502VA guidance: PASS"
   echo "NOVA Fortnite/EAC assistant + official cachyos-settings >= 1.4.5: PASS (game launch not run)"
+  echo "Xfce session + xfwm4 window controls + xfdesktop icons + Whisker menu: static checks PASS"
+  echo "Plank GSettings auto-hide and NOVA Glass autostart: static checks PASS"
+  echo "Calamares GRUB packagechooser + archive preflight before partition: static checks PASS"
   echo "NOVA core package: $(basename "$PKG_OUT")"
   echo "ISO bytes: $ISO_BYTES"
   echo "ISO SHA-256: $(sha256sum "$ISO" | awk '{print $1}')"

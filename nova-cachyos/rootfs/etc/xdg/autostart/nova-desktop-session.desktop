@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Desktop Services
+Comment=Start the NOVA glass dock
+Exec=/usr/bin/nova-desktop-session
+OnlyShowIn=XFCE;
+Terminal=false
+X-GNOME-Autostart-enabled=true
