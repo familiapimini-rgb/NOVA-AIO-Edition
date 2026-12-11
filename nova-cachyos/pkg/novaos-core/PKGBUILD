@@ -8,6 +8,8 @@ license=('GPL-3.0-or-later')
 depends=(
   'bash' 'python' 'tk' 'networkmanager' 'network-manager-applet' 'wpa_supplicant'
   'iw' 'rfkill' 'pciutils' 'pacman-contrib' 'openbox' 'tint2' 'plank' 'picom'
+  'dbus' 'xfconf' 'exo' 'xfce4-session' 'xfce4-panel' 'xfce4-whiskermenu-plugin'
+  'xfce4-appfinder' 'xfce4-settings' 'xfwm4' 'xfdesktop'
   'xorg-server' 'xorg-xsetroot' 'xf86-input-libinput' 'libinput'
   'lightdm' 'lightdm-gtk-greeter' 'polkit' 'polkit-gnome'
   'thunar' 'thunar-volman' 'gvfs' 'file-roller' 'mousepad' 'lxterminal'
@@ -22,8 +24,8 @@ sha256sums=('SKIP')
 package() {
   install -d "$pkgdir"
   tar --zstd -xf "$srcdir/novaos-rootfs.tar.zst" -C "$pkgdir"
-  # Installed NOVAOS uses a normal LightDM password login. The Live image
-  # removes this display-manager link after pacstrap and starts Openbox via tty1.
+  # Installed NOVAOS uses a normal LightDM password login into Xfce.
+  # The Live image removes this display-manager link and starts Xfce on tty1.
   install -d "$pkgdir/etc/systemd/system"
   ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"
   chmod 0755 "$pkgdir/usr/bin/"nova-* 2>/dev/null || true
