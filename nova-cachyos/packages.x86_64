@@ -24,6 +24,8 @@ xorg-xinit
 xorg-xrandr
 xorg-xsetroot
 dbus
+dbus-x11
+python-yaml
 xfconf
 exo
 xfce4-session
