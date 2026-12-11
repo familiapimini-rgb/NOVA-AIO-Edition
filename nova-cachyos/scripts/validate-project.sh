@@ -6,7 +6,7 @@ fail(){ echo "FAIL: $*" >&2; exit 1; }
 grep -qx 'mkinitcpio-archiso' "$PROFILE/packages.x86_64" || fail "mkinitcpio-archiso hooks package missing"
 grep -qx 'linux-cachyos' "$PROFILE/packages.x86_64" || fail "linux-cachyos kernel missing"
 grep -qx 'linux-cachyos-eac' "$PROFILE/packages.x86_64" || fail "EAC kernel missing"
-for pkg in dbus dbus python-yaml xfconf exo xfce4-session xfce4-panel xfce4-whiskermenu-plugin xfce4-appfinder xfce4-settings xfwm4 xfdesktop; do
+for pkg in dbus xfconf exo xfce4-session xfce4-panel xfce4-whiskermenu-plugin xfce4-appfinder xfce4-settings xfwm4 xfdesktop; do
   grep -qx "$pkg" "$PROFILE/packages.x86_64" || fail "Live desktop package missing: $pkg"
   grep -Eq "^[[:space:]]*-[[:space:]]+$pkg[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed desktop package missing: $pkg"
 done
@@ -121,7 +121,7 @@ echo "NOVAOS CachyOS static validation: PASS"
 grep -q 'XDG_STATE_HOME' "$PROFILE/rootfs/usr/lib/nova-aio/novaos-update-manager.py" || fail "updater state must be user-writable"
 grep -q 'WIFI_RAM_CODE_MT7902_1.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 RAM firmware diagnostic missing"
 grep -q 'fan_set()' "$PROFILE/rootfs/usr/bin/nova-asus-control" || fail "safe hardware fan detection unavailable"
-grep -qx 'HideMode=2' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" || fail "Plank dock is not configured for automatic hiding"
+grep -qx 'HideMode=1' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" || fail "Plank dock is not configured for intelligent hiding"
 [[ -s "$PROFILE/rootfs/usr/share/plank/themes/NOVA-Glass/dock.theme" ]] || fail "NOVA glass dock theme missing"
 
 grep -q '^installEFIFallback: false$' "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "installer must not overwrite the generic EFI fallback path"
@@ -145,5 +145,22 @@ grep -Fqx '  - bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fa
 grep -Fqx '  - shellprocess@secureboot-install' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares must run the NOVA Secure Boot installer"
 grep -Fq 'efibootmgr --bootnum "$boot_number" --delete-bootnum' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Secure Boot installer must remove Calamares direct-GRUB NVRAM entry"
 grep -Fq -- "--loader '\\EFI\\NOVAOS\\shimx64.efi'" "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "NOVA UEFI entry must start through Microsoft-signed shim"
+
+
+grep -qx 'python-yaml' "$PROFILE/packages.x86_64" || fail "Live installer preflight requires python-yaml"
+# Real NOVA dock launchers are copied by /etc/skel to Live and installed users.
+for item in 00-firefox 01-thunar 02-lxterminal 10-nova-settings 14-nova-fortnite 16-nova-gaming-support nova-asus-control nova-update nova-wifi-diagnostic; do
+  [[ -s "$PROFILE/rootfs/etc/skel/.config/plank/dock1/launchers/$item.dockitem" ]] || fail "Plank dock launcher missing: $item"
+done
+[[ -s "$PROFILE/rootfs/usr/share/applications/nova-gaming-support.desktop" ]] || fail "NOVA gaming guide launcher missing"
+[[ -s "$PROFILE/rootfs/usr/share/doc/novaos/GAMING-SUPPORT.txt" ]] || fail "NOVA gaming guide missing"
+grep -Fq "'intelligent'" "$PROFILE/rootfs/usr/bin/nova-desktop-session" || fail "Plank must use intelligent auto-hide"
+grep -qx 'HideMode=1' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" || fail "Plank must use intelligent auto-hide"
+! grep -qx 'steam' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Steam must not be preinstalled"
+! grep -qx 'steam' "$PROFILE/packages.x86_64" || fail "Steam must not be installed in Live"
+for package in lib32-mesa lib32-vulkan-intel gamemode lib32-gamemode mangohud lib32-mangohud; do
+  grep -Eq "^[[:space:]]*-[[:space:]]+$package[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed game runtime dependency missing: $package"
+  ! grep -qx "$package" "$PROFILE/packages.x86_64" || fail "Gaming runtime $package must not consume Live space"
+done
 
 echo "NOVAOS Secure Boot + CachyOS static validation: PASS"

@@ -208,6 +208,8 @@ PY
 
 # Check upstream firmware package and kernel alias source before imaging.
 pacman -S --noconfirm --needed linux-firmware-mediatek linux-firmware-intel
+# Gaming clients are not included. The installed system receives 32-bit Vulkan runtimes.
+grep -Fqx '[multilib]' "$ARCHISO/pacman.conf" || { echo "CachyOS multilib repository missing for optional 32-bit game runtimes" >&2; exit 18; }
 for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
   [[ -s "/usr/lib/firmware/mediatek/$f.zst" || -s "/usr/lib/firmware/mediatek/$f" ]] || { echo "Missing MT7902 firmware $f" >&2; exit 20; }
 done
@@ -258,6 +260,12 @@ find "$ROOTFS/usr/lib/xfce4/panel/plugins" -maxdepth 1 -iname '*whisker*' -print
 [[ -s "$ROOTFS/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" ]] || { echo "NOVA window controls config missing from ISO" >&2; exit 47; }
 [[ -s "$ROOTFS/etc/xdg/autostart/nova-desktop-session.desktop" && -x "$ROOTFS/usr/bin/nova-desktop-session" ]] || { echo "NOVA dock autostart helper missing from ISO" >&2; exit 47; }
 [[ -s "$ROOTFS/home/liveuser/Desktop/Install-NOVAOS.desktop" ]] || { echo "Live desktop launchers were not copied into liveuser home" >&2; exit 47; }
+for item in 00-firefox 01-thunar 02-lxterminal 10-nova-settings 14-nova-fortnite 16-nova-gaming-support nova-asus-control nova-update nova-wifi-diagnostic; do
+  [[ -s "$ROOTFS/etc/skel/.config/plank/dock1/launchers/$item.dockitem" ]] || { echo "NOVA dock launcher missing from ISO: $item" >&2; exit 47; }
+done
+[[ -s "$ROOTFS/usr/share/applications/nova-gaming-support.desktop" ]] || { echo "NOVA gaming support guide launcher missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/usr/share/doc/novaos/GAMING-SUPPORT.txt" ]] || { echo "NOVA gaming support guide missing from ISO" >&2; exit 47; }
+! compgen -G "$ROOTFS/var/lib/pacman/local/steam-*/desc" >/dev/null || { echo "Steam must not be installed in the Live image" >&2; exit 47; }
 [[ -s "$ROOTFS/etc/calamares/modules/nova-installer-preflight.conf" && -s "$ROOTFS/etc/calamares/modules/nova-bootloader-choice.conf" ]] || { echo "Calamares preflight or bootloader chooser missing from ISO" >&2; exit 47; }
 # LightDM remains configured for the installed system through a package-safe drop-in.
 # The Live image has no display-manager service, so this configuration cannot show a greeter.
@@ -332,7 +340,8 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
   echo "NOVA BIOS/driver diagnostics and official ASUS X1502VA guidance: PASS"
   echo "NOVA Fortnite/EAC assistant + official cachyos-settings >= 1.4.5: PASS (game launch not run)"
   echo "Xfce session + xfwm4 window controls + xfdesktop icons + Whisker menu: static checks PASS"
-  echo "Plank GSettings auto-hide and NOVA Glass autostart: static checks PASS"
+  echo "Xfce Whisker menu, desktop icons, xfwm4 window controls and Plank app launchers: static checks PASS"
+  echo "Game runtime libraries only on target; no game clients preinstalled: static checks PASS"
   echo "Calamares GRUB packagechooser + archive preflight before partition: static checks PASS"
   echo "NOVA core package: $(basename "$PKG_OUT")"
   echo "ISO bytes: $ISO_BYTES"
