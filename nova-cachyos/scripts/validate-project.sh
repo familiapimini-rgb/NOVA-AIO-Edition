@@ -67,11 +67,13 @@ grep -Fq 'install -d -m 0755 -o 1000 -g 1000 /home/liveuser' "$PROFILE/scripts/b
 ! grep -Fq '"/home/liveuser"' "$PROFILE/profiledef.sh" || fail "Archiso file_permissions cannot target liveuser home before the home is created"
 grep -Fq 'ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target' "$PROFILE/scripts/build-iso.sh" || fail "Live default target must bypass graphical.target"
 grep -Fq 'rm -f /etc/systemd/system/display-manager.service' "$PROFILE/scripts/build-iso.sh" || fail "Live image must not launch a display manager"
-# Installed NOVA retains LightDM with a normal greeter/password flow.
-[[ -s "$PROFILE/rootfs/etc/lightdm/lightdm.conf" ]] || fail "Installed NOVA LightDM configuration missing"
-grep -Fqx 'user-session=openbox' "$PROFILE/rootfs/etc/lightdm/lightdm.conf" || fail "Installed LightDM must default to Openbox"
-! grep -Eq '^autologin-user=' "$PROFILE/rootfs/etc/lightdm/lightdm.conf" || fail "Installed LightDM must require a normal login"
+# Installed NOVA retains LightDM with a normal password greeter using a package-safe drop-in.
+[[ ! -e "$PROFILE/rootfs/etc/lightdm/lightdm.conf" ]] || fail "Do not package the upstream LightDM-owned main configuration file"
+[[ -s "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" ]] || fail "Installed NOVA LightDM drop-in missing"
+grep -Fqx 'user-session=openbox' "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" || fail "Installed LightDM must default to Openbox"
+! grep -Eq '^autologin-user=' "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" || fail "Installed LightDM must require a normal login"
 grep -Fq 'ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"' "$PROFILE/pkg/novaos-core/PKGBUILD" || fail "Installed NOVA package must enable LightDM at boot"
+grep -Fq 'etc/lightdm/lightdm.conf.d/50-novaos.conf' "$PROFILE/scripts/build-iso.sh" || fail "Final ISO verification must inspect the package-safe LightDM drop-in"
 if grep -Eqi '^(apt|apt-get|dpkg|live-build|debian|firmware-mediatek)$' "$PROFILE/packages.x86_64"; then
   fail "Debian packages/build system found in Arch package list"
 fi
