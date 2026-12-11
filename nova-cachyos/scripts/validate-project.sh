@@ -154,6 +154,7 @@ for item in 00-firefox 01-thunar 02-lxterminal 10-nova-settings 14-nova-fortnite
 done
 [[ -s "$PROFILE/rootfs/usr/share/applications/nova-gaming-support.desktop" ]] || fail "NOVA gaming guide launcher missing"
 [[ -s "$PROFILE/rootfs/usr/share/doc/novaos/GAMING-SUPPORT.txt" ]] || fail "NOVA gaming guide missing"
+[[ -s "$PROFILE/rootfs/etc/skel/Desktop/NOVA-Gaming-Support.desktop" ]] || fail "NOVA gaming guide desktop shortcut missing"
 grep -Fq "'intelligent'" "$PROFILE/rootfs/usr/bin/nova-desktop-session" || fail "Plank must use intelligent auto-hide"
 grep -qx 'HideMode=1' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" || fail "Plank must use intelligent auto-hide"
 ! grep -qx 'steam' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Steam must not be preinstalled"

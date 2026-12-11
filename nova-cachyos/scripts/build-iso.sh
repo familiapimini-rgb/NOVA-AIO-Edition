@@ -265,6 +265,7 @@ for item in 00-firefox 01-thunar 02-lxterminal 10-nova-settings 14-nova-fortnite
 done
 [[ -s "$ROOTFS/usr/share/applications/nova-gaming-support.desktop" ]] || { echo "NOVA gaming support guide launcher missing from ISO" >&2; exit 47; }
 [[ -s "$ROOTFS/usr/share/doc/novaos/GAMING-SUPPORT.txt" ]] || { echo "NOVA gaming support guide missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/home/liveuser/Desktop/NOVA-Gaming-Support.desktop" ]] || { echo "Live gaming support desktop shortcut missing" >&2; exit 47; }
 ! compgen -G "$ROOTFS/var/lib/pacman/local/steam-*/desc" >/dev/null || { echo "Steam must not be installed in the Live image" >&2; exit 47; }
 [[ -s "$ROOTFS/etc/calamares/modules/nova-installer-preflight.conf" && -s "$ROOTFS/etc/calamares/modules/nova-bootloader-choice.conf" ]] || { echo "Calamares preflight or bootloader chooser missing from ISO" >&2; exit 47; }
 # LightDM remains configured for the installed system through a package-safe drop-in.
