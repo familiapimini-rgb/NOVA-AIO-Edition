@@ -62,6 +62,9 @@ grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package m
 grep -Fqx 'autologin-session=openbox' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM autologin must explicitly select Openbox"
 grep -Fqx 'autologin-user=liveuser' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM autologin user missing"
 grep -Fqx 'user-session=openbox' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM default session must be Openbox"
+grep -Fqx 'logind-check-graphical=true' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "LightDM must wait for the graphical seat before autologin"
+[[ -s "$PROFILE/rootfs/usr/share/nova-aio/lightdm.pam" ]] || fail "NOVA passwordless LightDM PAM policy missing"
+grep -Fq 'auth        sufficient  pam_succeed_if.so user ingroup nopasswdlogin' "$PROFILE/rootfs/usr/share/nova-aio/lightdm.pam" || fail "LightDM PAM policy must allow the nopasswdlogin Live group"
 if grep -Eqi '^(apt|apt-get|dpkg|live-build|debian|firmware-mediatek)$' "$PROFILE/packages.x86_64"; then
   fail "Debian packages/build system found in Arch package list"
 fi

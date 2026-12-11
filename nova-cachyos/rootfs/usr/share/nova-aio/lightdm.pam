@@ -1,0 +1,8 @@
+#%PAM-1.0
+# NOVAOS Live: allow the designated nopasswdlogin group to enter without a password.
+# Account and session checks remain enforced by system-login.
+auth        sufficient  pam_succeed_if.so user ingroup nopasswdlogin
+auth        include     system-login
+account     include     system-login
+password    include     system-login
+session     include     system-login
