@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Run before Calamares' partition module: archive/download errors cannot leave
+# the selected NVMe half-installed or erase its partitions first.
+set -Eeuo pipefail
+CONFIG=/etc/calamares/modules/pacstrap.conf
+CACHE=/var/cache/pacman/pkg
+LOG=/var/log/novaos-installer-preflight.log
+TMPROOT="$(mktemp -d /tmp/novaos-preflight.XXXXXX)"
+DBPATH="$TMPROOT/var/lib/pacman"
+mkdir -p "$DBPATH/local" "$CACHE" "$(dirname "$LOG")"
+trap 'rm -rf "$TMPROOT"' EXIT
+exec > >(tee -a "$LOG") 2>&1
+
+fail() {
+  echo "NOVAOS INSTALLER PREFLIGHT: FAILED — $*" >&2
+  echo "The disk has not been partitioned or formatted. Fix the problem and retry." >&2
+  exit 1
+}
+[[ $EUID -eq 0 ]] || fail "must run as root"
+[[ -s "$CONFIG" ]] || fail "Calamares package list missing"
+command -v pacman >/dev/null || fail "pacman missing"
+command -v bsdtar >/dev/null || fail "bsdtar missing"
+command -v python >/dev/null || fail "Python missing"
+grep -q '^\[novaos\]' /etc/pacman.conf || fail "NOVA local package repository is not configured"
+[[ -d /usr/share/novaos/repo ]] || fail "NOVA local package repository is missing"
+
+mapfile -t PACKAGES < <(python - "$CONFIG" <<'PY'
+import sys
+try:
+    import yaml
+except Exception as exc:
+    raise SystemExit(f"PyYAML import failed: {exc}")
+with open(sys.argv[1], encoding="utf-8") as stream:
+    config = yaml.safe_load(stream)
+packages = config.get("basePackages", [])
+if not packages:
+    raise SystemExit("basePackages is empty")
+for package in packages:
+    if not isinstance(package, str) or not package.strip():
+        raise SystemExit(f"Invalid package item: {package!r}")
+    print(package.strip())
+PY
+) || fail "cannot parse pacstrap.conf"
+
+# CachyOS pacstrap adds these packages once it receives the required GRUB choice.
+PACKAGES+=(
+  linux-cachyos linux-cachyos-headers
+  linux-cachyos-lts linux-cachyos-lts-headers
+  grub-hook cachyos-grub-theme os-prober
+)
+if grep -q 'GenuineIntel' /proc/cpuinfo; then
+  PACKAGES+=(intel-ucode)
+else
+  PACKAGES+=(amd-ucode)
+fi
+mapfile -t PACKAGES < <(printf '%s\n' "${PACKAGES[@]}" | awk 'NF && !seen[$0]++')
+
+echo "NOVAOS preflight: sync repositories using an empty local package database."
+echo "Target packages: ${#PACKAGES[@]}"
+pacman -Sy --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" ||
+  fail "repository sync failed; check Wi-Fi, clock, mirrors and package signatures"
+
+echo "Downloading the entire target transaction before any partition operation."
+pacman -Sw --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" "${PACKAGES[@]}" ||
+  fail "pacman could not resolve or download the installed package set; see $LOG"
+
+mapfile -t PACKAGE_URLS < <(
+  pacman -Sp --print-format '%l' --dbpath "$DBPATH" --cachedir "$CACHE" "${PACKAGES[@]}" |
+    sed '/^[[:space:]]*$/d' | sort -u
+)
+(( ${#PACKAGE_URLS[@]} > 0 )) || fail "pacman returned no package archives"
+
+declare -A CHECKED=()
+for url in "${PACKAGE_URLS[@]}"; do
+  filename="$(basename "${url%%\?*}")"
+  [[ "$filename" == *.pkg.tar.* ]] || fail "unexpected package URL: $url"
+  [[ -z "${CHECKED[$filename]:-}" ]] || continue
+  CHECKED[$filename]=1
+  archive="$CACHE/$filename"
+  [[ -s "$archive" ]] || fail "archive missing from cache: $filename"
+  bsdtar -tf "$archive" >/dev/null 2>&1 || fail "archive decompression failed: $filename"
+  echo "Archive OK: $filename"
+done
+echo "NOVAOS INSTALLER PREFLIGHT: PASS — signatures/downloads/archive decompression checked."
+echo "Disk partitioning can proceed; no partition was changed by this preflight."

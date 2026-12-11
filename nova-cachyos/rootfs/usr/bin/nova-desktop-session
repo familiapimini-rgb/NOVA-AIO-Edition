@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Launch NOVA glass dock inside the Xfce D-Bus session.
+set -u
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+mkdir -p "$CACHE_DIR"
+PLANK_SCHEMA='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
+if command -v gsettings >/dev/null 2>&1 && gsettings list-keys "$PLANK_SCHEMA" >/dev/null 2>&1; then
+  # Enum values must be serialized GVariant strings.
+  gsettings set "$PLANK_SCHEMA" hide-mode "'auto'" >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" position "'bottom'" >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" alignment "'center'" >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" items-alignment "'center'" >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" theme "'NOVA-Glass'" >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" icon-size 46 >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" zoom-enabled true >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" zoom-percent 135 >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" unhide-delay 0 >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" hide-delay 150 >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" show-dock-item false >/dev/null 2>&1 || true
+fi
+# Xfwm4 provides compositing; avoid starting a competing compositor.
+if ! pgrep -u "$UID" -x plank >/dev/null 2>&1; then
+  nohup plank >"$CACHE_DIR/novaos-plank.log" 2>&1 &
+fi
