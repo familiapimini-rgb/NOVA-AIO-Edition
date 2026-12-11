@@ -102,9 +102,21 @@ fi
 if [[ -d "$src/modules" ]]; then
   find "$src/modules" -maxdepth 1 -type f -name '*.conf' -exec install -m 0644 '{}' /etc/calamares/modules/ \;
 fi
-# Restore NOVA's passwordless Live PAM policy after pacstrap installs LightDM.
-install -d -m 0755 /etc/pam.d
-install -m 0644 /usr/share/nova-aio/lightdm.pam /etc/pam.d/lightdm
+# Live mode intentionally has no display manager or graphical login screen.
+# CachyOS already provides getty@tty1 autologin for the existing liveuser account.
+# Start the same Openbox command that was confirmed to work manually from a TTY.
+rm -f /etc/systemd/system/display-manager.service
+ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target
+install -d -m 0755 -o 1000 -g 1000 /home/liveuser
+cat > /home/liveuser/.bash_profile <<'EOF_NOVA_LIVE_PROFILE'
+# NOVAOS Live: automatically start the graphical desktop on the autologged-in tty1.
+[[ -f "$HOME/.bashrc" ]] && source "$HOME/.bashrc"
+if [[ -z "${DISPLAY:-}" && "$(tty 2>/dev/null)" == "/dev/tty1" ]]; then
+  startx /usr/bin/openbox-session
+fi
+EOF_NOVA_LIVE_PROFILE
+chown 1000:1000 /home/liveuser/.bash_profile
+chmod 0644 /home/liveuser/.bash_profile
 EOF_NOVA_CUSTOMIZE
 chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
 
@@ -162,9 +174,16 @@ Server = file:///tmp/novaos-build-repo
 EOF_BUILD_REPO
 # REPO already is /tmp/novaos-build-repo and is used directly by the temporary profile pacman.conf.
 
-# NOVA uses LightDM + Openbox; remove upstream Plasma login manager.
+# Keep the upstream tty1 autologin drop-in, but do not enable LightDM in the Live image.
+# The post-pacstrap customization below selects multi-user.target and starts Openbox
+# directly from liveuser's login shell. The installed novaos-core package enables LightDM.
 rm -f "$ARCHISO/airootfs/etc/systemd/system/display-manager.service"
-ln -s /usr/lib/systemd/system/lightdm.service "$ARCHISO/airootfs/etc/systemd/system/display-manager.service"
+rm -f "$ARCHISO/airootfs/etc/systemd/system/default.target"
+ln -s /usr/lib/systemd/system/multi-user.target "$ARCHISO/airootfs/etc/systemd/system/default.target"
+# Ensure the upstream getty autologin mechanism is present and targets liveuser.
+GETTY_AUTOLOGIN="$ARCHISO/airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+[[ -s "$GETTY_AUTOLOGIN" ]] || { echo "CachyOS tty1 autologin drop-in missing" >&2; exit 49; }
+grep -Fq -- '--autologin liveuser' "$GETTY_AUTOLOGIN" || { echo "CachyOS tty1 autologin is not configured for liveuser" >&2; exit 50; }
 sed -i 's/CachyOS/NOVAOS/g' "$ARCHISO/grub/grub.cfg" "$ARCHISO/syslinux/archiso_sys-linux.cfg"
 sed -i 's/linux-cachyos-lts/linux-cachyos/g' "$ARCHISO/syslinux/archiso_sys-linux.cfg"
 sed -i 's/initramfs-linux-cachyos-lts.img/initramfs-linux-cachyos.img/g' "$ARCHISO/syslinux/archiso_sys-linux.cfg"
@@ -214,17 +233,23 @@ xorriso -osirrox on -indev "$ISO" -extract /arch/x86_64/airootfs.sfs /tmp/novaos
 [[ -s /tmp/novaos-iso-check/airootfs.sfs ]] || { echo "airootfs.sfs missing inside ISO" >&2; exit 23; }
 unsquashfs -no-progress -d /tmp/novaos-iso-check/rootfs /tmp/novaos-iso-check/airootfs.sfs
 ROOTFS=/tmp/novaos-iso-check/rootfs
-# Verify that LightDM will launch the explicit Openbox Live session and that the
-# temporary ArchISO account is allowed to use LightDM autologin.
+# Verify that Live boots straight to the desktop: tty1 auto-logs in as liveuser,
+# the login shell starts the proven Openbox command, and no graphical greeter starts.
+GETTY_AUTOLOGIN="$ROOTFS/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+[[ -s "$GETTY_AUTOLOGIN" ]] || { echo "Live tty1 autologin drop-in missing from ISO" >&2; exit 41; }
+grep -Fq -- '--autologin liveuser' "$GETTY_AUTOLOGIN" || { echo "Live tty1 must automatically log in as liveuser" >&2; exit 42; }
+DEFAULT_TARGET="$(readlink "$ROOTFS/etc/systemd/system/default.target" 2>/dev/null || true)"
+[[ "$DEFAULT_TARGET" == "/usr/lib/systemd/system/multi-user.target" ]] || { echo "Live default target must be multi-user.target, not graphical.target" >&2; exit 43; }
+[[ ! -e "$ROOTFS/etc/systemd/system/display-manager.service" && ! -L "$ROOTFS/etc/systemd/system/display-manager.service" ]] || { echo "Live image must not start a display manager" >&2; exit 44; }
+LIVE_PROFILE="$ROOTFS/home/liveuser/.bash_profile"
+[[ -s "$LIVE_PROFILE" ]] || { echo "Live liveuser autostart profile missing from ISO" >&2; exit 45; }
+grep -Fq 'startx /usr/bin/openbox-session' "$LIVE_PROFILE" || { echo "Live login shell does not start Openbox directly" >&2; exit 46; }
+[[ -x "$ROOTFS/usr/bin/startx" && -x "$ROOTFS/usr/bin/openbox-session" && -s "$ROOTFS/usr/share/xsessions/openbox.desktop" ]] || { echo "Xorg startx or Openbox session components missing from ISO" >&2; exit 47; }
+# LightDM remains configured in the installed novaos-core package, without Live autologin.
 LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf"
-[[ -s "$LIGHTDM_CONF" ]] || { echo "LightDM Live configuration missing from ISO" >&2; exit 41; }
-grep -Fqx 'autologin-user=liveuser' "$LIGHTDM_CONF" || { echo "Live LightDM autologin user missing" >&2; exit 42; }
-grep -Fqx 'autologin-session=openbox' "$LIGHTDM_CONF" || { echo "Live LightDM autologin session is not explicitly Openbox" >&2; exit 43; }
-grep -Eq '^autologin:[^:]*:[0-9]+:([^,]*,)?liveuser(,|$)' "$ROOTFS/etc/group" || { echo "Live user is not a member of the LightDM autologin group" >&2; exit 44; }
-grep -Fqx 'logind-check-graphical=true' "$LIGHTDM_CONF" || { echo "LightDM must wait for logind graphical readiness before starting Live autologin" >&2; exit 46; }
-grep -Eq '^nopasswdlogin:[^:]*:[0-9]+:([^,]*,)?liveuser(,|$)' "$ROOTFS/etc/group" || { echo "Live user is not a member of nopasswdlogin" >&2; exit 47; }
-grep -Fq 'auth        sufficient  pam_succeed_if.so user ingroup nopasswdlogin' "$ROOTFS/etc/pam.d/lightdm" || { echo "Passwordless LightDM PAM policy missing from final ISO" >&2; exit 48; }
-[[ -x "$ROOTFS/usr/bin/openbox-session" && -s "$ROOTFS/usr/share/xsessions/openbox.desktop" ]] || { echo "Openbox X11 session entry or launcher missing from ISO" >&2; exit 45; }
+[[ -s "$LIGHTDM_CONF" ]] || { echo "Installed-system LightDM configuration missing from ISO package payload" >&2; exit 48; }
+grep -Fqx 'user-session=openbox' "$LIGHTDM_CONF" || { echo "Installed LightDM default session must be Openbox" >&2; exit 51; }
+! grep -Eq '^autologin-user=' "$LIGHTDM_CONF" || { echo "Installed LightDM must retain a normal password login" >&2; exit 52; }
 # Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
 # the squashfs/overlay live environment, not merely that a kernel file exists.
 for INITRD in "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos.img" "$WORK/iso/arch/boot/x86_64/initramfs-linux-cachyos-eac.img"; do
