@@ -18,6 +18,13 @@ if command -v gsettings >/dev/null 2>&1 && gsettings list-keys "$PLANK_SCHEMA" >
   gsettings set "$PLANK_SCHEMA" hide-delay 150 >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" show-dock-item false >/dev/null 2>&1 || true
 fi
+# Xfce may already autostart these helpers; launch them only if absent.
+if ! pgrep -u "$UID" -x nm-applet >/dev/null 2>&1; then
+  nohup nm-applet --indicator >"$CACHE_DIR/novaos-network-applet.log" 2>&1 &
+fi
+if ! pgrep -u "$UID" -x xfce4-power-manager >/dev/null 2>&1; then
+  nohup xfce4-power-manager --daemon >"$CACHE_DIR/novaos-power-manager.log" 2>&1 &
+fi
 # Xfwm4 provides compositing; avoid starting a competing compositor.
 if ! pgrep -u "$UID" -x plank >/dev/null 2>&1; then
   nohup plank >"$CACHE_DIR/novaos-plank.log" 2>&1 &
