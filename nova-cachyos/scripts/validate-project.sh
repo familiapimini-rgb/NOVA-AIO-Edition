@@ -59,12 +59,17 @@ grep -q 'All checks passed' "$PROFILE/rootfs/usr/bin/nova-eac-setup" || fail "EA
 ! grep -q 'NOVAOS EAC signed kernel' "$PROFILE/scripts/build-iso.sh" || fail "unsafe direct GRUB EAC entry found"
 grep -qx 'linux-firmware-mediatek' "$PROFILE/packages.x86_64" || fail "MediaTek firmware package missing"
 grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package missing"
-grep -Fqx 'autologin-session=openbox' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM autologin must explicitly select Openbox"
-grep -Fqx 'autologin-user=liveuser' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM autologin user missing"
-grep -Fqx 'user-session=openbox' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "Live LightDM default session must be Openbox"
-grep -Fqx 'logind-check-graphical=true' "$PROFILE/airootfs/etc/lightdm/lightdm.conf" || fail "LightDM must wait for the graphical seat before autologin"
-[[ -s "$PROFILE/rootfs/usr/share/nova-aio/lightdm.pam" ]] || fail "NOVA passwordless LightDM PAM policy missing"
-grep -Fq 'auth        sufficient  pam_succeed_if.so user ingroup nopasswdlogin' "$PROFILE/rootfs/usr/share/nova-aio/lightdm.pam" || fail "LightDM PAM policy must allow the nopasswdlogin Live group"
+# Live has no greeter: CachyOS tty1 auto-login runs startx/Openbox from liveuser's login shell.
+[[ ! -e "$PROFILE/airootfs/etc/lightdm/lightdm.conf" ]] || fail "Live profile must not carry a LightDM autologin greeter config"
+grep -Fq -- '--autologin liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live tty1 must automatically log in as liveuser"
+grep -Fq 'startx /usr/bin/openbox-session' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start the proven Openbox session directly"
+grep -Fq 'ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target' "$PROFILE/scripts/build-iso.sh" || fail "Live default target must bypass graphical.target"
+grep -Fq 'rm -f /etc/systemd/system/display-manager.service' "$PROFILE/scripts/build-iso.sh" || fail "Live image must not launch a display manager"
+# Installed NOVA retains LightDM with a normal greeter/password flow.
+[[ -s "$PROFILE/rootfs/etc/lightdm/lightdm.conf" ]] || fail "Installed NOVA LightDM configuration missing"
+grep -Fqx 'user-session=openbox' "$PROFILE/rootfs/etc/lightdm/lightdm.conf" || fail "Installed LightDM must default to Openbox"
+! grep -Eq '^autologin-user=' "$PROFILE/rootfs/etc/lightdm/lightdm.conf" || fail "Installed LightDM must require a normal login"
+grep -Fq 'ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"' "$PROFILE/pkg/novaos-core/PKGBUILD" || fail "Installed NOVA package must enable LightDM at boot"
 if grep -Eqi '^(apt|apt-get|dpkg|live-build|debian|firmware-mediatek)$' "$PROFILE/packages.x86_64"; then
   fail "Debian packages/build system found in Arch package list"
 fi
