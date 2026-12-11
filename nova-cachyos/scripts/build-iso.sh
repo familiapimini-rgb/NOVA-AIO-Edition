@@ -102,6 +102,9 @@ fi
 if [[ -d "$src/modules" ]]; then
   find "$src/modules" -maxdepth 1 -type f -name '*.conf' -exec install -m 0644 '{}' /etc/calamares/modules/ \;
 fi
+# Restore NOVA's passwordless Live PAM policy after pacstrap installs LightDM.
+install -d -m 0755 /etc/pam.d
+install -m 0644 /usr/share/nova-aio/lightdm.pam /etc/pam.d/lightdm
 EOF_NOVA_CUSTOMIZE
 chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
 
@@ -218,6 +221,9 @@ LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf"
 grep -Fqx 'autologin-user=liveuser' "$LIGHTDM_CONF" || { echo "Live LightDM autologin user missing" >&2; exit 42; }
 grep -Fqx 'autologin-session=openbox' "$LIGHTDM_CONF" || { echo "Live LightDM autologin session is not explicitly Openbox" >&2; exit 43; }
 grep -Eq '^autologin:[^:]*:[0-9]+:([^,]*,)?liveuser(,|$)' "$ROOTFS/etc/group" || { echo "Live user is not a member of the LightDM autologin group" >&2; exit 44; }
+grep -Fqx 'logind-check-graphical=true' "$LIGHTDM_CONF" || { echo "LightDM must wait for logind graphical readiness before starting Live autologin" >&2; exit 46; }
+grep -Eq '^nopasswdlogin:[^:]*:[0-9]+:([^,]*,)?liveuser(,|$)' "$ROOTFS/etc/group" || { echo "Live user is not a member of nopasswdlogin" >&2; exit 47; }
+grep -Fq 'auth        sufficient  pam_succeed_if.so user ingroup nopasswdlogin' "$ROOTFS/etc/pam.d/lightdm" || { echo "Passwordless LightDM PAM policy missing from final ISO" >&2; exit 48; }
 [[ -x "$ROOTFS/usr/bin/openbox-session" && -s "$ROOTFS/usr/share/xsessions/openbox.desktop" ]] || { echo "Openbox X11 session entry or launcher missing from ISO" >&2; exit 45; }
 # Confirm both live kernels contain the ArchISO initramfs hooks needed to boot
 # the squashfs/overlay live environment, not merely that a kernel file exists.
