@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=NOVA Warframe (Steam)
-Comment=Install or launch Warframe through Steam Proton
-Exec=steam steam://install/230410
-Icon=steam
-Terminal=false
-Categories=Game;

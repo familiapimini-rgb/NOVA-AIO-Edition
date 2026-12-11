@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Gaming Support
+Comment=Game requirements and on-demand installation guide
+Exec=mousepad /usr/share/doc/novaos/GAMING-SUPPORT.txt
+Icon=applications-games
+Terminal=false
+Categories=Game;System;
