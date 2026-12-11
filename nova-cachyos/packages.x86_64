@@ -24,7 +24,7 @@ xorg-xinit
 xorg-xrandr
 xorg-xsetroot
 dbus
-dbus-x11
+dbus
 python-yaml
 xfconf
 exo
