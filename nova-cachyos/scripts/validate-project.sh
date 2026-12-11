@@ -63,6 +63,8 @@ grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package m
 [[ ! -e "$PROFILE/airootfs/etc/lightdm/lightdm.conf" ]] || fail "Live profile must not carry a LightDM autologin greeter config"
 grep -Fq -- '--autologin liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live tty1 must automatically log in as liveuser"
 grep -Fq 'startx /usr/bin/openbox-session' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start the proven Openbox session directly"
+grep -Fq 'install -d -m 0755 -o 1000 -g 1000 /home/liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live user home must be created with UID/GID 1000 after pacstrap"
+! grep -Fq '"/home/liveuser"' "$PROFILE/profiledef.sh" || fail "Archiso file_permissions cannot target liveuser home before the home is created"
 grep -Fq 'ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target' "$PROFILE/scripts/build-iso.sh" || fail "Live default target must bypass graphical.target"
 grep -Fq 'rm -f /etc/systemd/system/display-manager.service' "$PROFILE/scripts/build-iso.sh" || fail "Live image must not launch a display manager"
 # Installed NOVA retains LightDM with a normal greeter/password flow.
