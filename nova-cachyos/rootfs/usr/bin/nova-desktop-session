@@ -6,7 +6,7 @@ mkdir -p "$CACHE_DIR"
 PLANK_SCHEMA='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
 if command -v gsettings >/dev/null 2>&1 && gsettings list-keys "$PLANK_SCHEMA" >/dev/null 2>&1; then
   # Enum values must be serialized GVariant strings.
-  gsettings set "$PLANK_SCHEMA" hide-mode "'auto'" >/dev/null 2>&1 || true
+  gsettings set "$PLANK_SCHEMA" hide-mode "'intelligent'" >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" position "'bottom'" >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" alignment "'center'" >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" items-alignment "'center'" >/dev/null 2>&1 || true

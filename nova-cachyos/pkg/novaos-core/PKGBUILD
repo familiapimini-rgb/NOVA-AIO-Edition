@@ -7,8 +7,8 @@ url="https://github.com/familiapimini-rgb/NOVA-AIO-Edition"
 license=('GPL-3.0-or-later')
 depends=(
   'bash' 'python' 'tk' 'networkmanager' 'network-manager-applet' 'wpa_supplicant'
-  'iw' 'rfkill' 'pciutils' 'pacman-contrib' 'openbox' 'tint2' 'plank' 'picom'
-  'dbus' 'dbus' 'python-yaml' 'xfconf' 'exo' 'xfce4-session' 'xfce4-panel' 'xfce4-whiskermenu-plugin'
+  'iw' 'rfkill' 'pciutils' 'pacman-contrib' 'openbox' 'plank'
+  'dbus' 'xfconf' 'exo' 'xfce4-session' 'xfce4-panel' 'xfce4-whiskermenu-plugin'
   'xfce4-appfinder' 'xfce4-settings' 'xfwm4' 'xfdesktop'
   'xorg-server' 'xorg-xsetroot' 'xf86-input-libinput' 'libinput'
   'lightdm' 'lightdm-gtk-greeter' 'polkit' 'polkit-gnome'
@@ -29,5 +29,6 @@ package() {
   install -d "$pkgdir/etc/systemd/system"
   ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"
   chmod 0755 "$pkgdir/usr/bin/"nova-* 2>/dev/null || true
+  chmod 0755 "$pkgdir/etc/skel/Desktop/"*.desktop 2>/dev/null || true
   chmod 0755 "$pkgdir/usr/lib/nova-aio/"*.py 2>/dev/null || true
 }
