@@ -6,7 +6,7 @@ fail(){ echo "FAIL: $*" >&2; exit 1; }
 grep -qx 'mkinitcpio-archiso' "$PROFILE/packages.x86_64" || fail "mkinitcpio-archiso hooks package missing"
 grep -qx 'linux-cachyos' "$PROFILE/packages.x86_64" || fail "linux-cachyos kernel missing"
 grep -qx 'linux-cachyos-eac' "$PROFILE/packages.x86_64" || fail "EAC kernel missing"
-for pkg in dbus xfconf exo xfce4-session xfce4-panel xfce4-whiskermenu-plugin xfce4-appfinder xfce4-settings xfwm4 xfdesktop; do
+for pkg in dbus dbus-x11 python-yaml xfconf exo xfce4-session xfce4-panel xfce4-whiskermenu-plugin xfce4-appfinder xfce4-settings xfwm4 xfdesktop; do
   grep -qx "$pkg" "$PROFILE/packages.x86_64" || fail "Live desktop package missing: $pkg"
   grep -Eq "^[[:space:]]*-[[:space:]]+$pkg[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed desktop package missing: $pkg"
 done
@@ -66,7 +66,7 @@ grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package m
 # Live has no greeter: tty1 auto-login starts the full Xfce session.
 [[ ! -e "$PROFILE/airootfs/etc/lightdm/lightdm.conf" ]] || fail "Live profile must not carry a LightDM autologin greeter config"
 grep -Fq -- '--autologin liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live tty1 must automatically log in as liveuser"
-grep -Fq 'startx /usr/bin/startxfce4' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start Xfce directly"
+grep -Fq 'startx /usr/bin/dbus-launch --exit-with-x11 /usr/bin/startxfce4' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start Xfce with D-Bus"
 [[ -f "$PROFILE/rootfs/usr/bin/nova-desktop-session" ]] || fail "NOVA desktop session helper missing"
 [[ -s "$PROFILE/rootfs/etc/xdg/autostart/nova-desktop-session.desktop" ]] || fail "NOVA desktop autostart missing"
 [[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ]] || fail "Whisker/panel layout missing"
@@ -77,6 +77,7 @@ grep -Fq 'startx /usr/bin/startxfce4' "$PROFILE/scripts/build-iso.sh" || fail "L
 [[ -s "$PROFILE/airootfs/etc/calamares/modules/nova-bootloader-choice.conf" ]] || fail "Calamares GRUB chooser config missing"
 grep -Fq 'packagechooser@bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares packagechooser_bootloader missing for pacstrap"
 grep -Fq 'shellprocess@installer-preflight' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares preflight step missing"
+grep -Fq 'import yaml' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Installer preflight requires python-yaml"
 grep -Fq 'pacman -Sw' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must download packages before partitioning"
 grep -Fq 'bsdtar -tf' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must verify archive decompression before partitioning"
 grep -Fq 'install -d -m 0755 -o 1000 -g 1000 /home/liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live user home must be created with UID/GID 1000 after pacstrap"

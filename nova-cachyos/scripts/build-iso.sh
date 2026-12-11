@@ -111,11 +111,12 @@ ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.ta
 install -d -m 0755 -o 1000 -g 1000 /home/liveuser
 cp -a /etc/skel/. /home/liveuser/
 chown -R 1000:1000 /home/liveuser
+find /home/liveuser/Desktop -maxdepth 1 -type f -name '*.desktop' -exec chmod 0755 '{}' +
 cat > /home/liveuser/.bash_profile <<'EOF_NOVA_LIVE_PROFILE'
 # NOVAOS Live: automatically start the full Xfce session on tty1.
 [[ -f "$HOME/.bashrc" ]] && source "$HOME/.bashrc"
 if [[ -z "${DISPLAY:-}" && "$(tty 2>/dev/null)" == "/dev/tty1" ]]; then
-  startx /usr/bin/startxfce4
+  startx /usr/bin/dbus-launch --exit-with-x11 /usr/bin/startxfce4
 fi
 EOF_NOVA_LIVE_PROFILE
 chown 1000:1000 /home/liveuser/.bash_profile
@@ -246,8 +247,8 @@ DEFAULT_TARGET="$(readlink "$ROOTFS/etc/systemd/system/default.target" 2>/dev/nu
 [[ ! -e "$ROOTFS/etc/systemd/system/display-manager.service" && ! -L "$ROOTFS/etc/systemd/system/display-manager.service" ]] || { echo "Live image must not start a display manager" >&2; exit 44; }
 LIVE_PROFILE="$ROOTFS/home/liveuser/.bash_profile"
 [[ -s "$LIVE_PROFILE" ]] || { echo "Live liveuser autostart profile missing from ISO" >&2; exit 45; }
-grep -Fq 'startx /usr/bin/startxfce4' "$LIVE_PROFILE" || { echo "Live login shell does not start Xfce directly" >&2; exit 46; }
-for bin in startx startxfce4 xfce4-session xfce4-panel xfwm4 xfdesktop xfce4-appfinder; do
+grep -Fq 'startx /usr/bin/dbus-launch --exit-with-x11 /usr/bin/startxfce4' "$LIVE_PROFILE" || { echo "Live login shell does not start Xfce directly" >&2; exit 46; }
+for bin in startx dbus-launch startxfce4 xfce4-session xfce4-panel xfwm4 xfdesktop xfce4-appfinder; do
   [[ -x "$ROOTFS/usr/bin/$bin" ]] || { echo "Xfce session component missing from ISO: $bin" >&2; exit 47; }
 done
 [[ -s "$ROOTFS/usr/share/xsessions/xfce.desktop" ]] || { echo "Xfce session entry missing from ISO" >&2; exit 47; }
