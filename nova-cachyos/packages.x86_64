@@ -63,11 +63,7 @@ inter-font
 ttf-dejavu
 mesa
 vulkan-intel
-lib32-mesa
-lib32-vulkan-intel
 intel-media-driver
-libva-utils
-vulkan-tools
 pipewire
 pipewire-alsa
 pipewire-pulse
@@ -80,10 +76,6 @@ lm_sensors
 fwupd
 pacman-contrib
 zram-generator
-gamemode
-lib32-gamemode
-mangohud
-lib32-mangohud
 cachyos-keyring
 cachyos-mirrorlist
 cachyos-settings

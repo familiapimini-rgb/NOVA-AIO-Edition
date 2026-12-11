@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=NOVA Gaming Support
+GenericName=Game compatibility guide
+Comment=See how to install game launchers on demand
+Exec=mousepad /usr/share/doc/novaos/GAMING-SUPPORT.txt
+Icon=applications-games
+Terminal=false
+Categories=Game;System;

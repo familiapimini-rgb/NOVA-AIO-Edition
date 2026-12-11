@@ -1,0 +1,31 @@
+NOVAOS — GAMING SUPPORT
+=======================
+
+NOVAOS does not install Steam, Epic Games Launcher, Heroic, Lutris or any game
+by default. The Live USB also contains no game storefronts or game clients.
+
+The installed system includes the graphics and runtime foundations:
+- Mesa + Intel Vulkan driver
+- 32-bit Mesa + 32-bit Intel Vulkan (multilib)
+- GameMode + 32-bit GameMode
+- MangoHud + 32-bit MangoHud
+- CachyOS normal and EAC kernels, with NOVA Secure Boot/MOK setup tools
+
+Install a game storefront only when you choose to use it. For example, Steam
+can be installed later from the enabled CachyOS/Arch multilib repositories
+with: sudo pacman -S steam
+
+Then enable Steam Play/Proton in Steam's settings and install the game you
+want from your library. The game and Proton download only when requested.
+
+For Epic Games titles, install a compatible launcher (such as Heroic) from a
+trusted source when you need it; NOVAOS does not bundle that launcher.
+
+FORTNITE / EAC
+--------------
+The NOVA EAC Setup and EAC Check tools are included. Fortnite compatibility
+is not guaranteed by the presence of packages alone. Use NOVA EAC Setup on
+the installed system, complete Secure Boot/MOK enrollment correctly, and
+verify the official EAC status before attempting a game launch.
+
+No storefront, compatibility layer or game runs in the background by default.
