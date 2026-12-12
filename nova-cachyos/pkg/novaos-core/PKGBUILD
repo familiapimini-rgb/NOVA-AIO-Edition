@@ -7,7 +7,7 @@ url="https://github.com/familiapimini-rgb/NOVA-AIO-Edition"
 license=('GPL-3.0-or-later')
 depends=(
   'bash' 'python' 'tk' 'networkmanager' 'network-manager-applet' 'wpa_supplicant'
-  'iw' 'rfkill' 'pciutils' 'pacman-contrib' 'openbox' 'plank'
+  'iw' 'rfkill' 'pciutils' 'pacman-contrib' 'plank'
   'dbus' 'xfconf' 'exo' 'xfce4-session' 'xfce4-panel' 'xfce4-whiskermenu-plugin'
   'xfce4-appfinder' 'xfce4-settings' 'xfwm4' 'xfdesktop'
   'xorg-server' 'xorg-xsetroot' 'xf86-input-libinput' 'libinput'
@@ -28,6 +28,9 @@ package() {
   # The Live image removes this display-manager link and starts Xfce on tty1.
   install -d "$pkgdir/etc/systemd/system"
   ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"
+  # Run NOVA's one-time locale, timezone, login-session and service setup on first installed boot.
+  install -d "$pkgdir/etc/systemd/system/multi-user.target.wants"
+  ln -s /usr/lib/systemd/system/novaos-firstboot.service "$pkgdir/etc/systemd/system/multi-user.target.wants/novaos-firstboot.service"
   chmod 0755 "$pkgdir/usr/bin/"nova-* 2>/dev/null || true
   chmod 0755 "$pkgdir/etc/skel/Desktop/"*.desktop 2>/dev/null || true
   chmod 0755 "$pkgdir/usr/lib/nova-aio/"*.py 2>/dev/null || true

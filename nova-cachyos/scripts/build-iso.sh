@@ -15,7 +15,7 @@ export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
 
 pacman -Syu --noconfirm
-pacman -S --noconfirm --needed archiso mkinitcpio git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-pillow base-devel grub syslinux sbsigntools openssl binutils
+pacman -S --noconfirm --needed archiso mkinitcpio git curl ca-certificates xorriso squashfs-tools zstd rsync dosfstools mtools python python-yaml python-pillow base-devel grub syslinux sbsigntools openssl binutils
 command -v lsinitcpio >/dev/null || { echo "lsinitcpio is required for boot verification" >&2; exit 12; }
 
 bash "$PROFILE/scripts/validate-project.sh"
@@ -122,6 +122,57 @@ EOF_NOVA_LIVE_PROFILE
 chown 1000:1000 /home/liveuser/.bash_profile
 chmod 0644 /home/liveuser/.bash_profile
 usermod -s /bin/bash liveuser
+
+# Remove CachyOS' optional LTS kernel from the installed target transaction.
+# NOVA already installs linux-cachyos plus linux-cachyos-eac; keeping a second
+# LTS kernel wastes disk space and is unnecessary for the supported desktop profile.
+PACSTRAP_MODULE=""
+for candidate in /usr/lib/calamares/modules/pacstrap/main.py /usr/share/calamares/modules/pacstrap/main.py; do
+  if [[ -s "$candidate" ]]; then
+    PACSTRAP_MODULE="$candidate"
+    break
+  fi
+done
+[[ -n "$PACSTRAP_MODULE" && -s "$PACSTRAP_MODULE" ]] || { echo "CachyOS Calamares pacstrap module was not found" >&2; exit 59; }
+python - "$PACSTRAP_MODULE" <<'PY'
+from pathlib import Path
+import sys
+
+module = Path(sys.argv[1])
+source = module.read_text(encoding="utf-8")
+old_kernel = '        base_packages += ["linux-cachyos", "linux-cachyos-headers",\n                         "linux-cachyos-lts", "linux-cachyos-lts-headers"]'
+new_kernel = '        base_packages += ["linux-cachyos-headers"]'
+old_bootloader = '    bootloader = libcalamares.globalstorage.value("packagechooser_bootloader")'
+new_bootloader = '    bootloader = libcalamares.globalstorage.value("packagechooser_bootloader") or "grub"'
+if source.count(old_kernel) != 1:
+    raise SystemExit("Unexpected CachyOS pacstrap module version; refusing an unverified LTS-kernel patch.")
+if source.count(old_bootloader) != 1:
+    raise SystemExit("Unexpected CachyOS pacstrap module version; refusing an unverified default-GRUB patch.")
+source = source.replace(old_kernel, new_kernel).replace(old_bootloader, new_bootloader)
+module.write_text(source, encoding="utf-8")
+patched = module.read_text(encoding="utf-8")
+if "linux-cachyos-lts-headers" in patched:
+    raise SystemExit("CachyOS LTS kernel was not removed from the target pacstrap transaction.")
+if new_bootloader not in patched:
+    raise SystemExit("NOVA GRUB default was not applied to the target pacstrap transaction.")
+print("NOVAOS: removed the unused second LTS kernel and made GRUB deterministic without an interactive package chooser.")
+PY
+
+# Fail the ISO build if Calamares, the password checker, guided GPT profile or PolicyKit agent is absent.
+[[ -x /usr/bin/calamares ]] || { echo "Calamares binary was not installed in the Live image" >&2; exit 60; }
+[[ -x /usr/bin/pwscore ]] || { echo "libpwquality pwscore tool is missing from the Live image" >&2; exit 69; }
+[[ -s /usr/share/cracklib/pw_dict.pwd && -s /usr/share/cracklib/pw_dict.pwi ]] || { echo "CrackLib password dictionary is missing from the Live image" >&2; exit 69; }
+[[ -x /usr/bin/nova-installer ]] || { echo "NOVA installer launcher was not installed in the Live image" >&2; exit 61; }
+[[ -x /usr/bin/pkexec ]] || { echo "pkexec is required to launch the graphical installer" >&2; exit 62; }
+[[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]] || { echo "XFCE PolicyKit authentication agent is missing" >&2; exit 63; }
+[[ -s /etc/calamares/settings.conf ]] || { echo "NOVA Calamares settings were not installed" >&2; exit 64; }
+[[ -s /etc/calamares/modules/partition.conf ]] || { echo "NOVA UEFI partition profile was not installed" >&2; exit 67; }
+grep -Fq 'mountPoint: "/boot/efi"' /etc/calamares/modules/partition.conf || { echo "NOVA UEFI partition profile must mount the ESP at /boot/efi" >&2; exit 68; }
+grep -Fq 'initialPartitioningChoice: erase' /etc/calamares/modules/partition.conf || { echo "NOVA guided erase partitioning must be the default" >&2; exit 70; }
+grep -Fq 'defaultPartitionTableType: "gpt"' /etc/calamares/modules/partition.conf || { echo "NOVA installer must default to GPT" >&2; exit 71; }
+grep -Fq 'allowManualPartitioning: false' /etc/calamares/modules/partition.conf || { echo "NOVA guided installer must not require manual partitioning" >&2; exit 72; }
+grep -Fq 'efiBootLoader: "grub"' /etc/calamares/modules/bootloader.conf || { echo "NOVA installer must select GRUB deterministically" >&2; exit 73; }
+! grep -q 'packagechooser' /etc/calamares/settings.conf || { echo "NOVA installer must not show an empty packagechooser step" >&2; exit 74; }
 EOF_NOVA_CUSTOMIZE
 chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
 
@@ -272,7 +323,9 @@ done
 [[ -s "$ROOTFS/usr/share/doc/novaos/GAMING-SUPPORT.txt" ]] || { echo "NOVA gaming support guide missing from ISO" >&2; exit 47; }
 [[ -s "$ROOTFS/home/liveuser/Desktop/NOVA-Gaming-Support.desktop" ]] || { echo "Live gaming support desktop shortcut missing" >&2; exit 47; }
 ! compgen -G "$ROOTFS/var/lib/pacman/local/steam-*/desc" >/dev/null || { echo "Steam must not be installed in the Live image" >&2; exit 47; }
-[[ -s "$ROOTFS/etc/calamares/modules/nova-installer-preflight.conf" && -s "$ROOTFS/etc/calamares/modules/nova-bootloader-choice.conf" ]] || { echo "Calamares preflight or bootloader chooser missing from ISO" >&2; exit 47; }
+[[ -s "$ROOTFS/etc/calamares/modules/nova-installer-preflight.conf" && -s "$ROOTFS/etc/calamares/modules/partition.conf" && -s "$ROOTFS/etc/calamares/modules/bootloader.conf" && -s "$ROOTFS/etc/calamares/modules/secureboot-install.conf" ]] || { echo "NOVA Calamares modules are incomplete in the ISO" >&2; exit 47; }
+grep -Fq 'efiBootLoader: "grub"' "$ROOTFS/etc/calamares/modules/bootloader.conf" || { echo "NOVA Calamares is not pinned to GRUB" >&2; exit 47; }
+! grep -q packagechooser "$ROOTFS/etc/calamares/settings.conf" || { echo "Obsolete empty packagechooser page is still enabled" >&2; exit 47; }
 # LightDM remains configured for the installed system through a package-safe drop-in.
 # The Live image has no display-manager service, so this configuration cannot show a greeter.
 LIGHTDM_CONF="$ROOTFS/etc/lightdm/lightdm.conf.d/50-novaos.conf"
@@ -312,7 +365,7 @@ for f in WIFI_MT7902_patch_mcu_1_1_hdr.bin WIFI_RAM_CODE_MT7902_1.bin; do
   [[ "$actual" == "$expected" && "$size" == "$expected_size" ]] || { echo "MT7902 firmware hash/size mismatch: $f" >&2; exit 28; }
 done
 
-for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/bin/nova-memory-config usr/bin/nova-memory-guard   usr/bin/nova-hardware-assistant usr/bin/nova-fortnite usr/bin/nova-eac-setup usr/bin/nova-eac-check   usr/share/applications/nova-eac-setup.desktop usr/share/applications/nova-hardware-assistant.desktop   usr/share/applications/nova-fortnite.desktop   usr/lib/nova-aio/nova-wifi-diagnostic.py usr/lib/nova-aio/novaos-update-manager.py   usr/lib/nova-aio/nova-hardware-assistant.py   usr/lib/systemd/system/nova-memory-guard.service usr/lib/systemd/system/nova-asus-control-apply.service   etc/novaos-memory.conf etc/default/nova-asus-control   etc/skel/Desktop/NOVA-Hardware.desktop etc/skel/Desktop/NOVA-Fortnite.desktop   etc/skel/.config/plank/dock1/settings usr/bin/gsettings usr/bin/dconf   usr/share/plank/themes/NOVA-Glass/dock.theme usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
+for required in   usr/bin/nova-update-manager usr/bin/nova-wifi-prepare usr/bin/nova-asus-control   usr/bin/nova-performance usr/bin/nova-memory usr/bin/nova-memory-config usr/bin/nova-memory-guard   usr/bin/nova-hardware-assistant usr/bin/nova-fortnite usr/bin/nova-eac-setup usr/bin/nova-eac-check   usr/share/applications/nova-eac-setup.desktop usr/share/applications/nova-hardware-assistant.desktop   usr/share/applications/nova-fortnite.desktop   usr/lib/nova-aio/nova-wifi-diagnostic.py usr/lib/nova-aio/novaos-update-manager.py   usr/lib/nova-aio/nova-hardware-assistant.py   usr/lib/systemd/system/nova-memory-guard.service usr/lib/systemd/system/nova-asus-control-apply.service   etc/novaos-memory.conf etc/default/nova-asus-control   etc/skel/Desktop/NOVA-Hardware.desktop etc/skel/Desktop/NOVA-Fortnite.desktop   etc/skel/.config/plank/dock1/settings usr/bin/gsettings usr/bin/dconf usr/bin/nova-installer usr/bin/nova-desktop-session usr/bin/pwscore etc/xdg/autostart/nova-desktop-session.desktop etc/skel/.config/plank/dock1/launchers/00-firefox.dockitem etc/skel/.config/plank/dock1/launchers/01-thunar.dockitem   usr/share/plank/themes/NOVA-Glass/dock.theme usr/bin/nmcli usr/bin/iw   etc/modprobe.d/nova-mt7921e.conf etc/NetworkManager/conf.d/10-nova-wifi.conf; do
   [[ -e "$ROOTFS/$required" ]] || { echo "ISO missing NOVA component: $required" >&2; exit 29; }
 done
 grep -q 'file:///usr/share/novaos/repo' "$ROOTFS/etc/pacman.conf" || { echo "Live pacman config lacks local NOVA repository" >&2; exit 30; }
@@ -348,7 +401,7 @@ ISO_BYTES="$(stat -c '%s' "$ISO")"
   echo "Xfce session + xfwm4 window controls + xfdesktop icons + Whisker menu: static checks PASS"
   echo "Xfce Whisker menu, desktop icons, xfwm4 window controls and Plank app launchers: static checks PASS"
   echo "Game runtime libraries only on target; no game clients preinstalled: static checks PASS"
-  echo "Calamares GRUB packagechooser + archive preflight before partition: static checks PASS"
+  echo "Calamares fixed GRUB + guided GPT + password dictionary preflight before partition: static checks PASS"
   echo "NOVA core package: $(basename "$PKG_OUT")"
   echo "ISO bytes: $ISO_BYTES"
   echo "ISO SHA-256: $(sha256sum "$ISO" | awk '{print $1}')"

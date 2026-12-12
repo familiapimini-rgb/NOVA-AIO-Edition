@@ -165,20 +165,52 @@ DISK="/dev/$PARENT"
 # must not remain: it bypasses shim and is not trusted by the firmware.
 # Remove only NOVAOS entries pointing at its GRUB/shim files; never touch
 # Windows Boot Manager or any other vendor's entry.
-while IFS= read -r boot_line; do
-  [[ "$boot_line" =~ ^Boot([[:xdigit:]]{4})\\*?[[:space:]] ]] || continue
-  boot_number="${BASH_REMATCH[1]}"
-  lower_line="${boot_line,,}"
-  case "$lower_line" in
-    *'file(\efi\novaos\grubx64.efi)'*|*'file(\efi\novaos\shimx64.efi)'*)
-      echo "NOVA Secure Boot: replacing direct NOVA EFI entry Boot$boot_number with shim."
-      efibootmgr --bootnum "$boot_number" --delete-bootnum
-      ;;
-  esac
-done < <(efibootmgr -v)
+# Verify the newly created entry points to Microsoft-signed shim. Never delete
+# entries here: in particular, never remove the shim entry we just created.
+NEW_ENTRY="$(efibootmgr -v | grep -i "Boot$NEW_BOOT_ID" | head -n 1)"
+if ! grep -qi "shimx64.efi" <<< "$NEW_ENTRY"; then
+  echo "NOVA Secure Boot: the new NVRAM entry does not resolve to shimx64.efi." >&2
+  exit 17
+fi
 
-efibootmgr --create --disk "$DISK" --part "$PARTNO" \
-  --label "NOVAOS Secure Boot" --loader '\EFI\NOVAOS\shimx64.efi'
+
+# Create and prioritize the Microsoft-trusted shim entry. Windows entries are preserved.
+CREATE_OUTPUT="$(efibootmgr --create --disk "$DISK" --part "$PARTNO" \
+  --label "NOVAOS Secure Boot" --loader '\EFI\NOVAOS\shimx64.efi' 2>&1)" || {
+  echo "NOVA Secure Boot: firmware refused to create the shim boot entry: $CREATE_OUTPUT" >&2
+  exit 12
+}
+printf '%s\n' "$CREATE_OUTPUT"
+NEW_BOOT_ID="$(sed -nE 's/^Boot([[:xdigit:]]{4}) created\.$/\1/p' <<< "$CREATE_OUTPUT" | tail -n 1)"
+if [[ ! "$NEW_BOOT_ID" =~ ^[[:xdigit:]]{4}$ ]]; then
+  NEW_BOOT_ID="$(efibootmgr -v | awk '/NOVAOS Secure Boot/ {sub(/^Boot/,"",$1); sub(/\*.*/,"",$1); print $1; exit}')"
+fi
+[[ "$NEW_BOOT_ID" =~ ^[[:xdigit:]]{4}$ ]] || {
+  echo "NOVA Secure Boot: could not read back the newly created UEFI entry." >&2
+  exit 13
+}
+NEW_BOOT_ID="${NEW_BOOT_ID^^}"
+
+OLD_BOOT_ORDER="$(efibootmgr | sed -n 's/^BootOrder: //p' | head -n 1)"
+NEW_BOOT_ORDER="$NEW_BOOT_ID"
+if [[ -n "$OLD_BOOT_ORDER" ]]; then
+  IFS=',' read -r -a OLD_BOOT_ENTRIES <<< "$OLD_BOOT_ORDER"
+  for entry in "${OLD_BOOT_ENTRIES[@]}"; do
+    entry="${entry^^}"
+    [[ "$entry" == "$NEW_BOOT_ID" ]] && continue
+    NEW_BOOT_ORDER+=",${entry}"
+  done
+fi
+efibootmgr --bootorder "$NEW_BOOT_ORDER" || {
+  echo "NOVA Secure Boot: could not put the verified shim entry first in BootOrder." >&2
+  exit 14
+}
+efibootmgr --bootnext "$NEW_BOOT_ID" || {
+  echo "NOVA Secure Boot: could not schedule the first shim/MokManager boot." >&2
+  exit 15
+}
+echo "NOVA Secure Boot: BootNext=$NEW_BOOT_ID; BootOrder=$NEW_BOOT_ORDER."
+
 
 cat > "$KEYDIR/ENROLL-MOK.txt" <<'EOF'
 NOVAOS Secure Boot — primer arranque instalado

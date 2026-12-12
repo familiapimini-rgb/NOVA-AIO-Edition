@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+LOG_DIR="$HOME/.cache"
+LOG="$LOG_DIR/novaos-installer-launch.log"
+DISPLAY_VALUE="$(printenv DISPLAY 2>/dev/null || true)"
+XAUTHORITY_VALUE="$(printenv XAUTHORITY 2>/dev/null || true)"
+mkdir -p "$LOG_DIR"
+log() { printf '%s %s\n' "$(date -Is 2>/dev/null || date)" "$*" >> "$LOG"; }
+notify() { command -v notify-send >/dev/null 2>&1 && notify-send --urgency=critical "NOVAOS Installer" "$1" >/dev/null 2>&1 || true; }
+
+log "Installer requested by $(id -un)."
+if [[ ! -x /usr/bin/calamares || ! -s /etc/calamares/settings.conf ]]; then
+  log "ERROR: Calamares binary or NOVA settings are missing."
+  notify "Calamares or its NOVA configuration is missing from this Live ISO."
+  exit 127
+fi
+
+if (( EUID == 0 )); then
+  exec /usr/bin/calamares "$@"
+fi
+
+POLKIT_AGENT=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+if [[ -x "$POLKIT_AGENT" ]] && ! pgrep -u "$(id -u)" -f '[p]olkit-gnome-authentication-agent-1' >/dev/null 2>&1; then
+  nohup "$POLKIT_AGENT" >"$LOG_DIR/novaos-polkit-agent.log" 2>&1 </dev/null &
+  disown "$!" 2>/dev/null || true
+  sleep 1
+fi
+
+if ! command -v pkexec >/dev/null 2>&1 || [[ -z "$DISPLAY_VALUE" ]]; then
+  log "ERROR: PolicyKit or graphical display is unavailable."
+  notify "The NOVA graphical installer cannot obtain administrator access or an X display."
+  exit 1
+fi
+
+log "Launching Calamares via PolicyKit."
+set +e
+if [[ -n "$XAUTHORITY_VALUE" && -r "$XAUTHORITY_VALUE" ]]; then
+  pkexec /usr/bin/env "DISPLAY=$DISPLAY_VALUE" "XAUTHORITY=$XAUTHORITY_VALUE" /usr/bin/calamares "$@" >>"$LOG" 2>&1
+elif [[ -r "$HOME/.Xauthority" ]]; then
+  pkexec /usr/bin/env "DISPLAY=$DISPLAY_VALUE" "XAUTHORITY=$HOME/.Xauthority" /usr/bin/calamares "$@" >>"$LOG" 2>&1
+else
+  pkexec /usr/bin/env "DISPLAY=$DISPLAY_VALUE" /usr/bin/calamares "$@" >>"$LOG" 2>&1
+fi
+status=$?
+set -e
+if (( status != 0 )); then
+  log "ERROR: pkexec/Calamares exited with status $status."
+  notify "Calamares failed to start (code $status). See ~/.cache/novaos-installer-launch.log."
+  exit "$status"
+fi

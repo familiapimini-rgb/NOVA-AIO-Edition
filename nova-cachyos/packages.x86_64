@@ -42,7 +42,7 @@ xfce4-power-manager
 pavucontrol
 lightdm
 lightdm-gtk-greeter
-openbox
+
 plank
 dconf
 thunar
@@ -81,6 +81,8 @@ cachyos-mirrorlist
 cachyos-settings
 cachyos-hooks
 cachyos-calamares
+cracklib
+libpwquality
 cachyos-eac-signing-key
 systemd-boot-cachyos-signed
 cachyos-eac-grub-hook

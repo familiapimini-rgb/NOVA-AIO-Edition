@@ -1,8 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=NOVA Desktop Services
-Comment=Start the NOVA glass dock
+Comment=Start the NOVA glass dock, network applet and PolicyKit agent
 Exec=/usr/bin/nova-desktop-session
-OnlyShowIn=XFCE;
+TryExec=/usr/bin/nova-desktop-session
+NoDisplay=true
 Terminal=false
+StartupNotify=false
 X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=3

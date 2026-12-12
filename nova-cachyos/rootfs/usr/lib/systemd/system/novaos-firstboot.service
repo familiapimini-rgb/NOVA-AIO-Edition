@@ -1,6 +1,7 @@
 [Unit]
 Description=NOVAOS first boot initialisation
 After=local-fs.target
+Before=display-manager.service
 ConditionPathExists=!/var/lib/novaos/firstboot-complete
 
 [Service]

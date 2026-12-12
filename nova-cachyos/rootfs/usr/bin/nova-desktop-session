@@ -1,16 +1,67 @@
 #!/usr/bin/env bash
-# Launch NOVA glass dock inside the Xfce D-Bus session.
-set -u
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+# NOVAOS Xfce session helper: lightweight dock, tray applet and PolicyKit agent.
+set -Eeuo pipefail
+
+UID_NOW="$(id -u)"
+CACHE_DIR="$HOME/.cache"
+LOG="$CACHE_DIR/novaos-desktop-session.log"
+DISPLAY_VALUE="$(printenv DISPLAY 2>/dev/null || true)"
 mkdir -p "$CACHE_DIR"
+exec 9>"$CACHE_DIR/novaos-desktop-session.lock"
+flock -n 9 || exit 0
+
+log() { printf '%s %s\n' "$(date -Is 2>/dev/null || date)" "$*" >> "$LOG"; }
+
+# XDG autostart can run as Xfce is coming up. Wait for X11 before helpers.
+for attempt in {1..20}; do
+  DISPLAY_VALUE="$(printenv DISPLAY 2>/dev/null || true)"
+  [[ -n "$DISPLAY_VALUE" ]] && break
+  sleep 0.25
+done
+if [[ -z "$DISPLAY_VALUE" ]]; then
+  log "No DISPLAY in the Xfce session; desktop helpers were not started."
+  exit 0
+fi
+sleep 2
+log "Starting NOVA desktop helpers for display $DISPLAY_VALUE."
+
+POLKIT_AGENT=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+if [[ -x "$POLKIT_AGENT" ]] && ! pgrep -u "$UID_NOW" -f '[p]olkit-gnome-authentication-agent-1' >/dev/null 2>&1; then
+  nohup "$POLKIT_AGENT" >"$CACHE_DIR/novaos-polkit-agent.log" 2>&1 </dev/null &
+  disown "$!" 2>/dev/null || true
+  log "Started PolicyKit authentication agent."
+fi
+
+if command -v nm-applet >/dev/null 2>&1 && ! pgrep -u "$UID_NOW" -x nm-applet >/dev/null 2>&1; then
+  nohup nm-applet --indicator >"$CACHE_DIR/novaos-network-applet.log" 2>&1 </dev/null &
+  disown "$!" 2>/dev/null || true
+fi
+
+if command -v xfce4-power-manager >/dev/null 2>&1 && ! pgrep -u "$UID_NOW" -x xfce4-power-manager >/dev/null 2>&1; then
+  nohup xfce4-power-manager --daemon >"$CACHE_DIR/novaos-power-manager.log" 2>&1 </dev/null &
+  disown "$!" 2>/dev/null || true
+fi
+
+LAUNCHER_DIR="$HOME/.config/plank/dock1/launchers"
+mkdir -p "$LAUNCHER_DIR"
+ensure_launcher() {
+  local id="$1" desktop="$2" file="$LAUNCHER_DIR/$id.dockitem"
+  [[ -s "$file" ]] && return 0
+  [[ -s "/usr/share/applications/$desktop" ]] || return 0
+  printf '[PlankDockItemPreferences]\nLauncher=file:///usr/share/applications/%s\n' "$desktop" > "$file"
+}
+ensure_launcher 00-firefox firefox.desktop
+ensure_launcher 01-thunar thunar.desktop
+
 PLANK_SCHEMA='net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/'
 if command -v gsettings >/dev/null 2>&1 && gsettings list-keys "$PLANK_SCHEMA" >/dev/null 2>&1; then
-  # Enum values must be serialized GVariant strings.
   gsettings set "$PLANK_SCHEMA" hide-mode "'intelligent'" >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" position "'bottom'" >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" alignment "'center'" >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" items-alignment "'center'" >/dev/null 2>&1 || true
-  gsettings set "$PLANK_SCHEMA" theme "'NOVA-Glass'" >/dev/null 2>&1 || true
+  if [[ -d /usr/share/plank/themes/NOVA-Glass ]]; then
+    gsettings set "$PLANK_SCHEMA" theme "'NOVA-Glass'" >/dev/null 2>&1 || true
+  fi
   gsettings set "$PLANK_SCHEMA" icon-size 46 >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" zoom-enabled true >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" zoom-percent 135 >/dev/null 2>&1 || true
@@ -18,14 +69,18 @@ if command -v gsettings >/dev/null 2>&1 && gsettings list-keys "$PLANK_SCHEMA" >
   gsettings set "$PLANK_SCHEMA" hide-delay 150 >/dev/null 2>&1 || true
   gsettings set "$PLANK_SCHEMA" show-dock-item false >/dev/null 2>&1 || true
 fi
-# Xfce may already autostart these helpers; launch them only if absent.
-if ! pgrep -u "$UID" -x nm-applet >/dev/null 2>&1; then
-  nohup nm-applet --indicator >"$CACHE_DIR/novaos-network-applet.log" 2>&1 &
+
+if ! command -v plank >/dev/null 2>&1; then
+  log "ERROR: Plank is not installed."
+  exit 127
 fi
-if ! pgrep -u "$UID" -x xfce4-power-manager >/dev/null 2>&1; then
-  nohup xfce4-power-manager --daemon >"$CACHE_DIR/novaos-power-manager.log" 2>&1 &
+if ! pgrep -u "$UID_NOW" -x plank >/dev/null 2>&1; then
+  nohup /usr/bin/plank >"$CACHE_DIR/novaos-plank.log" 2>&1 </dev/null &
+  disown "$!" 2>/dev/null || true
+  sleep 1
 fi
-# Xfwm4 provides compositing; avoid starting a competing compositor.
-if ! pgrep -u "$UID" -x plank >/dev/null 2>&1; then
-  nohup plank >"$CACHE_DIR/novaos-plank.log" 2>&1 &
+if pgrep -u "$UID_NOW" -x plank >/dev/null 2>&1; then
+  log "Plank is running."
+else
+  log "ERROR: Plank failed to start; see $CACHE_DIR/novaos-plank.log."
 fi

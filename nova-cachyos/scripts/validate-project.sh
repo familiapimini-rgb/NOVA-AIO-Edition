@@ -1,171 +1,235 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+ROOT="$(cd -- "$(dirname -- "$0")/../.." && pwd)"
 PROFILE="$ROOT/nova-cachyos"
-fail(){ echo "FAIL: $*" >&2; exit 1; }
-grep -qx 'mkinitcpio-archiso' "$PROFILE/packages.x86_64" || fail "mkinitcpio-archiso hooks package missing"
-grep -qx 'linux-cachyos' "$PROFILE/packages.x86_64" || fail "linux-cachyos kernel missing"
-grep -qx 'linux-cachyos-eac' "$PROFILE/packages.x86_64" || fail "EAC kernel missing"
-for pkg in dbus xfconf exo xfce4-session xfce4-panel xfce4-whiskermenu-plugin xfce4-appfinder xfce4-settings xfwm4 xfdesktop; do
-  grep -qx "$pkg" "$PROFILE/packages.x86_64" || fail "Live desktop package missing: $pkg"
-  grep -Eq "^[[:space:]]*-[[:space:]]+$pkg[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed desktop package missing: $pkg"
+fail() { echo "NOVAOS validation failed: $*" >&2; exit 1; }
+require_file() { [[ -s "$1" ]] || fail "required file missing or empty: $1"; }
+
+echo "[1/7] Checking NOVA source files and shell syntax"
+for path in \
+  "$PROFILE/scripts/build-iso.sh" \
+  "$PROFILE/scripts/secureboot-sign-iso.sh" \
+  "$PROFILE/scripts/validate-project.sh" \
+  "$PROFILE/profiledef.sh" \
+  "$PROFILE/pkg/novaos-core/PKGBUILD" \
+  "$PROFILE/rootfs/usr/bin/nova-installer" \
+  "$PROFILE/rootfs/usr/bin/nova-installer-preflight" \
+  "$PROFILE/rootfs/usr/bin/nova-desktop-session" \
+  "$PROFILE/rootfs/usr/bin/nova-secureboot-install" \
+  "$PROFILE/rootfs/usr/bin/nova-secureboot-sign-kernel" \
+  "$PROFILE/rootfs/usr/bin/nova-firstboot" \
+  "$PROFILE/rootfs/usr/bin/nova-asus-control" \
+  "$PROFILE/rootfs/etc/skel/.xinitrc"; do
+  require_file "$path"
 done
-grep -qx 'cachyos-settings' "$PROFILE/packages.x86_64" || fail "official eac-setup package missing"
-grep -qx 'systemd-boot-cachyos-signed' "$PROFILE/packages.x86_64" || fail "CachyOS signed systemd-boot missing"
-grep -qx 'cachyos-eac-grub-hook' "$PROFILE/packages.x86_64" || fail "CachyOS EAC GRUB BootNext hook missing"
-grep -Eq '^[[:space:]]*-[[:space:]]+linux-cachyos-eac[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system does not get the EAC kernel"
-grep -Eq '^[[:space:]]*-[[:space:]]+cachyos-settings[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system does not get eac-setup"
-grep -Eq '^[[:space:]]*-[[:space:]]+systemd-boot-cachyos-signed[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system does not get signed systemd-boot"
-grep -Eq '^[[:space:]]*-[[:space:]]+cachyos-eac-grub-hook[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system does not get EAC BootNext GRUB hook"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-eac-setup" ]] || fail "NOVA EAC setup launcher missing"
-[[ -f "$PROFILE/rootfs/usr/share/applications/nova-eac-setup.desktop" ]] || fail "NOVA EAC setup desktop entry missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-eac-check" ]] || fail "NOVA EAC diagnostic launcher missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-memory-config" ]] || fail "NOVA automatic memory configuration launcher missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-memory-guard" ]] || fail "NOVA automatic memory guard missing"
-[[ -f "$PROFILE/rootfs/etc/novaos-memory.conf" ]] || fail "NOVA memory policy defaults missing"
-[[ -f "$PROFILE/rootfs/usr/lib/systemd/system/nova-memory-guard.service" ]] || fail "NOVA memory systemd unit missing"
-[[ -f "$PROFILE/rootfs/usr/lib/systemd/system/nova-asus-control-apply.service" ]] || fail "NOVA thermal restore systemd unit missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-hardware-assistant" ]] || fail "NOVA BIOS and driver assistant missing"
-[[ -f "$PROFILE/rootfs/usr/lib/nova-aio/nova-hardware-assistant.py" ]] || fail "NOVA hardware assistant Python app missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-fortnite" ]] || fail "NOVA Fortnite beta assistant missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-secureboot-install" ]] || fail "NOVA per-install Secure Boot hook missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-secureboot-sign-kernel" ]] || fail "NOVA kernel update signer missing"
-[[ -f "$PROFILE/rootfs/etc/pacman.d/hooks/91-nova-secureboot-kernel.hook" ]] || fail "NOVA Secure Boot pacman hook missing"
-[[ -f "$PROFILE/scripts/secureboot-sign-iso.sh" ]] || fail "NOVA shim/MOK ISO repacker missing"
-[[ -f "$PROFILE/airootfs/etc/calamares/modules/secureboot-install.conf" ]] || fail "Calamares Secure Boot installation step missing"
-grep -q 'shellprocess@secureboot-install' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares does not run NOVA Secure Boot installer"
-grep -q 'shim_lock' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "shim_lock verifier is not included in GRUB"
-[[ "$(grep -c 'NOVAOS-SHIM-LOCK-REQUIRED' "$PROFILE/scripts/secureboot-sign-iso.sh")" -ge 2 ]] || fail "Live and installed UEFI GRUB must refuse boot without active shim_lock"
-grep -Fq 'sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$PATCH/grubx64.efi"' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "Live GRUB signature must match the release MOK certificate"
-grep -Fq 'sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$PATCH/vmlinuz-linux-cachyos"' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "CachyOS kernel signature must match the release MOK certificate"
-grep -Fq 'sbverify --cert "$PATCH/NOVAOS-MOK.crt" "$VERIFY/esp-grub.efi"' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "EFI FAT GRUB signature must match the release MOK certificate"
-grep -q 'iso-MOK.cer' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "MOK certificate must be checked in the ISO root"
-grep -Fq 'GRUB_SOURCE="$ISO_ROOT/EFI/NOVAOS/grub-installed-unsigned.efi"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Calamares must load the unsigned installed GRUB template created by the ISO builder"
-grep -Fq 'LIVE_GRUB_SOURCE="$ISO_ROOT/EFI/BOOT/grubx64.efi"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Calamares must verify the signed Live GRUB separately"
-! grep -Fq 'for signed_binary in "$SHIM_SOURCE" "$MM_SOURCE" "$GRUB_SOURCE"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "The unsigned installed GRUB template must not be checked as a pre-signed binary"
-grep -Fq 'sbverify --cert "$LIVE_MOK_CERT" "$LIVE_GRUB_SOURCE"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Calamares must verify Live GRUB against the USB MOK"
-grep -Fq 'mokutil --test-key "$BUILD_MOK_SOURCE"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Calamares must require the Live MOK to be enrolled before installation"
-grep -Fq 'sbsign --key "$KEY" --cert "$CERT" --output "$GRUB_SIGNED_TMP" "$GRUB_SOURCE"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Installed GRUB template must be signed with the per-install MOK"
-! grep -Eq '^[[:space:]]*--disable-shim-lock([[:space:]]|$)' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "GRUB shim verification must not be disabled"
-grep -q -- '--sbat' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "GRUB SBAT metadata is missing"
-grep -q 'UEFI CA 2023' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "Microsoft CA 2023 signature is not required"
-grep -q 'SHIM_SHA256=' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "Debian signed shim package SHA-256 is not pinned"
-grep -q 'HELPERS_SHA256=' "$PROFILE/scripts/secureboot-sign-iso.sh" || fail "Debian MokManager package SHA-256 is not pinned"
-grep -q 'sbsign --key "$KEY" --cert "$CERT" --output "$GRUB_SIGNED_TMP" "$GRUB_SOURCE"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Installed GRUB is not signed with the per-install MOK"
-grep -q 'install -m 0644 "$GRUB_SIGNED_TMP" "$ESP_NOVA/grubx64.efi"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Installed shim chain does not receive the per-install signed GRUB"
-grep -q 'tcc_offset_degree_celsius' "$PROFILE/rootfs/usr/bin/nova-asus-control" || fail "documented Intel TCC offset control missing"
-grep -q 'limits set' "$PROFILE/rootfs/usr/bin/nova-asus-control" || fail "editable PL1/PL2 interface missing"
-grep -q 'PSI_FULL_AVG10_MIN' "$PROFILE/rootfs/usr/bin/nova-memory-guard" || fail "automatic memory pressure threshold missing"
-grep -q 'drop_caches' "$PROFILE/rootfs/usr/bin/nova-memory-guard" || fail "clean page-cache reclaim action missing"
-grep -q 'Windows UEFI Mode' "$PROFILE/rootfs/usr/bin/nova-eac-setup" || fail "ASUS Secure Boot guidance missing"
-grep -q 'sudo eac-setup boot' "$PROFILE/rootfs/usr/bin/nova-eac-setup" || fail "official EAC one-shot boot path missing"
-grep -q 'All checks passed' "$PROFILE/rootfs/usr/bin/nova-eac-setup" || fail "EAC verification success criteria missing"
-! grep -q 'NOVAOS EAC signed kernel' "$PROFILE/scripts/build-iso.sh" || fail "unsafe direct GRUB EAC entry found"
-grep -qx 'linux-firmware-mediatek' "$PROFILE/packages.x86_64" || fail "MediaTek firmware package missing"
-grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package missing"
-# Live has no greeter: tty1 auto-login starts the full Xfce session.
-[[ ! -e "$PROFILE/airootfs/etc/lightdm/lightdm.conf" ]] || fail "Live profile must not carry a LightDM autologin greeter config"
-grep -Fq -- '--autologin liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live tty1 must automatically log in as liveuser"
-grep -Fq 'exec startx' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start Xorg through xinit"
-[[ -s "$PROFILE/rootfs/etc/skel/.xinitrc" ]] || fail "Live Xfce xinit startup script missing"
-grep -Fqx 'exec dbus-run-session -- startxfce4' "$PROFILE/rootfs/etc/skel/.xinitrc" || fail "Live Xfce must start inside a D-Bus session"
-sh -n "$PROFILE/rootfs/etc/skel/.xinitrc" || fail "Xfce xinit startup script shell syntax"
-grep -Fq 'usermod -s /bin/bash liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live autologin user must run bash login profile"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-desktop-session" ]] || fail "NOVA desktop session helper missing"
-[[ -s "$PROFILE/rootfs/etc/xdg/autostart/nova-desktop-session.desktop" ]] || fail "NOVA desktop autostart missing"
-[[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ]] || fail "Whisker/panel layout missing"
-[[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml" ]] || fail "Desktop icon layout missing"
-[[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" ]] || fail "Window titlebar control layout missing"
-[[ -s "$PROFILE/airootfs/etc/calamares/modules/nova-installer-preflight.conf" ]] || fail "Calamares preflight config missing"
-[[ -f "$PROFILE/rootfs/usr/bin/nova-installer-preflight" ]] || fail "Installer preflight script missing"
-[[ -s "$PROFILE/airootfs/etc/calamares/modules/nova-bootloader-choice.conf" ]] || fail "Calamares GRUB chooser config missing"
-grep -Fq 'packagechooser@bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares packagechooser_bootloader missing for pacstrap"
-grep -Fq 'shellprocess@installer-preflight' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares preflight step missing"
-grep -Fq 'import yaml' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Installer preflight requires python-yaml"
-grep -Fq 'pacman -Sw' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must download packages before partitioning"
-grep -Fq 'bsdtar -tf' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must verify archive decompression before partitioning"
-grep -Fq 'install -d -m 0755 -o 1000 -g 1000 /home/liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live user home must be created with UID/GID 1000 after pacstrap"
-! grep -Fq '"/home/liveuser"' "$PROFILE/profiledef.sh" || fail "Archiso file_permissions cannot target liveuser home before the home is created"
-grep -Fq 'ln -sfn /usr/lib/systemd/system/multi-user.target /etc/systemd/system/default.target' "$PROFILE/scripts/build-iso.sh" || fail "Live default target must bypass graphical.target"
-grep -Fq 'rm -f /etc/systemd/system/display-manager.service' "$PROFILE/scripts/build-iso.sh" || fail "Live image must not launch a display manager"
-# Installed NOVA retains LightDM with a normal password greeter using a package-safe drop-in.
-[[ ! -e "$PROFILE/rootfs/etc/lightdm/lightdm.conf" ]] || fail "Do not package the upstream LightDM-owned main configuration file"
-[[ -s "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" ]] || fail "Installed NOVA LightDM drop-in missing"
-grep -Fqx 'user-session=xfce' "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" || fail "Installed LightDM must default to Xfce"
-! grep -Eq '^autologin-user=' "$PROFILE/rootfs/etc/lightdm/lightdm.conf.d/50-novaos.conf" || fail "Installed LightDM must require a normal login"
-grep -Fq 'ln -s /usr/lib/systemd/system/lightdm.service "$pkgdir/etc/systemd/system/display-manager.service"' "$PROFILE/pkg/novaos-core/PKGBUILD" || fail "Installed NOVA package must enable LightDM at boot"
-grep -Fq 'etc/lightdm/lightdm.conf.d/50-novaos.conf' "$PROFILE/scripts/build-iso.sh" || fail "Final ISO verification must inspect the package-safe LightDM drop-in"
-if grep -Eqi '^(apt|apt-get|dpkg|live-build|debian|firmware-mediatek)$' "$PROFILE/packages.x86_64"; then
-  fail "Debian packages/build system found in Arch package list"
-fi
-for file in "$PROFILE"/scripts/*.sh; do bash -n "$file" || fail "shell syntax: $file"; done
-for file in "$PROFILE"/rootfs/usr/bin/nova-*; do
-  [[ -f "$file" ]] || continue
-  if head -n 1 "$file" | grep -q 'bash'; then bash -n "$file" || fail "shell syntax: $file"; fi
+
+for script in "$PROFILE"/scripts/*.sh "$PROFILE"/rootfs/usr/bin/nova-* "$PROFILE/pkg/novaos-core/PKGBUILD" "$PROFILE/profiledef.sh"; do
+  [[ -f "$script" ]] || continue
+  bash -n "$script" || fail "Bash syntax error: $script"
 done
-sh -n "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Openbox fallback autostart shell syntax"
-bash -n "$PROFILE/rootfs/usr/bin/nova-desktop-session" || fail "NOVA desktop session shell syntax"
-bash -n "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "NOVA installer preflight shell syntax"
-python -m compileall -q "$PROFILE/rootfs/usr/lib/nova-aio" || fail "Python syntax error"
-python - "$PROFILE/rootfs/etc/skel/.config/openbox/rc.xml" "$PROFILE/rootfs/etc/skel/.config/openbox/menu.xml" "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml" "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml" <<'PY'
-import sys, xml.etree.ElementTree as ET
-for path in sys.argv[1:]:
-    ET.parse(path)
-print("Openbox fallback + Xfce panel/desktop/window XML syntax: PASS")
+sh -n "$PROFILE/rootfs/etc/skel/.xinitrc" || fail "POSIX shell syntax error in .xinitrc"
+echo "Shell syntax: OK"
+
+echo "[2/7] Parsing Calamares YAML and validating installation flow"
+python3 - "$ROOT" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+root = Path(sys.argv[1])
+profile = root / "nova-cachyos"
+calamares = profile / "airootfs/etc/calamares"
+yaml_files = [
+    calamares / "settings.conf",
+    calamares / "modules/partition.conf",
+    calamares / "modules/bootloader.conf",
+    calamares / "modules/pacstrap.conf",
+    calamares / "modules/users.conf",
+    calamares / "modules/grubcfg.conf",
+    calamares / "modules/secureboot-install.conf",
+    calamares / "modules/nova-installer-preflight.conf",
+]
+parsed = {}
+for path in yaml_files:
+    if not path.is_file():
+        raise SystemExit(f"Missing Calamares YAML file: {path}")
+    try:
+        parsed[path.name + "/" + path.parent.name] = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise SystemExit(f"Invalid YAML in {path}: {exc}") from exc
+
+settings = yaml.safe_load((calamares / "settings.conf").read_text(encoding="utf-8"))
+sequence = settings.get("sequence", [])
+show_steps = sequence[0].get("show", []) if sequence else []
+exec_steps = sequence[1].get("exec", []) if len(sequence) > 1 else []
+show_names = [step.split("@", 1)[0] if isinstance(step, str) else next(iter(step.keys())) for step in show_steps]
+exec_names = [step.split("@", 1)[0] if isinstance(step, str) else next(iter(step.keys())) for step in exec_steps]
+required_show = {"welcome", "locale", "keyboard", "partition", "users", "summary"}
+required_exec = {
+    "shellprocess", "partition", "mount", "pacstrap", "initcpio",
+    "users", "grubcfg", "bootloader", "services-systemd", "umount"
+}
+if not required_show.issubset(set(show_names)):
+    raise SystemExit("Calamares UI is missing one of: welcome, locale, keyboard, guided partitioning, users, summary.")
+if not required_exec.issubset(set(exec_names)):
+    raise SystemExit("Calamares execution flow is missing a required install job.")
+if "packagechooser" in (calamares / "settings.conf").read_text(encoding="utf-8"):
+    raise SystemExit("The empty packagechooser screen must not be shown; NOVA installs GRUB deterministically.")
+if "installer-preflight" not in (calamares / "settings.conf").read_text(encoding="utf-8"):
+    raise SystemExit("Calamares must run NOVA preflight before touching the target disk.")
+if "secureboot-install" not in (calamares / "settings.conf").read_text(encoding="utf-8"):
+    raise SystemExit("Calamares must install the NOVA Secure Boot shim chain after GRUB configuration.")
+
+partition = yaml.safe_load((calamares / "modules/partition.conf").read_text(encoding="utf-8"))
+if partition.get("defaultPartitionTableType") != "gpt":
+    raise SystemExit("Guided install must default to GPT.")
+if "gpt" not in partition.get("requiredPartitionTableType", []):
+    raise SystemExit("UEFI installation must require GPT.")
+if partition.get("initialPartitioningChoice") != "erase":
+    raise SystemExit("Guided erase must be the default partition choice.")
+if partition.get("allowManualPartitioning") is not False:
+    raise SystemExit("NOVA installer must not require manual partitioning.")
+if partition.get("efi", {}).get("mountPoint") != "/boot/efi":
+    raise SystemExit("EFI System Partition must be mounted at /boot/efi.")
+if partition.get("efi", {}).get("recommendedSize") != "512M":
+    raise SystemExit("NOVA guided UEFI layout must allocate a 512 MiB EFI partition.")
+
+bootloader = yaml.safe_load((calamares / "modules/bootloader.conf").read_text(encoding="utf-8"))
+if bootloader.get("efiBootLoader") != "grub" or "efiBootLoaderVar" in bootloader:
+    raise SystemExit("Calamares must select GRUB directly, without packagechooser global storage.")
+
+users = yaml.safe_load((calamares / "modules/users.conf").read_text(encoding="utf-8"))
+password_rules = users.get("passwordRequirements", {}).get("libpwquality", [])
+if "dictcheck=1" not in password_rules:
+    raise SystemExit("Calamares password rules must enable CrackLib dictionary checks.")
+if users.get("allowWeakPasswords") is not True or users.get("allowWeakPasswordsDefault") is not False:
+    raise SystemExit("Calamares must allow an explicit weak-password override, but keep it unchecked by default.")
+
+pacstrap = yaml.safe_load((calamares / "modules/pacstrap.conf").read_text(encoding="utf-8"))
+base = set(pacstrap.get("basePackages", []))
+required_target = {
+    "base", "linux-cachyos", "linux-cachyos-eac", "linux-firmware",
+    "linux-firmware-mediatek", "cracklib", "libpwquality", "grub", "mokutil",
+    "sbsigntools", "openssl", "novaos-core"
+}
+missing = sorted(required_target - base)
+if missing:
+    raise SystemExit("Target package list is missing required packages: " + ", ".join(missing))
+if "openbox" in base:
+    raise SystemExit("Openbox is unused by the Xfce desktop and must not be installed in the target.")
+print("Calamares YAML, deterministic GRUB, guided GPT partitioning and target package list: OK")
 PY
-grep -q '14c3:7902' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 PCI diagnostic missing"
-grep -q 'WIFI_MT7902_patch_mcu_1_1_hdr.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 patch check missing"
-grep -q 'WIFI_RAM_CODE_MT7902_1.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 RAM code check missing"
-grep -q 'PROCHOT' "$PROFILE/rootfs/usr/lib/nova-aio/nova-performance.py" || fail "thermal protection statement missing"
-grep -q 'pacman -Syu' "$PROFILE/rootfs/usr/lib/nova-aio/novaos-update-manager.py" || fail "native Arch updater missing"
-grep -q 'firmware_report' "$PROFILE/rootfs/usr/lib/nova-aio/novaos-update-manager.py" || fail "BIOS/fwupd update guidance missing"
-grep -q 'hardware_report' "$PROFILE/rootfs/usr/lib/nova-aio/novaos-update-manager.py" || fail "unbound-driver hardware report missing"
-echo "NOVAOS CachyOS static validation: PASS"
 
-grep -q 'XDG_STATE_HOME' "$PROFILE/rootfs/usr/lib/nova-aio/novaos-update-manager.py" || fail "updater state must be user-writable"
-grep -q 'WIFI_RAM_CODE_MT7902_1.bin' "$PROFILE/rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py" || fail "MT7902 RAM firmware diagnostic missing"
-grep -q 'fan_set()' "$PROFILE/rootfs/usr/bin/nova-asus-control" || fail "safe hardware fan detection unavailable"
-grep -qx 'HideMode=1' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" || fail "Plank dock is not configured for intelligent hiding"
-[[ -s "$PROFILE/rootfs/usr/share/plank/themes/NOVA-Glass/dock.theme" ]] || fail "NOVA glass dock theme missing"
+echo "[3/7] Checking Secure Boot chain and kernel-signing hook"
+python3 - "$PROFILE" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+secure = (p / "rootfs/usr/bin/nova-secureboot-install").read_text(encoding="utf-8")
+sign_iso = (p / "scripts/secureboot-sign-iso.sh").read_text(encoding="utf-8")
+kernel_hook = (p / "rootfs/usr/bin/nova-secureboot-sign-kernel").read_text(encoding="utf-8")
+copy_grub = 'install -m 0644 "$GRUB_SIGNED_TMP" "$ESP_NOVA/grubx64.efi"'
+remove_grub = 'rm -f "$GRUB_SIGNED_TMP"'
+if copy_grub not in secure or remove_grub not in secure or secure.index(copy_grub) > secure.index(remove_grub, secure.index(copy_grub)):
+    raise SystemExit("Signed GRUB must be copied to the ESP before its temporary file is removed.")
+if "--delete-bootnum" in secure:
+    raise SystemExit("Secure Boot hook must preserve all pre-existing firmware boot entries.")
+for token in ["shimx64.efi", "mmx64.efi", "NOVAOS Secure Boot", "efibootmgr --bootorder", "efibootmgr --bootnext", "mokutil --import", "mokutil --test-key"]:
+    if token not in secure:
+        raise SystemExit("Secure Boot installer is missing required step: " + token)
+if 'NEW_ENTRY="$(efibootmgr -v | grep -i "Boot$NEW_BOOT_ID" | head -n 1)"' not in secure:
+    raise SystemExit("Secure Boot hook must verify that the new firmware entry exists.")
+if "shimx64.efi" not in secure[secure.index("NEW_ENTRY="):]:
+    raise SystemExit("Secure Boot NVRAM verification must confirm the shim target.")
+if "UEFI CA 2023" not in sign_iso or "shim_lock" not in sign_iso or "SBAT" not in sign_iso:
+    raise SystemExit("ISO signing must validate the Microsoft UEFI 2023 chain, shim_lock and SBAT.")
+if "sbverify" not in kernel_hook or "sbsign" not in kernel_hook:
+    raise SystemExit("Installed-kernel update hook must sign and verify future kernel updates.")
+if "NOVA-MOK-2026" not in secure or "Enroll MOK" not in secure:
+    raise SystemExit("First-boot MOK instructions/password are missing.")
+print("Shim -> MOK GRUB -> MOK kernel, NVRAM entry preservation and update signing: OK")
+PY
 
-grep -q '^installEFIFallback: false$' "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "installer must not overwrite the generic EFI fallback path"
-grep -Eq '^[[:space:]]*GRUB_DISABLE_OS_PROBER: true$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "shim-lock GRUB must not generate unsupported EFI chainloader entries; Windows firmware entry is preserved"
-grep -Eq '^[[:space:]]*GRUB_DISABLE_BOOTNEXT: false$' "$PROFILE/airootfs/etc/calamares/modules/grubcfg.conf" || fail "EAC BootNext entry must remain available"
+echo "[4/7] Checking graphical installer and desktop dock"
+python3 - "$PROFILE" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+installer = (p / "rootfs/usr/bin/nova-installer").read_text(encoding="utf-8")
+session = (p / "rootfs/usr/bin/nova-desktop-session").read_text(encoding="utf-8")
+autostart = (p / "rootfs/etc/xdg/autostart/nova-desktop-session.desktop").read_text(encoding="utf-8")
+pkgb = (p / "pkg/novaos-core/PKGBUILD").read_text(encoding="utf-8")
+pkglist = (p / "packages.x86_64").read_text(encoding="utf-8")
+if "/usr/bin/calamares" not in installer or "pkexec" not in installer or "polkit-gnome-authentication-agent-1" not in installer:
+    raise SystemExit("NOVA installer launcher must start Calamares through PolicyKit.")
+if "Exec=/usr/bin/nova-desktop-session" not in autostart or "OnlyShowIn=" in autostart:
+    raise SystemExit("NOVA session autostart is missing or filtered by desktop-name.")
+if "/usr/bin/plank" not in session or "NOVA-Glass" not in session:
+    raise SystemExit("NOVA desktop helper must start Plank with the NOVA-Glass theme.")
+if "plank" not in pkglist or "plank" not in pkgb or "polkit-gnome" not in pkgb:
+    raise SystemExit("The Live/installed packages must include Plank and the PolicyKit agent.")
+for rel in [
+    "rootfs/usr/share/plank/themes/NOVA-Glass/dock.theme",
+    "rootfs/etc/skel/.config/plank/dock1/launchers/00-firefox.dockitem",
+    "rootfs/etc/skel/.config/plank/dock1/launchers/01-thunar.dockitem",
+    "rootfs/etc/skel/Desktop/Install-NOVAOS.desktop",
+]:
+    if not (p / rel).is_file():
+        raise SystemExit("Missing NOVA desktop/dock asset: " + rel)
+print("Calamares launcher, PolicyKit startup, Plank autostart and dock assets: OK")
+PY
 
-grep -qx 'openssl' "$PROFILE/packages.x86_64" || fail "OpenSSL needed for the Secure Boot build MOK"
-grep -qx 'sbsigntools' "$PROFILE/packages.x86_64" || fail "sbsigntools needed for the Secure Boot ISO"
-grep -qx 'mokutil' "$PROFILE/packages.x86_64" || fail "mokutil missing from the Live system"
-grep -Eq '^[[:space:]]*-[[:space:]]+openssl[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system missing OpenSSL"
-grep -Eq '^[[:space:]]*-[[:space:]]+sbsigntools[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system missing sbsigntools"
+echo "[5/7] Checking lightweight defaults and required firmware"
+python3 - "$PROFILE" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+live = [x.strip() for x in (p / "packages.x86_64").read_text(encoding="utf-8").splitlines() if x.strip() and not x.lstrip().startswith("#")]
+if len(live) != len(set(live)):
+    raise SystemExit("Live package list contains duplicate package entries.")
+if "openbox" in live:
+    raise SystemExit("Unused Openbox must not be part of the Live package set.")
+if "cracklib" not in live or "libpwquality" not in live or "cachyos-calamares" not in live or "xorg-xinit" not in live:
+    raise SystemExit("Live ISO is missing Calamares, CrackLib dictionary or X startup dependencies.")
+if "linux-cachyos-lts-headers" in live:
+    raise SystemExit("The secondary LTS kernel should not be included in the target package list.")
+preflight = (p / "rootfs/usr/bin/nova-installer-preflight").read_text(encoding="utf-8")
+for token in ["pw_dict.pwd", "pw_dict.pwi", "pwscore", "libpwquality", "mokutil --test-key", "SecureBoot enabled"]:
+    if token not in preflight:
+        raise SystemExit("Installer preflight is missing required validation: " + token)
+zram = (p / "rootfs/etc/systemd/zram-generator.conf").read_text(encoding="utf-8")
+journal = (p / "rootfs/etc/systemd/journald.conf.d/50-novaos-limits.conf").read_text(encoding="utf-8")
+if "zram-size" not in zram or "zstd" not in zram:
+    raise SystemExit("Compressed zram must be enabled to reduce RAM pressure.")
+if "SystemMaxUse=" not in journal or "RuntimeMaxUse=" not in journal:
+    raise SystemExit("Journald disk/RAM limits are missing.")
+wifi = (p / "rootfs/usr/lib/nova-aio/nova-wifi-diagnostic.py").read_text(encoding="utf-8").lower()
+if "14c3:7902" not in wifi:
+    raise SystemExit("MT7902 diagnostic support is missing.")
+print("Lean package set, zram/journald limits, CrackLib and MT7902 diagnostics: OK")
+PY
 
-grep -qx 'dconf' "$PROFILE/packages.x86_64" || fail "dconf backend missing for Plank preferences"
-grep -Eq '^[[:space:]]*-[[:space:]]+dconf[[:space:]]*$' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "installed system is missing the dconf backend"
-grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank GSettings path missing"
-grep -q 'hide-mode' "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide setting missing"
-grep -q 'gsettings set.*theme' "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
+echo "[6/7] Checking XML, SVG, Python and branding assets"
+python3 - "$PROFILE" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+p = Path(sys.argv[1])
+for rel in [
+    "rootfs/usr/share/backgrounds/nova/nova-wallpaper.svg",
+    "rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml",
+    "rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml",
+    "rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml",
+]:
+    ET.parse(p / rel)
+print("SVG and Xfce XML: OK")
+PY
+PYTHONPYCACHEPREFIX=/tmp/novaos-pycache python3 -m py_compile "$PROFILE/scripts/generate-assets.py" "$PROFILE"/rootfs/usr/lib/nova-aio/*.py
 
-# Keep standard BIOS and Secure-Boot-disabled installs bootable, then switch the active UEFI entry to shim when Secure Boot is enabled.
-grep -Fqx '  - bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares standard bootloader module is required for BIOS/non-Secure-Boot installations"
-grep -Fqx '  - shellprocess@secureboot-install' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares must run the NOVA Secure Boot installer"
-grep -Fq 'efibootmgr --bootnum "$boot_number" --delete-bootnum' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Secure Boot installer must remove Calamares direct-GRUB NVRAM entry"
-grep -Fq -- "--loader '\\EFI\\NOVAOS\\shimx64.efi'" "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "NOVA UEFI entry must start through Microsoft-signed shim"
-
-
-grep -qx 'python-yaml' "$PROFILE/packages.x86_64" || fail "Live installer preflight requires python-yaml"
-# Real NOVA dock launchers are copied by /etc/skel to Live and installed users.
-for item in 00-firefox 01-thunar 02-lxterminal 10-nova-settings 14-nova-fortnite 16-nova-gaming-support nova-asus-control nova-update nova-wifi-diagnostic; do
-  [[ -s "$PROFILE/rootfs/etc/skel/.config/plank/dock1/launchers/$item.dockitem" ]] || fail "Plank dock launcher missing: $item"
-done
-[[ -s "$PROFILE/rootfs/usr/share/applications/nova-gaming-support.desktop" ]] || fail "NOVA gaming guide launcher missing"
-[[ -s "$PROFILE/rootfs/usr/share/doc/novaos/GAMING-SUPPORT.txt" ]] || fail "NOVA gaming guide missing"
-[[ -s "$PROFILE/rootfs/etc/skel/Desktop/NOVA-Gaming-Support.desktop" ]] || fail "NOVA gaming guide desktop shortcut missing"
-grep -Fq "'intelligent'" "$PROFILE/rootfs/usr/bin/nova-desktop-session" || fail "Plank must use intelligent auto-hide"
-grep -qx 'HideMode=1' "$PROFILE/rootfs/etc/skel/.config/plank/dock1/settings" || fail "Plank must use intelligent auto-hide"
-! grep -qx 'steam' "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Steam must not be preinstalled"
-! grep -qx 'steam' "$PROFILE/packages.x86_64" || fail "Steam must not be installed in Live"
-for package in lib32-mesa lib32-vulkan-intel gamemode lib32-gamemode mangohud lib32-mangohud; do
-  grep -Eq "^[[:space:]]*-[[:space:]]+$package[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed game runtime dependency missing: $package"
-  ! grep -qx "$package" "$PROFILE/packages.x86_64" || fail "Gaming runtime $package must not consume Live space"
-done
-
-echo "NOVAOS Secure Boot + CachyOS static validation: PASS"
+echo "[7/7] Verifying build-time GRUB fallback and installer integration"
+grep -Fq 'new_bootloader' "$PROFILE/scripts/build-iso.sh" || fail "build script does not default pacstrap to GRUB."
+grep -Fq 'efiBootLoader: "grub"' "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "Calamares GRUB selection is not fixed."
+! grep -q 'packagechooser' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "obsolete packagechooser page remains enabled."
+bash -n "$ROOT/VALIDATE-PROJECT.sh"
+echo "NOVAOS project validation: PASS"

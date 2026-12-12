@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Install NOVAOS
-Exec=pkexec calamares
+TryExec=/usr/bin/nova-installer
+Exec=/usr/bin/nova-installer
 Icon=system-software-install
 Terminal=false
