@@ -63,8 +63,8 @@ settings = yaml.safe_load((calamares / "settings.conf").read_text(encoding="utf-
 sequence = settings.get("sequence", [])
 show_steps = sequence[0].get("show", []) if sequence else []
 exec_steps = sequence[1].get("exec", []) if len(sequence) > 1 else []
-show_names = [next(iter(step.keys())) for step in show_steps]
-exec_names = [next(iter(step.keys())) for step in exec_steps]
+show_names = [step.split("@", 1)[0] if isinstance(step, str) else next(iter(step.keys())) for step in show_steps]
+exec_names = [step.split("@", 1)[0] if isinstance(step, str) else next(iter(step.keys())) for step in exec_steps]
 required_show = {"welcome", "locale", "keyboard", "partition", "users", "summary"}
 required_exec = {
     "shellprocess", "partition", "mount", "pacstrap", "initcpio",
@@ -99,11 +99,18 @@ bootloader = yaml.safe_load((calamares / "modules/bootloader.conf").read_text(en
 if bootloader.get("efiBootLoader") != "grub" or "efiBootLoaderVar" in bootloader:
     raise SystemExit("Calamares must select GRUB directly, without packagechooser global storage.")
 
+users = yaml.safe_load((calamares / "modules/users.conf").read_text(encoding="utf-8"))
+password_rules = users.get("passwordRequirements", {}).get("libpwquality", [])
+if "dictcheck=1" not in password_rules:
+    raise SystemExit("Calamares password rules must enable CrackLib dictionary checks.")
+if users.get("allowWeakPasswords") is not True or users.get("allowWeakPasswordsDefault") is not False:
+    raise SystemExit("Calamares must allow an explicit weak-password override, but keep it unchecked by default.")
+
 pacstrap = yaml.safe_load((calamares / "modules/pacstrap.conf").read_text(encoding="utf-8"))
 base = set(pacstrap.get("basePackages", []))
 required_target = {
     "base", "linux-cachyos", "linux-cachyos-eac", "linux-firmware",
-    "linux-firmware-mediatek", "cracklib", "grub", "mokutil",
+    "linux-firmware-mediatek", "cracklib", "libpwquality", "grub", "mokutil",
     "sbsigntools", "openssl", "novaos-core"
 }
 missing = sorted(required_target - base)
@@ -183,12 +190,12 @@ if len(live) != len(set(live)):
     raise SystemExit("Live package list contains duplicate package entries.")
 if "openbox" in live:
     raise SystemExit("Unused Openbox must not be part of the Live package set.")
-if "cracklib" not in live or "cachyos-calamares" not in live or "xorg-xinit" not in live:
+if "cracklib" not in live or "libpwquality" not in live or "cachyos-calamares" not in live or "xorg-xinit" not in live:
     raise SystemExit("Live ISO is missing Calamares, CrackLib dictionary or X startup dependencies.")
 if "linux-cachyos-lts-headers" in live:
     raise SystemExit("The secondary LTS kernel should not be included in the target package list.")
 preflight = (p / "rootfs/usr/bin/nova-installer-preflight").read_text(encoding="utf-8")
-for token in ["pw_dict.pwd", "pw_dict.pwi", "mokutil --test-key", "SecureBoot enabled"]:
+for token in ["pw_dict.pwd", "pw_dict.pwi", "pwscore", "libpwquality", "mokutil --test-key", "SecureBoot enabled"]:
     if token not in preflight:
         raise SystemExit("Installer preflight is missing required validation: " + token)
 zram = (p / "rootfs/etc/systemd/zram-generator.conf").read_text(encoding="utf-8")
