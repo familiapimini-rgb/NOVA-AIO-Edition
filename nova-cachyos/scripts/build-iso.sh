@@ -123,6 +123,27 @@ chown 1000:1000 /home/liveuser/.bash_profile
 chmod 0644 /home/liveuser/.bash_profile
 usermod -s /bin/bash liveuser
 
+# Remove CachyOS' optional LTS kernel from the installed target transaction.
+# NOVA already installs linux-cachyos plus linux-cachyos-eac; keeping a second
+# LTS kernel wastes disk space and is unnecessary for the supported desktop profile.
+PACSTRAP_MODULE="$(find /usr/lib/calamares/modules /usr/share/calamares/modules -path '*/pacstrap/main.py' -type f -print -quit)"
+[[ -n "$PACSTRAP_MODULE" && -s "$PACSTRAP_MODULE" ]] || { echo "CachyOS Calamares pacstrap module was not found" >&2; exit 59; }
+python - "$PACSTRAP_MODULE" <<'PY'
+from pathlib import Path
+import sys
+
+module = Path(sys.argv[1])
+source = module.read_text(encoding="utf-8")
+old = '        base_packages += ["linux-cachyos", "linux-cachyos-headers",\n                         "linux-cachyos-lts", "linux-cachyos-lts-headers"]'
+new = '        base_packages += ["linux-cachyos-headers"]'
+if source.count(old) != 1:
+    raise SystemExit("Unexpected CachyOS pacstrap module version; refusing an unverified LTS-kernel patch.")
+module.write_text(source.replace(old, new), encoding="utf-8")
+if "linux-cachyos-lts-headers" in module.read_text(encoding="utf-8"):
+    raise SystemExit("CachyOS LTS kernel was not removed from the target pacstrap transaction.")
+print("NOVAOS: disabled secondary LTS kernel in installed target to reduce disk use.")
+PY
+
 # Fail the ISO build if the graphical installer, authentication agent or
 # Calamares chooser artwork is absent. This catches a broken Live ISO at build time.
 [[ -x /usr/bin/calamares ]] || { echo "Calamares binary was not installed in the Live image" >&2; exit 60; }
