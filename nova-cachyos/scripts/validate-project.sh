@@ -66,7 +66,10 @@ grep -qx 'novaos-core' "$PROFILE/packages.x86_64" || fail "NOVAOS core package m
 # Live has no greeter: tty1 auto-login starts the full Xfce session.
 [[ ! -e "$PROFILE/airootfs/etc/lightdm/lightdm.conf" ]] || fail "Live profile must not carry a LightDM autologin greeter config"
 grep -Fq -- '--autologin liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live tty1 must automatically log in as liveuser"
-grep -Fq 'startx /usr/bin/dbus-launch --exit-with-x11 /usr/bin/startxfce4' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start Xfce with D-Bus"
+grep -Fq 'exec startx' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start Xorg through xinit"
+[[ -s "$PROFILE/rootfs/etc/skel/.xinitrc" ]] || fail "Live Xfce xinit startup script missing"
+grep -Fqx 'exec dbus-run-session -- startxfce4' "$PROFILE/rootfs/etc/skel/.xinitrc" || fail "Live Xfce must start inside a D-Bus session"
+grep -Fq 'usermod -s /bin/bash liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live autologin user must run bash login profile"
 [[ -f "$PROFILE/rootfs/usr/bin/nova-desktop-session" ]] || fail "NOVA desktop session helper missing"
 [[ -s "$PROFILE/rootfs/etc/xdg/autostart/nova-desktop-session.desktop" ]] || fail "NOVA desktop autostart missing"
 [[ -s "$PROFILE/rootfs/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ]] || fail "Whisker/panel layout missing"
