@@ -140,14 +140,22 @@ import sys
 
 module = Path(sys.argv[1])
 source = module.read_text(encoding="utf-8")
-old = '        base_packages += ["linux-cachyos", "linux-cachyos-headers",\n                         "linux-cachyos-lts", "linux-cachyos-lts-headers"]'
-new = '        base_packages += ["linux-cachyos-headers"]'
-if source.count(old) != 1:
+old_kernel = '        base_packages += ["linux-cachyos", "linux-cachyos-headers",\n                         "linux-cachyos-lts", "linux-cachyos-lts-headers"]'
+new_kernel = '        base_packages += ["linux-cachyos-headers"]'
+old_bootloader = '    bootloader = libcalamares.globalstorage.value("packagechooser_bootloader")'
+new_bootloader = '    bootloader = libcalamares.globalstorage.value("packagechooser_bootloader") or "grub"'
+if source.count(old_kernel) != 1:
     raise SystemExit("Unexpected CachyOS pacstrap module version; refusing an unverified LTS-kernel patch.")
-module.write_text(source.replace(old, new), encoding="utf-8")
-if "linux-cachyos-lts-headers" in module.read_text(encoding="utf-8"):
+if source.count(old_bootloader) != 1:
+    raise SystemExit("Unexpected CachyOS pacstrap module version; refusing an unverified default-GRUB patch.")
+source = source.replace(old_kernel, new_kernel).replace(old_bootloader, new_bootloader)
+module.write_text(source, encoding="utf-8")
+patched = module.read_text(encoding="utf-8")
+if "linux-cachyos-lts-headers" in patched:
     raise SystemExit("CachyOS LTS kernel was not removed from the target pacstrap transaction.")
-print("NOVAOS: disabled secondary LTS kernel in installed target to reduce disk use.")
+if new_bootloader not in patched:
+    raise SystemExit("NOVA GRUB default was not applied to the target pacstrap transaction.")
+print("NOVAOS: removed the unused second LTS kernel and made GRUB deterministic without an interactive package chooser.")
 PY
 
 # Fail the ISO build if the graphical installer, authentication agent or
@@ -158,10 +166,13 @@ PY
 [[ -x /usr/bin/pkexec ]] || { echo "pkexec is required to launch the graphical installer" >&2; exit 62; }
 [[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]] || { echo "XFCE PolicyKit authentication agent is missing" >&2; exit 63; }
 [[ -s /etc/calamares/settings.conf ]] || { echo "NOVA Calamares settings were not installed" >&2; exit 64; }
-[[ -s /etc/calamares/modules/nova-bootloader-choice.conf ]] || { echo "NOVA Calamares bootloader chooser was not installed" >&2; exit 65; }
 [[ -s /etc/calamares/modules/partition.conf ]] || { echo "NOVA UEFI partition profile was not installed" >&2; exit 67; }
 grep -Fq 'mountPoint: "/boot/efi"' /etc/calamares/modules/partition.conf || { echo "NOVA UEFI partition profile must mount the ESP at /boot/efi" >&2; exit 68; }
-[[ -s /etc/calamares/images/bootloaders/grub.jxl ]] || { echo "Calamares GRUB chooser screenshot is missing" >&2; exit 66; }
+grep -Fq 'initialPartitioningChoice: erase' /etc/calamares/modules/partition.conf || { echo "NOVA guided erase partitioning must be the default" >&2; exit 70; }
+grep -Fq 'defaultPartitionTableType: "gpt"' /etc/calamares/modules/partition.conf || { echo "NOVA installer must default to GPT" >&2; exit 71; }
+grep -Fq 'allowManualPartitioning: false' /etc/calamares/modules/partition.conf || { echo "NOVA guided installer must not require manual partitioning" >&2; exit 72; }
+grep -Fq 'efiBootLoader: "grub"' /etc/calamares/modules/bootloader.conf || { echo "NOVA installer must select GRUB deterministically" >&2; exit 73; }
+! grep -q 'packagechooser' /etc/calamares/settings.conf || { echo "NOVA installer must not show an empty packagechooser step" >&2; exit 74; }
 EOF_NOVA_CUSTOMIZE
 chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
 
