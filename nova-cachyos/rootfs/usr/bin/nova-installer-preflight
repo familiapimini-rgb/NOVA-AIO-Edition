@@ -24,6 +24,7 @@ for tool in pacman bsdtar python mokutil openssl sbverify efibootmgr mountpoint 
 done
 grep -q '^\[novaos\]' /etc/pacman.conf || fail "NOVA local package repository is not configured"
 [[ -d /usr/share/novaos/repo ]] || fail "NOVA local package repository is missing"
+[[ -s /usr/share/cracklib/pw_dict.pwd && -s /usr/share/cracklib/pw_dict.pwi ]] || fail "CrackLib password dictionary is missing; refusing to start a user-install transaction that may reject passwords."
 
 # NOVA's supported Secure Boot path must be active before installation.
 # Do not silently install an unsigned GRUB and leave the user with an unbootable NVMe.
