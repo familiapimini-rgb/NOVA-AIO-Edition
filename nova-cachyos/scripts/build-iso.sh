@@ -126,7 +126,13 @@ usermod -s /bin/bash liveuser
 # Remove CachyOS' optional LTS kernel from the installed target transaction.
 # NOVA already installs linux-cachyos plus linux-cachyos-eac; keeping a second
 # LTS kernel wastes disk space and is unnecessary for the supported desktop profile.
-PACSTRAP_MODULE="$(find /usr/lib/calamares/modules /usr/share/calamares/modules -path '*/pacstrap/main.py' -type f -print -quit)"
+PACSTRAP_MODULE=""
+for candidate in /usr/lib/calamares/modules/pacstrap/main.py /usr/share/calamares/modules/pacstrap/main.py; do
+  if [[ -s "$candidate" ]]; then
+    PACSTRAP_MODULE="$candidate"
+    break
+  fi
+done
 [[ -n "$PACSTRAP_MODULE" && -s "$PACSTRAP_MODULE" ]] || { echo "CachyOS Calamares pacstrap module was not found" >&2; exit 59; }
 python - "$PACSTRAP_MODULE" <<'PY'
 from pathlib import Path
