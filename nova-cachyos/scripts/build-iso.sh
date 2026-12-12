@@ -153,6 +153,7 @@ PY
 # Fail the ISO build if the graphical installer, authentication agent or
 # Calamares chooser artwork is absent. This catches a broken Live ISO at build time.
 [[ -x /usr/bin/calamares ]] || { echo "Calamares binary was not installed in the Live image" >&2; exit 60; }
+[[ -s /usr/share/cracklib/pw_dict.pwd && -s /usr/share/cracklib/pw_dict.pwi ]] || { echo "CrackLib password dictionary is missing from the Live image" >&2; exit 69; }
 [[ -x /usr/bin/nova-installer ]] || { echo "NOVA installer launcher was not installed in the Live image" >&2; exit 61; }
 [[ -x /usr/bin/pkexec ]] || { echo "pkexec is required to launch the graphical installer" >&2; exit 62; }
 [[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]] || { echo "XFCE PolicyKit authentication agent is missing" >&2; exit 63; }
