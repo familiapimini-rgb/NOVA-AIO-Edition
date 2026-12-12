@@ -69,6 +69,7 @@ grep -Fq -- '--autologin liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live
 grep -Fq 'exec startx' "$PROFILE/scripts/build-iso.sh" || fail "Live login shell must start Xorg through xinit"
 [[ -s "$PROFILE/rootfs/etc/skel/.xinitrc" ]] || fail "Live Xfce xinit startup script missing"
 grep -Fqx 'exec dbus-run-session -- startxfce4' "$PROFILE/rootfs/etc/skel/.xinitrc" || fail "Live Xfce must start inside a D-Bus session"
+sh -n "$PROFILE/rootfs/etc/skel/.xinitrc" || fail "Xfce xinit startup script shell syntax"
 grep -Fq 'usermod -s /bin/bash liveuser' "$PROFILE/scripts/build-iso.sh" || fail "Live autologin user must run bash login profile"
 [[ -f "$PROFILE/rootfs/usr/bin/nova-desktop-session" ]] || fail "NOVA desktop session helper missing"
 [[ -s "$PROFILE/rootfs/etc/xdg/autostart/nova-desktop-session.desktop" ]] || fail "NOVA desktop autostart missing"
