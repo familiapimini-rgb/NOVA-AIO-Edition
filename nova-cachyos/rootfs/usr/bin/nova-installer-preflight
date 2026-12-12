@@ -82,6 +82,7 @@ PY
 PACKAGES+=(
   linux-cachyos-headers
   grub-hook cachyos-grub-theme os-prober
+  snapper btrfs-assistant grub-btrfs-support
 )
 if grep -q 'GenuineIntel' /proc/cpuinfo; then
   PACKAGES+=(intel-ucode)
