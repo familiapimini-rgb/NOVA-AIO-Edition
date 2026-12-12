@@ -122,6 +122,16 @@ EOF_NOVA_LIVE_PROFILE
 chown 1000:1000 /home/liveuser/.bash_profile
 chmod 0644 /home/liveuser/.bash_profile
 usermod -s /bin/bash liveuser
+
+# Fail the ISO build if the graphical installer, authentication agent or
+# Calamares chooser artwork is absent. This catches a broken Live ISO at build time.
+[[ -x /usr/bin/calamares ]] || { echo "Calamares binary was not installed in the Live image" >&2; exit 60; }
+[[ -x /usr/bin/nova-installer ]] || { echo "NOVA installer launcher was not installed in the Live image" >&2; exit 61; }
+[[ -x /usr/bin/pkexec ]] || { echo "pkexec is required to launch the graphical installer" >&2; exit 62; }
+[[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]] || { echo "XFCE PolicyKit authentication agent is missing" >&2; exit 63; }
+[[ -s /etc/calamares/settings.conf ]] || { echo "NOVA Calamares settings were not installed" >&2; exit 64; }
+[[ -s /etc/calamares/modules/nova-bootloader-choice.conf ]] || { echo "NOVA Calamares bootloader chooser was not installed" >&2; exit 65; }
+[[ -s /etc/calamares/images/bootloaders/grub.jxl ]] || { echo "Calamares GRUB chooser screenshot is missing" >&2; exit 66; }
 EOF_NOVA_CUSTOMIZE
 chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
 
