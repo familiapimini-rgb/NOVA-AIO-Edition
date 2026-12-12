@@ -158,6 +158,8 @@ PY
 [[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]] || { echo "XFCE PolicyKit authentication agent is missing" >&2; exit 63; }
 [[ -s /etc/calamares/settings.conf ]] || { echo "NOVA Calamares settings were not installed" >&2; exit 64; }
 [[ -s /etc/calamares/modules/nova-bootloader-choice.conf ]] || { echo "NOVA Calamares bootloader chooser was not installed" >&2; exit 65; }
+[[ -s /etc/calamares/modules/partition.conf ]] || { echo "NOVA UEFI partition profile was not installed" >&2; exit 67; }
+grep -Fq 'mountPoint: "/boot/efi"' /etc/calamares/modules/partition.conf || { echo "NOVA UEFI partition profile must mount the ESP at /boot/efi" >&2; exit 68; }
 [[ -s /etc/calamares/images/bootloaders/grub.jxl ]] || { echo "Calamares GRUB chooser screenshot is missing" >&2; exit 66; }
 EOF_NOVA_CUSTOMIZE
 chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
