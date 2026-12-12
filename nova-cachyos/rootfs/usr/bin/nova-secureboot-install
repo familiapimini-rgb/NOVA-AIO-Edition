@@ -177,9 +177,6 @@ while IFS= read -r boot_line; do
   esac
 done < <(efibootmgr -v)
 
-efibootmgr --create --disk "$DISK" --part "$PARTNO" \
-  --label "NOVAOS Secure Boot" --loader '\EFI\NOVAOS\shimx64.efi'
-
 # Create and prioritize the Microsoft-trusted shim entry. Windows entries are preserved.
 CREATE_OUTPUT="$(efibootmgr --create --disk "$DISK" --part "$PARTNO" \
   --label "NOVAOS Secure Boot" --loader '\EFI\NOVAOS\shimx64.efi' 2>&1)" || {
@@ -195,16 +192,16 @@ fi
   echo "NOVA Secure Boot: could not read back the newly created UEFI entry." >&2
   exit 13
 }
-NEW_BOOT_ID="\${NEW_BOOT_ID^^}"
+NEW_BOOT_ID="${NEW_BOOT_ID^^}"
 
 OLD_BOOT_ORDER="$(efibootmgr | sed -n 's/^BootOrder: //p' | head -n 1)"
 NEW_BOOT_ORDER="$NEW_BOOT_ID"
 if [[ -n "$OLD_BOOT_ORDER" ]]; then
   IFS=',' read -r -a OLD_BOOT_ENTRIES <<< "$OLD_BOOT_ORDER"
-  for entry in "\${OLD_BOOT_ENTRIES[@]}"; do
-    entry="\${entry^^}"
+  for entry in "${OLD_BOOT_ENTRIES[@]}"; do
+    entry="${entry^^}"
     [[ "$entry" == "$NEW_BOOT_ID" ]] && continue
-    NEW_BOOT_ORDER+=",\${entry}"
+    NEW_BOOT_ORDER+=",${entry}"
   done
 fi
 efibootmgr --bootorder "$NEW_BOOT_ORDER" || {
