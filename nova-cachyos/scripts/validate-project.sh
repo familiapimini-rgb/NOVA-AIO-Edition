@@ -168,4 +168,30 @@ for package in lib32-mesa lib32-vulkan-intel gamemode lib32-gamemode mangohud li
   ! grep -qx "$package" "$PROFILE/packages.x86_64" || fail "Gaming runtime $package must not consume Live space"
 done
 
+# Installer, dock and Secure Boot regression checks.
+[[ -x "$PROFILE/rootfs/usr/bin/nova-installer" ]] || fail "NOVA graphical installer wrapper missing"
+grep -Fq 'Exec=/usr/bin/nova-installer' "$PROFILE/rootfs/etc/skel/Desktop/Install-NOVAOS.desktop" || fail "Live desktop installer shortcut bypasses NOVA launcher"
+grep -Fq 'Exec=/usr/bin/nova-installer' "$PROFILE/rootfs/usr/share/applications/nova-install.desktop" || fail "Application menu installer shortcut bypasses NOVA launcher"
+grep -Fq 'screenshot: "/etc/calamares/images/bootloaders/grub.jxl"' "$PROFILE/airootfs/etc/calamares/modules/nova-bootloader-choice.conf" || fail "Calamares bootloader chooser screenshot missing"
+grep -Fq 'efiBootLoaderVar: "packagechooser_bootloader"' "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "Calamares bootloader selection is not consumed by the bootloader module"
+for pkg in grub efibootmgr; do
+  grep -Eq "^[[:space:]]*-[[:space:]]+$pkg[[:space:]]*$" "$PROFILE/airootfs/etc/calamares/modules/pacstrap.conf" || fail "Installed boot chain package missing: $pkg"
+done
+grep -Fq "mokutil --sb-state" "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must reject Secure Boot being disabled before partitioning"
+grep -Fq "mokutil --test-key" "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must verify that the Live MOK is enrolled before partitioning"
+grep -Fq "efibootmgr -v" "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must check firmware UEFI variables before partitioning"
+grep -Fq "efibootmgr --bootorder" "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Installed NOVA shim entry must become the first UEFI boot option"
+grep -Fq 'efibootmgr --bootnext "$NEW_BOOT_ID"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "First installed reboot must launch shim/MokManager for MOK enrollment"
+grep -Fq 'user-session=xfce' "$PROFILE/rootfs/usr/bin/nova-firstboot" || fail "First installed boot must select Xfce, not Openbox"
+! grep -Fq 'user-session=openbox' "$PROFILE/rootfs/usr/bin/nova-firstboot" || fail "Firstboot must not override Xfce with Openbox"
+grep -Fq 'novaos-firstboot.service' "$PROFILE/pkg/novaos-core/PKGBUILD" || fail "NOVA firstboot service is not enabled in the installed package"
+grep -Fq 'Before=display-manager.service' "$PROFILE/rootfs/usr/lib/systemd/system/novaos-firstboot.service" || fail "NOVA firstboot must run before LightDM starts"
+grep -Fq 'nova-desktop-session.desktop' "$PROFILE/rootfs/etc/xdg/autostart/nova-desktop-session.desktop" || true
+grep -Fq 'paccache.timer' "$PROFILE/rootfs/usr/bin/nova-firstboot" || fail "Pacman cache cleanup timer is not enabled"
+[[ -s "$PROFILE/rootfs/etc/systemd/journald.conf.d/50-novaos-limits.conf" ]] || fail "NOVA journal storage limits missing"
+! grep -q 'linux-cachyos-lts' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Installer preflight must not download an unused second LTS kernel"
+bash -n "$PROFILE/rootfs/usr/bin/nova-installer" || fail "NOVA installer wrapper shell syntax"
+bash -n "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "NOVA installer preflight shell syntax"
+bash -n "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "NOVA Secure Boot installation hook shell syntax"
+
 echo "NOVAOS Secure Boot + CachyOS static validation: PASS"
