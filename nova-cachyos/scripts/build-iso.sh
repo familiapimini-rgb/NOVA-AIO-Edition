@@ -113,14 +113,15 @@ cp -a /etc/skel/. /home/liveuser/
 chown -R 1000:1000 /home/liveuser
 find /home/liveuser/Desktop -maxdepth 1 -type f -name '*.desktop' -exec chmod 0755 '{}' +
 cat > /home/liveuser/.bash_profile <<'EOF_NOVA_LIVE_PROFILE'
-# NOVAOS Live: automatically start the full Xfce session on tty1.
+# NOVAOS Live: start Xfce on the first console using the standard xinit script.
 [[ -f "$HOME/.bashrc" ]] && source "$HOME/.bashrc"
 if [[ -z "${DISPLAY:-}" && "$(tty 2>/dev/null)" == "/dev/tty1" ]]; then
-  startx /usr/bin/dbus-launch --exit-with-x11 /usr/bin/startxfce4
+  exec startx
 fi
 EOF_NOVA_LIVE_PROFILE
 chown 1000:1000 /home/liveuser/.bash_profile
 chmod 0644 /home/liveuser/.bash_profile
+usermod -s /bin/bash liveuser
 EOF_NOVA_CUSTOMIZE
 chmod 0755 "$ARCHISO/airootfs/root/customize_airootfs.sh"
 
@@ -249,8 +250,12 @@ DEFAULT_TARGET="$(readlink "$ROOTFS/etc/systemd/system/default.target" 2>/dev/nu
 [[ ! -e "$ROOTFS/etc/systemd/system/display-manager.service" && ! -L "$ROOTFS/etc/systemd/system/display-manager.service" ]] || { echo "Live image must not start a display manager" >&2; exit 44; }
 LIVE_PROFILE="$ROOTFS/home/liveuser/.bash_profile"
 [[ -s "$LIVE_PROFILE" ]] || { echo "Live liveuser autostart profile missing from ISO" >&2; exit 45; }
-grep -Fq 'startx /usr/bin/dbus-launch --exit-with-x11 /usr/bin/startxfce4' "$LIVE_PROFILE" || { echo "Live login shell does not start Xfce directly" >&2; exit 46; }
-for bin in startx dbus-launch startxfce4 xfce4-session xfce4-panel xfwm4 xfdesktop xfce4-appfinder; do
+grep -Fq 'exec startx' "$LIVE_PROFILE" || { echo "Live login shell does not start Xorg through xinit" >&2; exit 46; }
+LIVE_XINITRC="$ROOTFS/home/liveuser/.xinitrc"
+[[ -s "$LIVE_XINITRC" ]] || { echo "Live Xfce xinit startup script missing from ISO" >&2; exit 46; }
+grep -Fqx 'exec dbus-run-session -- startxfce4' "$LIVE_XINITRC" || { echo "Live xinit script must start Xfce inside a D-Bus session" >&2; exit 46; }
+grep -Fq ':1000:1000::/home/liveuser:/bin/bash' "$ROOTFS/etc/passwd" || { echo "Live user must use bash so its login profile runs" >&2; exit 46; }
+for bin in startx dbus-run-session startxfce4 xfce4-session xfce4-panel xfwm4 xfdesktop xfce4-appfinder; do
   [[ -x "$ROOTFS/usr/bin/$bin" ]] || { echo "Xfce session component missing from ISO: $bin" >&2; exit 47; }
 done
 [[ -s "$ROOTFS/usr/share/xsessions/xfce.desktop" ]] || { echo "Xfce session entry missing from ISO" >&2; exit 47; }
