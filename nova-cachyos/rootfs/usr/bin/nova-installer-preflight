@@ -88,29 +88,29 @@ if grep -q 'GenuineIntel' /proc/cpuinfo; then
 else
   PACKAGES+=(amd-ucode)
 fi
-mapfile -t PACKAGES < <(printf '%s\n' "\${PACKAGES[@]}" | awk 'NF && !seen[$0]++')
+mapfile -t PACKAGES < <(printf '%s\n' "${PACKAGES[@]}" | awk 'NF && !seen[$0]++')
 
 echo "NOVAOS preflight: Secure Boot, shim, USB MOK and UEFI variables verified."
 echo "NOVAOS preflight: sync repositories using an empty local package database."
-echo "Target packages to verify: \${#PACKAGES[@]}"
+echo "Target packages to verify: ${#PACKAGES[@]}"
 pacman -Sy --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" ||
   fail "repository sync failed; check Wi-Fi, clock, mirrors and package signatures"
 
 echo "Downloading the complete target transaction before any partition operation."
-pacman -Sw --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" "\${PACKAGES[@]}" ||
+pacman -Sw --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" "${PACKAGES[@]}" ||
   fail "pacman could not resolve or download the installed package set; see $LOG"
 
 mapfile -t PACKAGE_URLS < <(
-  pacman -Sp --print-format '%l' --dbpath "$DBPATH" --cachedir "$CACHE" "\${PACKAGES[@]}" |
+  pacman -Sp --print-format '%l' --dbpath "$DBPATH" --cachedir "$CACHE" "${PACKAGES[@]}" |
     sed '/^[[:space:]]*$/d' | sort -u
 )
-(( \${#PACKAGE_URLS[@]} > 0 )) || fail "pacman returned no package archives"
+(( ${#PACKAGE_URLS[@]} > 0 )) || fail "pacman returned no package archives"
 
 declare -A CHECKED=()
-for url in "\${PACKAGE_URLS[@]}"; do
-  filename="$(basename "\${url%%\?*}")"
+for url in "${PACKAGE_URLS[@]}"; do
+  filename="$(basename "${url%%\?*}")"
   [[ "$filename" == *.pkg.tar.* ]] || fail "unexpected package URL: $url"
-  [[ -z "\${CHECKED[$filename]:-}" ]] || continue
+  [[ -z "${CHECKED[$filename]:-}" ]] || continue
   CHECKED[$filename]=1
   archive="$CACHE/$filename"
   [[ -s "$archive" ]] || fail "archive missing from cache: $filename"
