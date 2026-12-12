@@ -42,7 +42,7 @@ xfce4-power-manager
 pavucontrol
 lightdm
 lightdm-gtk-greeter
-openbox
+
 plank
 dconf
 thunar
