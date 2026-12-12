@@ -82,6 +82,7 @@ cachyos-settings
 cachyos-hooks
 cachyos-calamares
 cracklib
+libpwquality
 cachyos-eac-signing-key
 systemd-boot-cachyos-signed
 cachyos-eac-grub-hook
