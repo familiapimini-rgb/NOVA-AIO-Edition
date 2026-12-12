@@ -254,7 +254,8 @@ grep -Fq 'exec startx' "$LIVE_PROFILE" || { echo "Live login shell does not star
 LIVE_XINITRC="$ROOTFS/home/liveuser/.xinitrc"
 [[ -s "$LIVE_XINITRC" ]] || { echo "Live Xfce xinit startup script missing from ISO" >&2; exit 46; }
 grep -Fqx 'exec dbus-run-session -- startxfce4' "$LIVE_XINITRC" || { echo "Live xinit script must start Xfce inside a D-Bus session" >&2; exit 46; }
-grep -Eq '^liveuser:[^:]*:1000:1000:[^:]*:/home/liveuser:/bin/bash
+grep -Fq ':1000:1000::/home/liveuser:/bin/bash' "$ROOTFS/etc/passwd" || { echo "Live user must use bash so its login profile runs" >&2; exit 46; }
+for bin in startx dbus-run-session startxfce4 xfce4-session xfce4-panel xfwm4 xfdesktop xfce4-appfinder; do
   [[ -x "$ROOTFS/usr/bin/$bin" ]] || { echo "Xfce session component missing from ISO: $bin" >&2; exit 47; }
 done
 [[ -s "$ROOTFS/usr/share/xsessions/xfce.desktop" ]] || { echo "Xfce session entry missing from ISO" >&2; exit 47; }
