@@ -59,7 +59,7 @@ sbverify --cert "$TMPROOT/nova-live-mok.pem" "$LIVE_GRUB_SOURCE" >/dev/null 2>&1
 mokutil --test-key "$BUILD_MOK_SOURCE" >/dev/null 2>&1 ||
   fail "the USB MOK has not been enrolled. Reboot, choose Enroll MOK in the blue MokManager screen, confirm it, and retry the installer."
 
-mapfile -t PACKAGES < <(python - "$CONFIG" <<'PY'
+PACKAGE_LINES="$(python - "$CONFIG" <<'PY'
 import sys
 try:
     import yaml
@@ -75,7 +75,9 @@ for package in packages:
         raise SystemExit(f"Invalid package item: {package!r}")
     print(package.strip())
 PY
-) || fail "cannot parse pacstrap.conf"
+)" || fail "cannot parse pacstrap.conf"
+mapfile -t PACKAGES <<< "$PACKAGE_LINES"
+(( ${#PACKAGES[@]} > 0 )) || fail "pacstrap.conf returned an empty base package list"
 
 # CachyOS adds the GRUB-specific support packages selected in Calamares.
 # Do not pre-download a second LTS kernel: NOVA installs the normal and EAC kernels only.
