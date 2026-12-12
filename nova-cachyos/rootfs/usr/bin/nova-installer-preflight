@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run before Calamares' partition module: archive/download errors cannot leave
-# the selected NVMe half-installed or erase its partitions first.
+# Run before Calamares' partition module: validate the complete Secure Boot
+# chain and download/verify the installation transaction before touching disks.
 set -Eeuo pipefail
 CONFIG=/etc/calamares/modules/pacstrap.conf
 CACHE=/var/cache/pacman/pkg
@@ -13,16 +13,51 @@ exec > >(tee -a "$LOG") 2>&1
 
 fail() {
   echo "NOVAOS INSTALLER PREFLIGHT: FAILED — $*" >&2
-  echo "The disk has not been partitioned or formatted. Fix the problem and retry." >&2
+  echo "No disk partition has been created, formatted or modified. Correct the issue and retry." >&2
   exit 1
 }
+
 [[ $EUID -eq 0 ]] || fail "must run as root"
 [[ -s "$CONFIG" ]] || fail "Calamares package list missing"
-command -v pacman >/dev/null || fail "pacman missing"
-command -v bsdtar >/dev/null || fail "bsdtar missing"
-command -v python >/dev/null || fail "Python missing"
+for tool in pacman bsdtar python mokutil openssl sbverify efibootmgr mountpoint findmnt lsblk; do
+  command -v "$tool" >/dev/null 2>&1 || fail "required installer tool is missing: $tool"
+done
 grep -q '^\[novaos\]' /etc/pacman.conf || fail "NOVA local package repository is not configured"
 [[ -d /usr/share/novaos/repo ]] || fail "NOVA local package repository is missing"
+
+# NOVA's supported Secure Boot path must be active before installation.
+# Do not silently install an unsigned GRUB and leave the user with an unbootable NVMe.
+[[ -d /sys/firmware/efi ]] ||
+  fail "the USB was booted in Legacy/CSM mode. Reboot using the USB entry prefixed with UEFI."
+mokutil --sb-state 2>/dev/null | grep -qi 'SecureBoot enabled' ||
+  fail "Secure Boot is disabled. In ASUS firmware select Windows UEFI Mode, restore the default Secure Boot keys, enable Secure Boot, and boot the USB in UEFI mode."
+if ! mountpoint -q /sys/firmware/efi/efivars; then
+  mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+fi
+mountpoint -q /sys/firmware/efi/efivars ||
+  fail "UEFI variables (efivarfs) are unavailable; Secure Boot cannot be configured safely."
+efibootmgr -v >/dev/null 2>&1 ||
+  fail "the firmware does not expose a readable UEFI boot-entry table."
+
+# Verify the same USB MOK and Microsoft-signed shim that booted this Live session.
+ISO_ROOT=/run/archiso/bootmnt
+SHIM_SOURCE="$ISO_ROOT/EFI/BOOT/shimx64.efi"
+MM_SOURCE="$ISO_ROOT/EFI/BOOT/mmx64.efi"
+LIVE_GRUB_SOURCE="$ISO_ROOT/EFI/BOOT/grubx64.efi"
+BUILD_MOK_SOURCE="$ISO_ROOT/MOK.cer"
+for source in "$SHIM_SOURCE" "$MM_SOURCE" "$LIVE_GRUB_SOURCE" "$BUILD_MOK_SOURCE"; do
+  [[ -s "$source" ]] || fail "Secure Boot media asset missing: $source"
+done
+for signed_binary in "$SHIM_SOURCE" "$MM_SOURCE"; do
+  sbverify --list "$signed_binary" >/dev/null 2>&1 ||
+    fail "Microsoft-trusted shim/MokManager signature is invalid: $signed_binary"
+done
+openssl x509 -inform DER -in "$BUILD_MOK_SOURCE" -out "$TMPROOT/nova-live-mok.pem" 2>/dev/null ||
+  fail "the NOVA Live MOK certificate on the USB is invalid."
+sbverify --cert "$TMPROOT/nova-live-mok.pem" "$LIVE_GRUB_SOURCE" >/dev/null 2>&1 ||
+  fail "the Live GRUB binary is not signed by the MOK shipped on this USB."
+mokutil --test-key "$BUILD_MOK_SOURCE" >/dev/null 2>&1 ||
+  fail "the USB MOK has not been enrolled. Reboot, choose Enroll MOK in the blue MokManager screen, confirm it, and retry the installer."
 
 mapfile -t PACKAGES < <(python - "$CONFIG" <<'PY'
 import sys
@@ -42,10 +77,10 @@ for package in packages:
 PY
 ) || fail "cannot parse pacstrap.conf"
 
-# CachyOS pacstrap adds these packages once it receives the required GRUB choice.
+# CachyOS adds the GRUB-specific support packages selected in Calamares.
+# Do not pre-download a second LTS kernel: NOVA installs the normal and EAC kernels only.
 PACKAGES+=(
-  linux-cachyos linux-cachyos-headers
-  linux-cachyos-lts linux-cachyos-lts-headers
+  linux-cachyos-headers
   grub-hook cachyos-grub-theme os-prober
 )
 if grep -q 'GenuineIntel' /proc/cpuinfo; then
@@ -53,33 +88,34 @@ if grep -q 'GenuineIntel' /proc/cpuinfo; then
 else
   PACKAGES+=(amd-ucode)
 fi
-mapfile -t PACKAGES < <(printf '%s\n' "${PACKAGES[@]}" | awk 'NF && !seen[$0]++')
+mapfile -t PACKAGES < <(printf '%s\n' "\${PACKAGES[@]}" | awk 'NF && !seen[$0]++')
 
+echo "NOVAOS preflight: Secure Boot, shim, USB MOK and UEFI variables verified."
 echo "NOVAOS preflight: sync repositories using an empty local package database."
-echo "Target packages: ${#PACKAGES[@]}"
+echo "Target packages to verify: \${#PACKAGES[@]}"
 pacman -Sy --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" ||
   fail "repository sync failed; check Wi-Fi, clock, mirrors and package signatures"
 
-echo "Downloading the entire target transaction before any partition operation."
-pacman -Sw --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" "${PACKAGES[@]}" ||
+echo "Downloading the complete target transaction before any partition operation."
+pacman -Sw --noconfirm --dbpath "$DBPATH" --cachedir "$CACHE" "\${PACKAGES[@]}" ||
   fail "pacman could not resolve or download the installed package set; see $LOG"
 
 mapfile -t PACKAGE_URLS < <(
-  pacman -Sp --print-format '%l' --dbpath "$DBPATH" --cachedir "$CACHE" "${PACKAGES[@]}" |
+  pacman -Sp --print-format '%l' --dbpath "$DBPATH" --cachedir "$CACHE" "\${PACKAGES[@]}" |
     sed '/^[[:space:]]*$/d' | sort -u
 )
-(( ${#PACKAGE_URLS[@]} > 0 )) || fail "pacman returned no package archives"
+(( \${#PACKAGE_URLS[@]} > 0 )) || fail "pacman returned no package archives"
 
 declare -A CHECKED=()
-for url in "${PACKAGE_URLS[@]}"; do
-  filename="$(basename "${url%%\?*}")"
+for url in "\${PACKAGE_URLS[@]}"; do
+  filename="$(basename "\${url%%\?*}")"
   [[ "$filename" == *.pkg.tar.* ]] || fail "unexpected package URL: $url"
-  [[ -z "${CHECKED[$filename]:-}" ]] || continue
+  [[ -z "\${CHECKED[$filename]:-}" ]] || continue
   CHECKED[$filename]=1
   archive="$CACHE/$filename"
   [[ -s "$archive" ]] || fail "archive missing from cache: $filename"
   bsdtar -tf "$archive" >/dev/null 2>&1 || fail "archive decompression failed: $filename"
   echo "Archive OK: $filename"
 done
-echo "NOVAOS INSTALLER PREFLIGHT: PASS — signatures/downloads/archive decompression checked."
-echo "Disk partitioning can proceed; no partition was changed by this preflight."
+echo "NOVAOS INSTALLER PREFLIGHT: PASS — Secure Boot, MOK, EFI, package signatures, downloads and archive decompression checked."
+echo "Disk partitioning can proceed; this preflight made no partition changes."
