@@ -20,7 +20,7 @@ if command -v gsettings >/dev/null 2>&1 && gsettings list-keys "$PLANK_SCHEMA" >
 fi
 # Make sure a PolicyKit agent is available for the graphical Calamares launcher.
 POLKIT_AGENT=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
-if [[ -x "$POLKIT_AGENT" ]] && ! pgrep -u "$UID" -x polkit-gnome-authentication-agent-1 >/dev/null 2>&1; then
+if [[ -x "$POLKIT_AGENT" ]] && ! pgrep -u "$UID" -f 'polkit-gnome-authentication-agent-1' >/dev/null 2>&1; then
   nohup "$POLKIT_AGENT" >"$CACHE_DIR/novaos-polkit-agent.log" 2>&1 &
 fi
 
