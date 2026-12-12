@@ -19,11 +19,13 @@ fail() {
 
 [[ $EUID -eq 0 ]] || fail "must run as root"
 [[ -s "$CONFIG" ]] || fail "Calamares package list missing"
-for tool in pacman bsdtar python mokutil openssl sbverify efibootmgr mountpoint findmnt lsblk; do
+for tool in pacman bsdtar python mokutil openssl sbverify efibootmgr mountpoint findmnt lsblk pwscore; do
   command -v "$tool" >/dev/null 2>&1 || fail "required installer tool is missing: $tool"
 done
 grep -q '^\[novaos\]' /etc/pacman.conf || fail "NOVA local package repository is not configured"
 [[ -d /usr/share/novaos/repo ]] || fail "NOVA local package repository is missing"
+pacman -Q cracklib libpwquality >/dev/null 2>&1 || fail "cracklib/libpwquality password packages are missing."
+[[ -x /usr/bin/pwscore ]] || fail "libpwquality pwscore tool is missing."
 [[ -s /usr/share/cracklib/pw_dict.pwd && -s /usr/share/cracklib/pw_dict.pwi ]] || fail "CrackLib password dictionary is missing; refusing to start a user-install transaction that may reject passwords."
 
 # NOVA's supported Secure Boot path must be active before installation.
@@ -85,7 +87,6 @@ mapfile -t PACKAGES <<< "$PACKAGE_LINES"
 PACKAGES+=(
   linux-cachyos-headers
   grub-hook cachyos-grub-theme os-prober
-  snapper btrfs-assistant grub-btrfs-support
 )
 if grep -q 'GenuineIntel' /proc/cpuinfo; then
   PACKAGES+=(intel-ucode)
