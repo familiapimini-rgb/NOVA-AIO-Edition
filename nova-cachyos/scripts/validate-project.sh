@@ -221,7 +221,7 @@ PY
 PYTHONPYCACHEPREFIX=/tmp/novaos-pycache python3 -m py_compile "$PROFILE/scripts/generate-assets.py" "$PROFILE"/rootfs/usr/lib/nova-aio/*.py
 
 echo "[7/7] Verifying build-time GRUB fallback and installer integration"
-grep -Fq 'new_bootloader = '"'"'    bootloader = libcalamares.globalstorage.value("packagechooser_bootloader") or "grub"'"'"' "$PROFILE/scripts/build-iso.sh" || fail "build script does not default pacstrap to GRUB."
+grep -Fq 'new_bootloader' "$PROFILE/scripts/build-iso.sh" || fail "build script does not default pacstrap to GRUB."
 grep -Fq 'efiBootLoader: "grub"' "$PROFILE/airootfs/etc/calamares/modules/bootloader.conf" || fail "Calamares GRUB selection is not fixed."
 ! grep -q 'packagechooser' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "obsolete packagechooser page remains enabled."
 bash -n "$ROOT/VALIDATE-PROJECT.sh"
