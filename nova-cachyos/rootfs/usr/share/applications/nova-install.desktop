@@ -2,7 +2,8 @@
 Type=Application
 Name=Install NOVAOS
 Comment=Install NOVAOS to this computer
-Exec=pkexec calamares
+TryExec=/usr/bin/nova-installer
+Exec=/usr/bin/nova-installer
 Icon=system-software-install
 Terminal=false
 Categories=System;
