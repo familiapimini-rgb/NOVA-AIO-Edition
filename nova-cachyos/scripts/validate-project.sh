@@ -144,8 +144,8 @@ grep -q "net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/" "$
 grep -q 'hide-mode' "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "Plank auto-hide setting missing"
 grep -q 'gsettings set.*theme' "$PROFILE/rootfs/etc/skel/.config/openbox/autostart" || fail "NOVA Glass dock theme is not applied through GSettings"
 
-# Keep standard BIOS and Secure-Boot-disabled installs bootable, then switch the active UEFI entry to shim when Secure Boot is enabled.
-grep -Fqx '  - bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares standard bootloader module is required for BIOS/non-Secure-Boot installations"
+# NOVA Secure Boot installs are UEFI-only; Calamares installs GRUB, then NOVA replaces its direct entry with the shim/MOK chain.
+grep -Fqx '  - bootloader' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares GRUB bootloader module must run before the NOVA shim installer"
 grep -Fqx '  - shellprocess@secureboot-install' "$PROFILE/airootfs/etc/calamares/settings.conf" || fail "Calamares must run the NOVA Secure Boot installer"
 grep -Fq 'efibootmgr --bootnum "$boot_number" --delete-bootnum' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Secure Boot installer must remove Calamares direct-GRUB NVRAM entry"
 grep -Fq -- "--loader '\\EFI\\NOVAOS\\shimx64.efi'" "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "NOVA UEFI entry must start through Microsoft-signed shim"
@@ -180,6 +180,15 @@ done
 grep -Fq "mokutil --sb-state" "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must reject Secure Boot being disabled before partitioning"
 grep -Fq "mokutil --test-key" "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must verify that the Live MOK is enrolled before partitioning"
 grep -Fq "efibootmgr -v" "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Preflight must check firmware UEFI variables before partitioning"
+[[ -s "$PROFILE/airootfs/etc/calamares/modules/partition.conf" ]] || fail "NOVA guided UEFI partition profile missing"
+grep -Fq 'mountPoint: "/boot/efi"' "$PROFILE/airootfs/etc/calamares/modules/partition.conf" || fail "The EFI System Partition must mount at /boot/efi for the shim installer"
+grep -Fq 'recommendedSize: 512M' "$PROFILE/airootfs/etc/calamares/modules/partition.conf" || fail "New EFI partitions should be 512 MiB"
+grep -Fq 'minimumSize: 100M' "$PROFILE/airootfs/etc/calamares/modules/partition.conf" || fail "Existing 100 MiB Windows EFI partitions must remain reusable"
+grep -Fq 'initialPartitioningChoice: erase' "$PROFILE/airootfs/etc/calamares/modules/partition.conf" || fail "Guided erase-disk install should be selected by default"
+grep -Fq 'availableFileSystemTypes: ["btrfs", "ext4", "xfs", "f2fs"]' "$PROFILE/airootfs/etc/calamares/modules/partition.conf" || fail "Partition choices must exclude un-preflighted ZFS/bcachefs"
+grep -Fq 'snapper btrfs-assistant grub-btrfs-support' "$PROFILE/rootfs/usr/bin/nova-installer-preflight" || fail "Btrfs packages added by CachyOS pacstrap must be pre-downloaded"
+grep -Fq 'linux-cachyos-lts-headers' "$PROFILE/scripts/build-iso.sh" || fail "ISO build must patch CachyOS pacstrap to remove the unused LTS kernel"
+grep -Fq 'Unexpected CachyOS pacstrap module version' "$PROFILE/scripts/build-iso.sh" || fail "CachyOS pacstrap patch must fail closed when upstream changes"
 grep -Fq "efibootmgr --bootorder" "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "Installed NOVA shim entry must become the first UEFI boot option"
 grep -Fq 'efibootmgr --bootnext "$NEW_BOOT_ID"' "$PROFILE/rootfs/usr/bin/nova-secureboot-install" || fail "First installed reboot must launch shim/MokManager for MOK enrollment"
 grep -Fq 'user-session=xfce' "$PROFILE/rootfs/usr/bin/nova-firstboot" || fail "First installed boot must select Xfce, not Openbox"
