@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+LOG="$HOME/.cache/novaos-installer-launch.log"
+mkdir -p "$(dirname "$LOG")"
+printf '%s NOVA installer requested by %s\n' "$(date -Is 2>/dev/null || date)" "$(id -un)" >> "$LOG"
+
+if [[ ! -x /usr/bin/calamares ]]; then
+  echo "NOVAOS installer: /usr/bin/calamares is not installed." | tee -a "$LOG" >&2
+  echo "Check that the Live ISO contains the cachyos-calamares package."
+  exit 127
+fi
+
+if (( EUID == 0 )); then
+  exec /usr/bin/calamares "$@"
+fi
+
+if command -v pkexec >/dev/null 2>&1; then
+  if pkexec /usr/bin/calamares "$@"; then
+    exit 0
+  else
+    status=$?
+    printf 'pkexec/cal amar es exited with status %s\n' "$status" >> "$LOG"
+  fi
+fi
+
+echo "NOVAOS could not obtain administrator privileges to launch Calamares." | tee -a "$LOG" >&2
+echo "Check that the XFCE PolicyKit authentication agent is running."
+exit 1
