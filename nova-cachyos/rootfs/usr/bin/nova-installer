@@ -19,7 +19,7 @@ if command -v pkexec >/dev/null 2>&1; then
     exit 0
   else
     status=$?
-    printf 'pkexec/cal amar es exited with status %s\n' "$status" >> "$LOG"
+    printf 'pkexec/calamares exited with status %s\n' "$status" >> "$LOG"
   fi
 fi
 
