@@ -7,6 +7,11 @@ on:
     paths:
       - 'nova-cachyos/**'
       - '.github/workflows/build-cachyos-secureboot.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'nova-cachyos/**'
+      - '.github/workflows/build-cachyos-secureboot.yml'
 
 concurrency:
   group: novaos-cachyos-secureboot-${{ github.ref }}
@@ -115,11 +120,12 @@ jobs:
           6. Choose UEFI: Kingston again. Secure Boot remains enabled.
 
           Install to the internal SSD:
-          1. Do not convert the Windows SSD to MBR and do not format/delete its EFI System Partition.
-          2. Use manual partitioning if preserving Windows; select the existing EFI System Partition as /boot/efi without formatting.
-          3. Calamares installs NOVAOS and adds a separate NOVAOS Secure Boot firmware entry.
+          1. If replacing everything, choose the guided "Erase disk" option and select the NVMe only after backing up its data.
+             Do not use manual partitioning for a clean single-OS install; the installer creates the GPT/EFI layout.
+          2. If preserving Windows, choose "Install alongside" when available. For manual partitioning, reuse the existing FAT32 EFI System Partition at /boot/efi WITHOUT formatting it, and create/format only the Linux root partition (/). Do not change the disk from GPT to MBR.
+          3. Calamares installs NOVAOS and creates a separate NOVAOS Secure Boot firmware entry. Preflight checks UEFI, Secure Boot, the USB MOK, and package downloads before partitioning.
           4. The installer creates a per-install signing key, queues its public certificate and signs the installed CachyOS kernel.
-          5. On the first SSD boot, MokManager asks to enroll the local NOVAOS certificate.
+          5. The installer makes NOVAOS the first UEFI entry and schedules BootNext. On the first NVMe boot, MokManager asks to enroll the local NOVAOS certificate.
              Select Enroll MOK > Continue > Yes, enter NOVA-MOK-2026, then Reboot.
           6. Secure Boot remains enabled. Future regular linux-cachyos updates are signed by NOVAOS after enrollment.
              The special linux-cachyos-eac kernel is not re-signed by NOVAOS.
@@ -168,6 +174,7 @@ jobs:
           retention-days: 30
 
       - name: Publish Secure Boot release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: novaos-cachyos-sb-mok-${{ github.run_id }}-${{ github.run_attempt }}
